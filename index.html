@@ -97,7 +97,7 @@ function setupAssetQueue(inputId,targetId){
  const input=$(inputId);input.addEventListener('change',event=>{
   const queue=assetQueues[inputId],incoming=[...event.target.files];
   incoming.forEach(file=>{if(queue.length<12&&!queue.some(old=>old.name===file.name&&old.size===file.size&&old.lastModified===file.lastModified))queue.push(file)});
-  input.value='';renderAssetQueue(inputId,targetId);
+  input.value='';if(generatedShotPlan.length&&shotEditorQueue===inputId){generatedShotPlan.forEach((shot,index)=>{if(shot.assetIndex==null&&queue.length)shot.assetIndex=index%queue.length});renderShotEditor()}renderAssetQueue(inputId,targetId);
  });
  $(targetId).addEventListener('click',event=>{
   const button=event.target.closest('button[data-action]');if(!button)return;
@@ -125,7 +125,7 @@ $('make').addEventListener('click',()=>{
  '其他门店':[['开场吸引','门头或最有辨识度的画面',0.16],['环境展示','空间与服务环境',0.2],['核心产品','主推产品或服务细节',0.26],['特色证明','真实细节与顾客价值',0.2],['行动引导','店名与到店邀请',0.18]]
  };
  const base=templates[industry]||templates['其他门店'],count=duration===15?3:5,selected=duration===15?[base[0],base[2],base[base.length-1]]:base.slice(0,count);
- generatedShotPlan=selected.map((item,index)=>({title:item[0],visual:item[1],seconds:Math.round(duration*item[2]),assetIndex:index%Math.max(1,assetQueues.assets.length),caption:index===0?shop+'｜'+item[0]:index===count-1?action:item[0]+'：'+(index===2?selling:item[1])}));
+ generatedShotPlan=selected.map((item,index)=>({title:item[0],visual:item[1],seconds:Math.round(duration*item[2]),assetIndex:assetQueues.assets.length?index%assetQueues.assets.length:null,caption:index===0?shop+'｜'+item[0]:index===count-1?action:item[0]+'：'+(index===2?selling:item[1])}));
  const sum=generatedShotPlan.reduce((n,item)=>n+item.seconds,0);generatedShotPlan[generatedShotPlan.length-1].seconds+=duration-sum;
  shotEditorQueue='assets';renderShotEditor();renderPublishPack();const shots=generatedShotPlan.map((item,index)=>(index+1)+'. '+item.title+'（'+item.seconds+'秒）\n   画面：'+item.visual+'\n   屏幕字幕：'+item.caption).join('\n');
  activeAssetQueue='assets';
@@ -143,7 +143,7 @@ $('analyze').addEventListener('click',async()=>{
   const labels=['开场吸引','环境与氛围','核心产品/服务','特色细节','行动引导'];
   const raw=metrics?.segments?.length>=3?metrics.segments.slice(0,5).map(s=>s.length):[.16,.2,.26,.2,.18];
   const weights=raw.reduce((a,b)=>a+b,0)||1;
-  generatedShotPlan=labels.slice(0,raw.length).map((label,index)=>({title:label,visual:'使用自己的商家素材呈现'+label,seconds:Math.max(1,Math.round(total*raw[index]/weights)),assetIndex:index%Math.max(1,assetQueues.remakeAssets.length),caption:index===0?(info.slice(0,18)+'｜'+label):(index===raw.length-1?( $('action').value.trim()||'欢迎到店体验'):label+'：'+(notes||info).slice(0,24))}));
+  generatedShotPlan=labels.slice(0,raw.length).map((label,index)=>({title:label,visual:'使用自己的商家素材呈现'+label,seconds:Math.max(1,Math.round(total*raw[index]/weights)),assetIndex:assetQueues.remakeAssets.length?index%assetQueues.remakeAssets.length:null,caption:index===0?(info.slice(0,18)+'｜'+label):(index===raw.length-1?( $('action').value.trim()||'欢迎到店体验'):label+'：'+(notes||info).slice(0,24))}));
   const allocated=generatedShotPlan.reduce((n,item)=>n+item.seconds,0);if(generatedShotPlan.length)generatedShotPlan[generatedShotPlan.length-1].seconds=Math.max(1,generatedShotPlan[generatedShotPlan.length-1].seconds+total-allocated);shotEditorQueue='remakeAssets';renderShotEditor();renderPublishPack();
   result.textContent+='\\n\\n已生成同款分镜，可使用下方“生成同款风格视频”按钮导出。';
   result.classList.remove('hidden');

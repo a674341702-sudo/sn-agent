@@ -75,8 +75,8 @@ $('analyze').addEventListener('click',async()=>{
   const ctx=canvas.getContext('2d',{willReadFrequently:true});if(!ctx)throw new Error('无法创建抽帧画布');
   const frames=[];let brightnessTotal=0,previous=null;
   for(let i=0;i<count;i++){
-   const time=Math.min(Math.max(0,duration-.05),i*duration/count);
-   await new Promise((resolve,reject)=>{const timer=setTimeout(()=>reject(new Error('视频抽帧超时，请换一个较短的视频')),8000);video.onseeked=()=>{clearTimeout(timer);resolve()};video.onerror=()=>{clearTimeout(timer);reject(new Error('视频定位失败'))};video.currentTime=time});
+   const time=Math.min(Math.max(0,duration-.01),Math.max(.01,i*duration/count));
+   if(Math.abs(video.currentTime-time)>.005)await new Promise((resolve,reject)=>{const timer=setTimeout(()=>reject(new Error('视频抽帧超时，请换一个较短的视频')),8000);video.onseeked=()=>{clearTimeout(timer);resolve()};video.onerror=()=>{clearTimeout(timer);reject(new Error('视频定位失败'))};video.currentTime=time});
    ctx.drawImage(video,0,0,64,112);const pixels=ctx.getImageData(0,0,64,112).data;let luminance=0,diff=0,n=0;
    for(let p=0;p<pixels.length;p+=16){const y=.2126*pixels[p]+.7152*pixels[p+1]+.0722*pixels[p+2];luminance+=y;if(previous)diff+=Math.abs(y-previous[p/16]);n++}
    const mean=luminance/n;brightnessTotal+=mean;

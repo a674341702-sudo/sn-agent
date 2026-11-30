@@ -26,6 +26,9 @@ assert "generatedShotPlan" in html and "行业化镜头编排" in html, "industr
 assert "assetQueues" in html and "data-action" in html and "'remove'" in html and "'up'" in html, "media queue must support removal and reordering"
 assert "duration===15?[base[0],base[2],base[base.length-1]]" in html, "15-second storyboard must retain an action CTA"
 assert "assetProgress=progress*imageRefs.length" in html, "all selected media assets must be distributed across the timeline"
+assert "activeAssetQueue='remakeAssets'" in html and "id=\"renderRemakeVideo\"" in html, "remake mode must connect its own assets and export action"
+assert "document.querySelector('.tab[data-tab=\"create\"]').click()" in html, "remake export must expose the shared render status and download controls"
+assert "sn-agent-shell-v7" in Path("sw.js").read_text(encoding="utf-8"), "PWA cache must be bumped after UI changes"
 for label in ["配音与背景音乐", "照片生成视频", "编辑与导出文案", "腾讯云 TTS 云函数地址"]:
     assert label in html, f"missing visible section: {label}"
 scripts = re.findall("<script[^>]*>(.*?)</script>", html, re.S | re.I)

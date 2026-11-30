@@ -75,6 +75,7 @@ jobs:
                 TENCENTCLOUD_SECRET_ID: process.env.TCB_SECRET_ID,
                 TENCENTCLOUD_SECRET_KEY: process.env.TCB_SECRET_KEY,
                 TTS_API_TOKEN: process.env.TTS_API_TOKEN,
+                TTS_PUBLIC_PREVIEW: 'true',
                 CORS_ORIGIN: 'https://a674341702-sudo.github.io'
               }
             }]

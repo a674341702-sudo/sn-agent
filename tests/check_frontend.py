@@ -42,6 +42,8 @@ assert "function renderPublishPack()" in html and "话题标签" in html, "produ
 assert "function buildSrt()" in html and "formatSrtTime" in html and "application/x-subrip" in html, "storyboards must export timed SRT subtitles"
 assert "音频包含无效采样" in html and "音频几乎没有声音" in html, "audio input must be validated before mixing"
 assert "gain.gain.linearRampToValueAtTime" in html, "audio tracks must use safe fade envelopes"
+assert "function splitTtsText(source,limit=145)" in html and "if([...text].length>600)" in html, "long TTS copy must be split into provider-sized requests"
+assert "function encodeWav(audioBuffer)" in html and "中文AI配音.wav" in html, "multiple TTS clips must be merged into one continuous voice track"
 
 assert "indexedDB.open(PROJECT_DB,1)" in html and "id=\"saveProject\"" in html and "id=\"loadProject\"" in html, "local project save and restore must use IndexedDB"
 assert "id=\"deleteProject\"" in html and "id=\"savedProjects\"" in html, "saved projects must be selectable and deletable"
@@ -53,7 +55,7 @@ assert "duration===15?[base[0],base[2],base[base.length-1]]" in html, "15-second
 assert "assetProgress=progress*imageRefs.length" in html, "all selected media assets must be distributed across the timeline"
 assert "activeAssetQueue='remakeAssets'" in html and "id=\"renderRemakeVideo\"" in html, "remake mode must connect its own assets and export action"
 assert "document.querySelector('.tab[data-tab=\"create\"]').click()" in html, "remake export must expose the shared render status and download controls"
-assert "sn-agent-shell-v16" in Path("sw.js").read_text(encoding="utf-8"), "PWA cache must be bumped after UI changes"
+assert "sn-agent-shell-v17" in Path("sw.js").read_text(encoding="utf-8"), "PWA cache must be bumped after UI changes"
 for label in ["配音与背景音乐", "照片/视频合成导出", "文案编辑与导出", "腾讯云 TTS 云函数地址"]:
     assert label in html, f"missing visible section: {label}"
 scripts = re.findall("<script[^>]*>(.*?)</script>", html, re.S | re.I)

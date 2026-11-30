@@ -1,6 +1,6 @@
 from html.parser import HTMLParser
 from pathlib import Path
-import re, subprocess, tempfile
+import json, re, subprocess, tempfile
 
 html = Path("index.html").read_text(encoding="utf-8")
 class Checker(HTMLParser):
@@ -32,4 +32,11 @@ for index, script in enumerate(scripts, start=1):
     result = subprocess.run(["node", "--check", filename], capture_output=True, text=True)
     Path(filename).unlink(missing_ok=True)
     assert result.returncode == 0, f"script {index} syntax error:\n{result.stderr}"
-print(f"PASS: {len(parser.ids)} IDs; unique renderer/TTS handlers; {len(scripts)} inline scripts pass syntax check.")
+
+backend = Path("backend/cloudbase-tts/index.js")
+if backend.exists():
+    result = subprocess.run(["node", "--check", str(backend)], capture_output=True, text=True)
+    assert result.returncode == 0, f"CloudBase TTS backend syntax error:\n{result.stderr}"
+    package = json.loads(Path("backend/cloudbase-tts/package.json").read_text(encoding="utf-8"))
+    assert "tencentcloud-sdk-nodejs-tts" in package["dependencies"]
+print(f"PASS: {len(parser.ids)} IDs; unique renderer/TTS handlers; frontend and backend JavaScript syntax valid.")

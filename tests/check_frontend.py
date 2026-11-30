@@ -16,7 +16,7 @@ parser = Checker()
 parser.feed(html)
 duplicates = sorted({item for item in parser.ids if parser.ids.count(item) > 1})
 assert not duplicates, f"duplicate ids: {duplicates}"
-required = ["shop", "assets", "make", "voiceType", "musicPreset", "editableCopy", "voiceAudio", "musicAudio", "renderVideo", "renderPreview", "downloadVideo", "analyze", "ttsEndpoint", "ttsToken", "generateTts", "ttsStatus", "ttsPreview", "requirements", "requirementSummary", "shotEditor", "publishPack", "exportSrt", "subtitleStatus", "aiEndpoint", "aiToken", "aiStatus"]
+required = ["previewMusic", "stopMusicPreview", "musicPreview", "musicPreviewStatus", "shop", "assets", "make", "voiceType", "musicPreset", "editableCopy", "voiceAudio", "musicAudio", "renderVideo", "renderPreview", "downloadVideo", "analyze", "ttsEndpoint", "ttsToken", "generateTts", "ttsStatus", "ttsPreview", "requirements", "requirementSummary", "shotEditor", "publishPack", "exportSrt", "subtitleStatus", "aiEndpoint", "aiToken", "aiStatus"]
 missing = [item for item in required if item not in parser.ids]
 assert not missing, f"missing required UI ids: {missing}"
 assert html.count("renderVideo').addEventListener") == 1, "renderer must have exactly one click handler"
@@ -82,6 +82,11 @@ if backend.exists():
     assert result.returncode == 0, f"CloudBase TTS backend syntax error:\n{result.stderr}"
     package = json.loads(Path("backend/cloudbase-tts/package.json").read_text(encoding="utf-8"))
     assert "tencentcloud-sdk-nodejs-tts" in package["dependencies"]
+
+assert "function resolveMusicPath(preset,industry)" in html and "function previewSelectedMusic()" in html, "music preview and export must share one track resolver"
+assert "背景音乐未能加载，已停止导出" in html, "selected music load failure must stop export instead of silently creating a silent video"
+assert "pauseFrames=Math.round(sampleRate*.16)" in html, "TTS segments must include a short natural pause when merged"
+
 print(f"PASS: {len(parser.ids)} IDs; unique renderer/TTS handlers; frontend and backend JavaScript syntax valid.")
 
 assert "商家经营助手" not in html and 'id="sales"' not in html, "first release must stay focused on short-video generation"

@@ -115,15 +115,22 @@ $('generateTts').addEventListener('click',async()=>{
 });
 $('speakCopy').addEventListener('click',()=>{if(!('speechSynthesis'in window)){alert('当前浏览器不支持语音朗读');return}const text=$('editableCopy').value||$('copyResult').textContent;if(!text.trim()){alert('请先生成文案');return}speechSynthesis.cancel();const utterance=new SpeechSynthesisUtterance(text);utterance.lang='zh-CN';utterance.rate=1;const voice=speechSynthesis.getVoices().find(item=>item.lang.toLowerCase().startsWith('zh'));if(voice)utterance.voice=voice;speechSynthesis.speak(utterance)});
 $('renderVideo').addEventListener('click',async()=>{
- const status=$('renderStatus'),button=$('renderVideo'),files=[...$('assets').files].filter(file=>file.type.startsWith('image/')).slice(0,12);
- if(!files.length){status.textContent='请先在②上传至少一张照片。';return}
+ const status=$('renderStatus'),button=$('renderVideo'),files=[...$('assets').files].filter(file=>file.type.startsWith('image/')||file.type.startsWith('video/')).slice(0,12);
+ if(!files.length){status.textContent='请先在②上传至少一张照片或视频。';return}
  if(!window.MediaRecorder||!HTMLCanvasElement.prototype.captureStream){status.textContent='当前浏览器不支持本机视频录制，请用最新版Chrome打开。';return}
  button.disabled=true;button.textContent='正在制作…';status.textContent='正在读取照片并合成画面与音轨，请保持页面打开。';
  let mediaStream=null,audioContext=null,imageRefs=[];
  try{
   const width=720,height=1280,duration=Number($('duration').value)*1000,canvas=document.createElement('canvas');canvas.width=width;canvas.height=height;
   const context=canvas.getContext('2d',{alpha:false});if(!context)throw new Error('无法创建画布');
-  imageRefs=await Promise.all(files.map(file=>new Promise((resolve,reject)=>{const image=new Image(),url=URL.createObjectURL(file);image.onload=()=>resolve({image,url});image.onerror=()=>{URL.revokeObjectURL(url);reject(new Error('照片读取失败：'+file.name))};image.src=url})));
+  imageRefs=await Promise.all(files.map(file=>new Promise((resolve,reject)=>{
+   const url=URL.createObjectURL(file);
+   if(file.type.startsWith('image/')){const image=new Image();image.onload=()=>resolve({kind:'image',image,url,file});image.onerror=()=>{URL.revokeObjectURL(url);reject(new Error('照片读取失败：'+file.name))};image.src=url;return}
+   const video=document.createElement('video');video.preload='auto';video.muted=true;video.defaultMuted=true;video.playsInline=true;video.loop=true;video.src=url;
+   const timer=setTimeout(()=>{URL.revokeObjectURL(url);reject(new Error('视频读取超时：'+file.name))},15000);
+   video.onloadedmetadata=()=>{clearTimeout(timer);if(!Number.isFinite(video.duration)||video.duration<=0){URL.revokeObjectURL(url);reject(new Error('无法读取视频时长：'+file.name));return}resolve({kind:'video',video,url,file})};
+   video.onerror=()=>{clearTimeout(timer);URL.revokeObjectURL(url);reject(new Error('视频格式暂不支持：'+file.name))};video.load();
+  })));
   const brand=$('shop').value.trim()||'欢迎光临',copy=$('editableCopy').value.trim()||$('copyResult').textContent.replace(/^【[^】]+】\n?/,'').trim()||'欢迎到店体验',captions=[...copy.match(/[^。！？!?]+[。！？!?]?/g)||[copy]].filter(Boolean);
   const voiceFile=$('voiceAudio').files[0],musicFile=$('musicAudio').files[0],videoStream=canvas.captureStream(25);let audioTracks=[];
   if(voiceFile||musicFile){
@@ -138,10 +145,18 @@ $('renderVideo').addEventListener('click',async()=>{
   const recorder=new MediaRecorder(mediaStream,{mimeType,videoBitsPerSecond:2200000}),chunks=[];
   const recordingDone=new Promise((resolve,reject)=>{recorder.ondataavailable=event=>{if(event.data&&event.data.size)chunks.push(event.data)};recorder.onerror=()=>reject(new Error('浏览器录制失败'));recorder.onstop=resolve});
   recorder.start(500);const started=performance.now(),frameDuration=1000/25;
-  await new Promise(resolve=>{function draw(now){
-   const progress=Math.min(1,(now-started)/duration),index=Math.min(imageRefs.length-1,Math.floor(progress*imageRefs.length)),local=(progress*imageRefs.length)%1,image=imageRefs[index].image;
-   const scale=1.04+local*.1,ratio=Math.max(width/image.width,height/image.height)*scale,drawWidth=image.width*ratio,drawHeight=image.height*ratio;
-   context.fillStyle='#101827';context.fillRect(0,0,width,height);context.drawImage(image,(width-drawWidth)/2,(height-drawHeight)/2,drawWidth,drawHeight);
+  await new Promise(resolve=>{let activeIndex=-1;function draw(now){
+   const progress=Math.min(1,(now-started)/duration),index=Math.min(imageRefs.length-1,Math.floor(progress*imageRefs.length)),local=(progress*imageRefs.length)%1,asset=imageRefs[index];
+   if(index!==activeIndex){if(activeIndex>=0&&imageRefs[activeIndex].kind==='video')imageRefs[activeIndex].video.pause();activeIndex=index;if(asset.kind==='video'){asset.video.currentTime=0;asset.video.play().catch(()=>{});}}
+   context.fillStyle='#101827';context.fillRect(0,0,width,height);
+   if(asset.kind==='image'){
+    const image=asset.image,scale=1.04+local*.1,ratio=Math.max(width/image.width,height/image.height)*scale,drawWidth=image.width*ratio,drawHeight=image.height*ratio;
+    context.drawImage(image,(width-drawWidth)/2,(height-drawHeight)/2,drawWidth,drawHeight);
+   }else{
+    const video=asset.video;
+    if(video.readyState>=2){const ratio=Math.max(width/video.videoWidth,height/video.videoHeight),drawWidth=video.videoWidth*ratio,drawHeight=video.videoHeight*ratio;context.drawImage(video,(width-drawWidth)/2,(height-drawHeight)/2,drawWidth,drawHeight)}
+    else{context.fillStyle='#24364c';context.fillRect(0,0,width,height);context.fillStyle='#fff';context.font='24px system-ui';context.fillText('正在读取视频画面…',42,height/2)}
+   }
    const gradient=context.createLinearGradient(0,height*.58,0,height);gradient.addColorStop(0,'rgba(0,0,0,0)');gradient.addColorStop(1,'rgba(0,0,0,.84)');context.fillStyle=gradient;context.fillRect(0,0,width,height);
    context.fillStyle='#fff';context.textAlign='left';context.shadowColor='rgba(0,0,0,.5)';context.shadowBlur=7;context.font='bold 34px system-ui,"Microsoft YaHei",sans-serif';context.fillText(brand.slice(0,22),42,height-210);
    const caption=captions[Math.min(captions.length-1,Math.floor(progress*captions.length))]||'欢迎到店体验';context.font='bold 27px system-ui,"Microsoft YaHei",sans-serif';let line='',y=height-150;
@@ -150,8 +165,8 @@ $('renderVideo').addEventListener('click',async()=>{
   }requestAnimationFrame(draw)});
   recorder.stop();await recordingDone;const blob=new Blob(chunks,{type:mimeType}),url=URL.createObjectURL(blob);
   $('renderPreview').src=url;$('renderPreview').classList.remove('hidden');$('downloadVideo').href=url;$('downloadVideo').download='SN-'+(brand.replace(/[\\/:*?"<>|]/g,'').slice(0,20)||'商家宣传')+'.webm';$('downloadVideo').classList.remove('hidden');
-  status.textContent='制作完成：WebM '+(blob.size/1024/1024).toFixed(1)+' MB；'+(voiceFile?'已混入旁白':'无旁白')+'；'+(musicFile?'已混入背景音乐':'无背景音乐')+'。';
+  status.textContent='制作完成：WebM '+(blob.size/1024/1024).toFixed(1)+' MB；已处理'+files.length+'个素材（视频原声暂不混入）；'+(voiceFile?'已混入旁白':'无旁白')+'；'+(musicFile?'已混入背景音乐':'无背景音乐')+'。';
  }catch(error){status.textContent='制作失败：'+(error&&error.message?error.message:'未知错误')}
- finally{imageRefs.forEach(item=>URL.revokeObjectURL(item.url));if(mediaStream)mediaStream.getTracks().forEach(track=>track.stop());if(audioContext)await audioContext.close().catch(()=>{});button.disabled=false;button.textContent='重新生成视频'}
+ finally{imageRefs.forEach(item=>{if(item.kind==='video')item.video.pause();URL.revokeObjectURL(item.url)});if(mediaStream)mediaStream.getTracks().forEach(track=>track.stop());if(audioContext)await audioContext.close().catch(()=>{});button.disabled=false;button.textContent='重新生成视频'}
 });
 </script><script>if("serviceWorker" in navigator && location.protocol.startsWith("http")) navigator.serviceWorker.register("./sw.js").catch(()=>{});</script></body></html>

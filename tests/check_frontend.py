@@ -30,6 +30,11 @@ assert "function renderShotEditor()" in html and "dataset.shotKey" in html and "
 assert "自动按顺序使用全部素材" in html and "assetIndex!=null" in html, "default timeline must retain all assets while supporting explicit scene mapping"
 
 assert "function normalizeAssetFile(file)" in html and "function appendValidatedAssets" in html, "Android picker MIME fallback and upload validation must be present"
+assert "SNAGENT_PROJECT" in html and "function createPortableSnapshot()" in html, "portable project backup export must exist"
+assert "base64ToBytes" in html and "projectBackupFile" in html, "project backup import must restore media blobs"
+assert "40*1024*1024" in html and "55*1024*1024" in html, "portable backups must be memory-limited on mobile"
+assert "exportProjectBackup" in html and "importProjectBackup" in html, "backup controls must be present"
+
 assert "40*1024*1024" in html and "160*1024*1024" in html and "最多12个素材" in html, "mobile uploads must be size and count limited"
 assert 'id="assetStatus"' in html and 'id="remakeAssetStatus"' in html, "upload rejections must be visible to the user"
 

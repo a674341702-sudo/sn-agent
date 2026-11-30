@@ -26,6 +26,8 @@ jobs:
           node-version: 22
       - name: Check frontend HTML and JavaScript
         run: python3 tests/check_frontend.py
+      - name: Check AI backend behavior
+        run: node tests/check_ai_backend.js
       - name: Configure Pages
         uses: actions/configure-pages@v5
       - name: Upload static site

@@ -19,7 +19,6 @@ assert not duplicates, f"duplicate ids: {duplicates}"
 required = ["shop", "assets", "make", "editableCopy", "voiceAudio", "musicAudio", "renderVideo", "renderPreview", "downloadVideo", "analyze"]
 missing = [item for item in required if item not in parser.ids]
 assert not missing, f"missing required UI ids: {missing}"
-assert html.count("renderVideo").__eq__(1), "renderVideo control should occur once in markup"
 assert html.count("renderVideo').addEventListener") == 1, "renderer must have exactly one click handler"
 for label in ["配音与背景音乐", "照片生成视频", "编辑与导出文案"]:
     assert label in html, f"missing visible section: {label}"

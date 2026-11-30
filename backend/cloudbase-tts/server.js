@@ -4,18 +4,19 @@ const { main } = require("./index");
 const server = http.createServer(async (request, response) => {
   const chunks = [];
   let size = 0;
+  let tooLarge = false;
   request.on("data", chunk => {
     size += chunk.length;
-    if (size > 1024 * 1024) {
-      response.writeHead(413, { "Content-Type": "application/json; charset=utf-8" });
-      response.end(JSON.stringify({ error: "request_too_large" }));
-      request.destroy();
-      return;
-    }
-    chunks.push(chunk);
+    if (size > 1024 * 1024) { tooLarge = true; chunks.length = 0; return; }
+    if (!tooLarge) chunks.push(chunk);
   });
   request.on("end", async () => {
     if (response.writableEnded) return;
+    if (tooLarge) {
+      response.writeHead(413, { "Content-Type": "application/json; charset=utf-8" });
+      response.end(JSON.stringify({ error: "request_too_large" }));
+      return;
+    }
     try {
       const event = {
         httpMethod: request.method,

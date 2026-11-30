@@ -7,7 +7,7 @@ const json = (statusCode, body) => ({
     "Content-Type": "application/json; charset=utf-8",
     "Access-Control-Allow-Origin": process.env.CORS_ORIGIN || "*",
     "Access-Control-Allow-Methods": "POST, OPTIONS",
-    "Access-Control-Allow-Headers": "Content-Type"
+    "Access-Control-Allow-Headers": "Content-Type, Authorization"
   },
   body: JSON.stringify(body)
 });
@@ -24,6 +24,11 @@ exports.main = async (event) => {
   const text = String(body.text || "").trim();
   if (!text) return json(400, { error: "text_required" });
   if ([...text].length > 150) return json(400, { error: "text_too_long", limit: 150 });
+  const headers = event.headers || {};
+  const authorization = headers.authorization || headers.Authorization || "";
+  if (!process.env.TTS_API_TOKEN || authorization !== "Bearer " + process.env.TTS_API_TOKEN) {
+    return json(401, { error: "unauthorized" });
+  }
   if (!process.env.TENCENTCLOUD_SECRET_ID || !process.env.TENCENTCLOUD_SECRET_KEY) {
     return json(503, { error: "tts_not_configured", message: "请在云函数环境变量中配置腾讯云密钥" });
   }

@@ -16,11 +16,12 @@ parser = Checker()
 parser.feed(html)
 duplicates = sorted({item for item in parser.ids if parser.ids.count(item) > 1})
 assert not duplicates, f"duplicate ids: {duplicates}"
-required = ["shop", "assets", "make", "editableCopy", "voiceAudio", "musicAudio", "renderVideo", "renderPreview", "downloadVideo", "analyze"]
+required = ["shop", "assets", "make", "editableCopy", "voiceAudio", "musicAudio", "renderVideo", "renderPreview", "downloadVideo", "analyze", "ttsEndpoint", "generateTts", "ttsStatus", "ttsPreview"]
 missing = [item for item in required if item not in parser.ids]
 assert not missing, f"missing required UI ids: {missing}"
 assert html.count("renderVideo').addEventListener") == 1, "renderer must have exactly one click handler"
-for label in ["配音与背景音乐", "照片生成视频", "编辑与导出文案"]:
+assert html.count("generateTts').addEventListener") == 1, "TTS button must have exactly one click handler"
+for label in ["配音与背景音乐", "照片生成视频", "编辑与导出文案", "云端中文AI配音"]:
     assert label in html, f"missing visible section: {label}"
 scripts = re.findall("<script[^>]*>(.*?)</script>", html, re.S | re.I)
 assert scripts, "no inline scripts found"
@@ -31,4 +32,4 @@ for index, script in enumerate(scripts, start=1):
     result = subprocess.run(["node", "--check", filename], capture_output=True, text=True)
     Path(filename).unlink(missing_ok=True)
     assert result.returncode == 0, f"script {index} syntax error:\n{result.stderr}"
-print(f"PASS: {len(parser.ids)} IDs; renderer handler unique; {len(scripts)} inline scripts pass syntax check.")
+print(f"PASS: {len(parser.ids)} IDs; unique renderer/TTS handlers; {len(scripts)} inline scripts pass syntax check.")

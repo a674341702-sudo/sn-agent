@@ -62,8 +62,23 @@ jobs:
           TCB_SECRET_KEY: ${{ secrets.TCB_SECRET_KEY }}
           TTS_API_TOKEN: ${{ secrets.TTS_API_TOKEN }}
         run: |
-          tcb config update fn sn-agent-cloudbase-tts -e "$TCB_ENV_ID" --timeout 30 --memory 256 --runtime Nodejs20.19 \
-            --env "TENCENTCLOUD_SECRET_ID=$TCB_SECRET_ID" \
-            --env "TENCENTCLOUD_SECRET_KEY=$TCB_SECRET_KEY" \
-            --env "TTS_API_TOKEN=$TTS_API_TOKEN" \
-            --env "CORS_ORIGIN=https://a674341702-sudo.github.io"
+          node <<'NODE'
+          const fs = require('fs');
+          const config = {
+            envId: process.env.TCB_ENV_ID,
+            functionRoot: 'backend/cloudbase-tts',
+            functions: [{
+              name: 'sn-agent-cloudbase-tts',
+              timeout: 30,
+              runtime: 'Nodejs20.19',
+              envVariables: {
+                TENCENTCLOUD_SECRET_ID: process.env.TCB_SECRET_ID,
+                TENCENTCLOUD_SECRET_KEY: process.env.TCB_SECRET_KEY,
+                TTS_API_TOKEN: process.env.TTS_API_TOKEN,
+                CORS_ORIGIN: 'https://a674341702-sudo.github.io'
+              }
+            }]
+          };
+          fs.writeFileSync('cloudbaserc.json', JSON.stringify(config));
+          NODE
+          tcb fn config update sn-agent-cloudbase-tts -e "$TCB_ENV_ID"

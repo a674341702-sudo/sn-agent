@@ -388,7 +388,7 @@ $('renderVideo').addEventListener('click',async()=>{
   }requestAnimationFrame(draw)});
   recorder.stop();await recordingDone;if(!chunks.length)throw new Error('浏览器没有输出视频数据，请减少素材或更新Chrome后重试');const blob=new Blob(chunks,{type:outputMimeType});if(!blob.size)throw new Error('导出文件为空，请重试');const url=URL.createObjectURL(blob);
   $('renderPreview').src=url;$('renderPreview').classList.remove('hidden');$('downloadVideo').href=url;$('downloadVideo').download='SN-'+(brand.replace(/[\\/:*?"<>|]/g,'').slice(0,20)||'商家宣传')+'.webm';$('downloadVideo').classList.remove('hidden');
-  status.textContent='制作完成：'+outputMimeType+' '+(blob.size/1024/1024).toFixed(1)+' MB；已处理'+files.length+'个素材（视频原声暂不混入）；'+(voiceFile?'已混入旁白':'无旁白')+'；'+(musicFile?'已混入背景音乐':'无背景音乐')+'。';
+  status.textContent='制作完成：'+outputMimeType+' '+(blob.size/1024/1024).toFixed(1)+' MB；已处理'+files.length+'个素材（视频原声暂不混入）；'+(voiceFile?'已混入旁白':'未配置AI旁白')+'；'+(musicFile?'已混入上传的背景音乐':'已混入自动生成的原创配乐')+'。';
  }catch(error){status.textContent='制作失败：'+(error&&error.message?error.message:'未知错误')}
  finally{imageRefs.forEach(item=>{if(item.kind==='video')item.video.pause();URL.revokeObjectURL(item.url)});if(mediaStream)mediaStream.getTracks().forEach(track=>track.stop());if(audioContext)await audioContext.close().catch(()=>{});button.disabled=false;button.textContent='重新生成视频'}
 });

@@ -85,7 +85,8 @@ if backend.exists():
     package = json.loads(Path("backend/cloudbase-tts/package.json").read_text(encoding="utf-8"))
     assert "tencentcloud-sdk-nodejs-tts" in package["dependencies"]
 
-assert '<details class="advanced" open><summary>④ AI配音与音轨设置' in html, "AI voice controls should be expanded by default"\nassert "function resolveMusicPath(preset,industry)" in html and "function previewSelectedMusic()" in html, "music preview and export must share one track resolver"
+assert '<details class="advanced" open><summary>④ AI配音与音轨设置' in html, "AI voice controls should be expanded by default"
+assert "function resolveMusicPath(preset,industry)" in html and "function previewSelectedMusic()" in html, "music preview and export must share one track resolver"
 assert "背景音乐未能加载，已停止导出" in html, "selected music load failure must stop export instead of silently creating a silent video"
 assert "pauseFrames=Math.round(sampleRate*.16)" in html, "TTS segments must include a short natural pause when merged"
 

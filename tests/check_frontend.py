@@ -29,7 +29,7 @@ assert "function getRequirementLines(source)" in html and "isRestrictedRequireme
 assert "function renderShotEditor()" in html and "dataset.shotKey" in html and "assetIndex" in html, "storyboards must be editable and linked to exact uploaded assets"
 assert "function normalizeAssetFile(file)" in html and "function appendValidatedAssets" in html, "Android picker MIME fallback and upload validation must be present"
 assert "40*1024*1024" in html and "160*1024*1024" in html and "最多12个素材" in html, "mobile uploads must be size and count limited"
-assert "id=\\"assetStatus\\"" in html and "id=\\"remakeAssetStatus\\"" in html, "upload rejections must be visible to the user"
+assert 'id="assetStatus"' in html and 'id="remakeAssetStatus"' in html, "upload rejections must be visible to the user"
 
 assert "function renderPublishPack()" in html and "话题标签" in html, "production workflow must generate a publishing pack"
 assert "音频包含无效采样" in html and "音频几乎没有声音" in html, "audio input must be validated before mixing"

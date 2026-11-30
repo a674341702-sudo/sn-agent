@@ -1,0 +1,48 @@
+<!doctype html>
+<html lang="zh-CN">
+<head>
+<meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
+<meta name="theme-color" content="#101827"><meta name="description" content="SN智能体：商家短视频营销工作台">
+<title>SN智能体｜商家短视频营销助手</title>
+<style>
+:root{color-scheme:dark;--bg:#0b1220;--panel:#121d2e;--panel2:#18263a;--line:#26374d;--text:#f2f6fc;--muted:#9aabc0;--blue:#76a9ff;--cyan:#72e0d1;--gold:#ffc978}
+*{box-sizing:border-box}body{margin:0;background:radial-gradient(ellipse at 50% -15%,#20375b 0,transparent 48%),var(--bg);color:var(--text);font:15px/1.55 system-ui,-apple-system,"PingFang SC","Microsoft YaHei",sans-serif}
+header{padding:22px 18px 16px;max-width:760px;margin:auto} .brand{display:flex;align-items:center;gap:10px}.logo{width:42px;height:42px;border-radius:14px;background:linear-gradient(135deg,#78b5ff,#7ce4cf);display:grid;place-items:center;color:#0b1726;font-weight:900;font-size:19px}.brand h1{font-size:21px;margin:0}.sub{color:var(--muted);font-size:12px;margin-top:2px}
+main{max-width:760px;margin:auto;padding:0 14px 40px}.hero{padding:18px;border:1px solid #314765;border-radius:20px;background:linear-gradient(140deg,#1b3150,#152438 70%);margin-bottom:14px}.hero h2{font-size:21px;line-height:1.35;margin:0 0 8px}.hero p{margin:0;color:#c1d0e2;font-size:13px}.chips{display:flex;gap:7px;flex-wrap:wrap;margin-top:14px}.chip{font-size:11px;padding:4px 9px;border:1px solid #405b79;border-radius:30px;color:#d5e5f6}
+.tabs{display:grid;grid-template-columns:1fr 1fr;gap:8px;margin:14px 0}.tab{border:1px solid var(--line);background:var(--panel);color:var(--muted);padding:13px 8px;border-radius:13px;font-weight:700}.tab.active{background:#203b5d;border-color:#6da4ef;color:#fff}
+.card{background:var(--panel);border:1px solid var(--line);border-radius:17px;padding:16px;margin:12px 0}.card h3{font-size:16px;margin:0 0 12px}.hint{font-size:12px;color:var(--muted);margin:-5px 0 12px}
+label{display:block;color:#d9e4f1;font-size:13px;margin:12px 0 6px}input,textarea,select{width:100%;border:1px solid #344960;background:#0c1726;color:var(--text);padding:12px;border-radius:11px;font:inherit;outline:none}textarea{min-height:82px;resize:vertical}input:focus,textarea:focus,select:focus{border-color:var(--blue)}
+.row{display:grid;grid-template-columns:1fr 1fr;gap:10px}.upload{display:block;border:1px dashed #54708f;border-radius:13px;padding:18px;text-align:center;background:#0e1928;color:#c7d8ea;font-size:13px}.upload input{display:none}.preview{display:grid;grid-template-columns:repeat(3,1fr);gap:8px;margin-top:10px}.thumb{position:relative;min-width:0}.thumb img,.thumb video{width:100%;height:100px;object-fit:cover;border-radius:9px;background:#07101c}.thumb small{display:block;overflow:hidden;text-overflow:ellipsis;white-space:nowrap;color:var(--muted);font-size:10px}
+.btn{width:100%;border:0;border-radius:13px;padding:14px 16px;font:700 15px inherit;background:linear-gradient(100deg,#7bb5ff,#75dfd0);color:#071626;margin-top:14px}.btn.secondary{background:#263c57;color:#e7f0fb;border:1px solid #3e5a78}.result{white-space:pre-wrap;background:#0a1523;border:1px solid #2b4059;border-radius:12px;padding:13px;font-size:13px;color:#dce8f5;min-height:50px}.hidden{display:none!important}.status{font-size:11px;color:var(--gold);margin-top:8px}.footer{color:#72849a;text-align:center;font-size:11px;padding:18px}
+@media(min-width:650px){main{padding:0 20px 50px}.hero{padding:24px}.hero h2{font-size:25px}}
+</style><link rel="manifest" href="./manifest.webmanifest"></head>
+<body>
+<header><div class="brand"><div class="logo">SN</div><div><h1>SN智能体</h1><div class="sub">商家短视频营销工作台 · 手机优先</div></div></div></header>
+<main>
+<section class="hero"><h2>把店铺素材，变成能发出去的宣传视频</h2><p>先整理商家卖点和镜头脚本，再进入视频制作。支持普通成片与参考视频同款风格拆解。</p><div class="chips"><span class="chip">商家一键生成</span><span class="chip">一键同款风格</span><span class="chip">竖屏 9:16</span><span class="chip">国内网络优先</span></div></section>
+<div class="tabs"><button class="tab active" data-tab="create">✦ 一键生成商家视频</button><button class="tab" data-tab="remake">↗ 一键生成同款风格</button></div>
+<section id="create">
+<div class="card"><h3>① 商家信息</h3><div class="row"><div><label>商家/店铺名称</label><input id="shop" placeholder="例如：云间花园咖啡"></div><div><label>所属行业</label><select id="industry"><option>餐饮美食</option><option>酒店民宿</option><option>美容美发</option><option>服装零售</option><option>家居建材</option><option>健身运动</option><option>教育培训</option><option>其他门店</option></select></div></div><label>核心卖点 / 主推产品</label><textarea id="selling" placeholder="例如：现磨咖啡、露台景观、手作甜点，适合拍照打卡"></textarea><div class="row"><div><label>目标客户</label><input id="audience" placeholder="例如：附近上班族、情侣"></div><div><label>视频时长</label><select id="duration"><option value="15">15 秒</option><option value="30" selected>30 秒</option><option value="45">45 秒</option><option value="60">60 秒</option></select></div></div><label>希望顾客采取什么行动</label><input id="action" placeholder="例如：到店体验 / 预约 / 私信咨询"></div>
+<div class="card"><h3>② 上传商家素材</h3><p class="hint">可选照片和视频。当前原型只在本机预览素材，不会自动上传。</p><label class="upload">＋ 选择照片或视频<input id="assets" type="file" accept="image/*,video/*" multiple></label><div id="previews" class="preview"></div></div>
+<div class="card"><h3>③ 生成营销文案与镜头脚本</h3><p class="hint">无模型密钥时先使用本地规则草稿；接入国内模型后再升级为真正 AI 生成。</p><button class="btn" id="make">生成我的宣传方案</button><div id="copyResult" class="result hidden" style="margin-top:12px"></div><div id="shotsResult" class="result hidden" style="margin-top:10px"></div><div class="status">原型阶段：文案/分镜可预览；完整视频渲染、配音与导出尚未接通。</div></div>
+</section>
+<section id="remake" class="hidden">
+<div class="card"><h3>① 提供参考视频</h3><p class="hint">可选择手机里的参考视频，或粘贴公开视频链接。此原型不会下载或复制原片。</p><label>参考视频链接（可选）</label><input id="refUrl" placeholder="粘贴抖音 / 小红书 / 视频链接"><label>上传参考视频（可选）</label><label class="upload">＋ 选择参考视频<input id="refFile" type="file" accept="video/*"></label><div id="refName" class="hint"></div><label>你想借鉴的部分</label><textarea id="refNotes" placeholder="例如：开头3秒吸引注意，中间展示环境和产品，结尾出现到店优惠；字幕简洁，节奏明快"></textarea></div>
+<div class="card"><h3>② 使用自己的商家素材</h3><label class="upload">＋ 选择自己的照片或视频<input id="remakeAssets" type="file" accept="image/*,video/*" multiple></label><div id="remakePreviews" class="preview"></div><label>店铺名称与卖点</label><textarea id="remakeInfo" placeholder="写明店铺名称、行业、主推产品和卖点"></textarea><button class="btn" id="analyze">拆解同款结构</button><div id="remakeResult" class="result hidden" style="margin-top:12px"></div><div class="status">同款指镜头结构、节奏和表达风格重制；不复制他人原片、音乐、水印或受保护内容。</div></div>
+</section>
+<div class="footer">SN智能体 · 新项目原型 · 当前不代表完整视频生成已交付</div>
+</main>
+<script>
+const $=id=>document.getElementById(id);
+document.querySelectorAll('.tab').forEach(b=>b.addEventListener('click',()=>{document.querySelectorAll('.tab').forEach(x=>x.classList.toggle('active',x===b));$('create').classList.toggle('hidden',b.dataset.tab!=='create');$('remake').classList.toggle('hidden',b.dataset.tab!=='remake')}));
+function previews(input,target){$(input).addEventListener('change',e=>{const box=$(target);box.innerHTML='';[...e.target.files].slice(0,12).forEach(f=>{const url=URL.createObjectURL(f),wrap=document.createElement('div');wrap.className='thumb';const el=document.createElement(f.type.startsWith('video/')?'video':'img');el.src=url;if(el.tagName==='VIDEO'){el.muted=true;el.playsInline=true}else el.alt=f.name;const cap=document.createElement('small');cap.textContent=f.name;wrap.append(el,cap);box.append(wrap)})})}
+previews('assets','previews');previews('remakeAssets','remakePreviews');
+$('refFile').addEventListener('change',e=>$('refName').textContent=e.target.files[0]?.name||'');
+$('make').onclick=()=>{const shop=$('shop').value.trim()||'这家宝藏门店',industry=$('industry').value,selling=$('selling').value.trim()||'优质产品与贴心服务',audience=$('audience').value.trim()||'附近有消费需求的顾客',action=$('action').value.trim()||'欢迎到店体验',d=+$('duration').value;
+const hook=industry==='餐饮美食'?'附近吃货注意了！':industry==='酒店民宿'?'来这座城市，别错过这家舒服的住处！':'如果你正在寻找一家值得体验的店，看看这里！';
+const script=hook+' '+shop+'，主打'+selling+'。无论你是'+audience+'，都可以来感受一下。'+action+'，我们店里见！';
+const beats=['开场吸引：门头/最有辨识度的画面','环境展示：空间、氛围、服务细节','产品特写：主推商品或核心服务','信任补充：真实体验、特色优势','行动引导：店名、地址/联系方式、到店邀请'];
+const n=d===15?3:d===30?5:6,shots=beats.slice(0,n).map((x,i)=>(i+1)+'. '+x+'（约 '+Math.round(d/n)+' 秒）').join('\n');
+$('copyResult').textContent='【本地规则文案草稿｜非AI模型输出】\n'+script;$('copyResult').classList.remove('hidden');$('shotsResult').textContent='【镜头编排建议｜9:16竖屏】\n'+shots+'\n\n建议：字幕每屏不超过两行；先展示真实门店素材；结尾保留清晰行动指引。';$('shotsResult').classList.remove('hidden')};
+$('analyze').onclick=()=>{const notes=$('refNotes').value.trim()||'快节奏开场、展示环境与产品、结尾行动引导',info=$('remakeInfo').value.trim()||'商家信息待补充';$('remakeResult').textContent='【同款风格拆解草案｜依据你填写的描述】\n参考结构：'+notes+'\n\n【替换为商家原创内容】\n1. 0-3秒：用自己的门头/招牌产品开场\n2. 3-8秒：用自己的环境素材建立氛围\n3. 8-18秒：用产品/服务特写呈现卖点\n4. 18-25秒：加入真实细节或顾客价值\n5. 结尾：店铺名称 + 行动引导\n\n商家信息：'+info+'\n\n注意：目前为描述驱动的结构草案，尚未接入自动视频视觉分析。';$('remakeResult').classList.remove('hidden')};
+</script><script>if("serviceWorker" in navigator && location.protocol.startsWith("http")) navigator.serviceWorker.register("./sw.js").catch(()=>{});</script></body></html>

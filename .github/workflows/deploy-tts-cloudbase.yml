@@ -2,6 +2,10 @@ name: Deploy SN TTS to Tencent CloudBase
 
 on:
   workflow_dispatch:
+  push:
+    paths:
+      - 'backend/cloudbase-tts/**'
+      - '.github/workflows/deploy-tts-cloudbase.yml'
 
 permissions:
   contents: read

@@ -26,7 +26,7 @@ assert "generatedShotPlan" in html and "行业化镜头编排" in html, "industr
 assert "assetQueues" in html and "data-action" in html and "'remove'" in html and "'up'" in html, "media queue must support removal and reordering"
 assert "assetDescriptions" in html and "素材内容说明" in html, "each asset must support a human content note"
 assert "function getRequirementLines(source)" in html and "isRestrictedRequirement" in html, "merchant requirements and restrictions must be parsed"
-assert "function renderShotEditor()" in html and "data-shotKey" in html and "assetIndex" in html, "storyboards must be editable and linked to exact uploaded assets"
+assert "function renderShotEditor()" in html and "dataset.shotKey" in html and "assetIndex" in html, "storyboards must be editable and linked to exact uploaded assets"
 assert "function renderPublishPack()" in html and "话题标签" in html, "production workflow must generate a publishing pack"
 assert "音频包含无效采样" in html and "音频几乎没有声音" in html, "audio input must be validated before mixing"
 assert "gain.gain.linearRampToValueAtTime" in html, "audio tracks must use safe fade envelopes"

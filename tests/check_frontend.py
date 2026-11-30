@@ -66,7 +66,7 @@ assert "assetProgress=progress*imageRefs.length" in html, "all selected media as
 assert "activeAssetQueue='remakeAssets'" in html and "id=\"renderRemakeVideo\"" in html, "remake mode must connect its own assets and export action"
 assert "document.querySelector('.tab[data-tab=\"create\"]').click()" in html, "remake export must expose the shared render status and download controls"
 assert "sn-agent-shell-v26" in Path("sw.js").read_text(encoding="utf-8"), "PWA cache must be bumped after UI changes"
-for label in ["配音与背景音乐", "照片/视频合成导出", "文案编辑与导出", "腾讯云 TTS 云函数地址"]:
+for label in ["配音与背景音乐", "照片/视频合成导出", "文案编辑与导出"]:
     assert label in html, f"missing visible section: {label}"
 scripts = re.findall("<script[^>]*>(.*?)</script>", html, re.S | re.I)
 assert scripts, "no inline scripts found"

@@ -33,12 +33,15 @@ exports.main = async (event) => {
   if (!allowedVoiceTypes.has(voiceType)) return json(400, { error: "unsupported_voice" }, origin);
   if (!text) return json(400, { error: "text_required" }, origin);
   if ([...text].length > 150) return json(400, { error: "text_too_long", limit: 150 }, origin);
-  const authorization = headers.authorization || headers.Authorization || "";
-  if (!process.env.TTS_API_TOKEN || process.env.TTS_API_TOKEN.length < 32) {
-    return json(503, { error: "tts_token_not_configured", message: "请配置至少32位随机 TTS_API_TOKEN" }, origin);
-  }
-  if (authorization !== "Bearer " + process.env.TTS_API_TOKEN) {
-    return json(401, { error: "unauthorized" }, origin);
+  // Temporary public-preview mode for the private prototype. Disable before public merchant launch.
+  if (process.env.TTS_PUBLIC_PREVIEW !== "true") {
+    const authorization = headers.authorization || headers.Authorization || "";
+    if (!process.env.TTS_API_TOKEN || process.env.TTS_API_TOKEN.length < 32) {
+      return json(503, { error: "tts_token_not_configured", message: "请配置至少32位随机 TTS_API_TOKEN" }, origin);
+    }
+    if (authorization !== "Bearer " + process.env.TTS_API_TOKEN) {
+      return json(401, { error: "unauthorized" }, origin);
+    }
   }
   const now = Date.now();
   while (recentCalls.length && now - recentCalls[0] > 60000) recentCalls.shift();

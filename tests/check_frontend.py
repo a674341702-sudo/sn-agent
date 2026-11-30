@@ -27,6 +27,8 @@ assert "assetQueues" in html and "data-action" in html and "'remove'" in html an
 assert "assetDescriptions" in html and "素材内容说明" in html, "each asset must support a human content note"
 assert "function getRequirementLines(source)" in html and "isRestrictedRequirement" in html, "merchant requirements and restrictions must be parsed"
 assert "function renderShotEditor()" in html and "dataset.shotKey" in html and "assetIndex" in html, "storyboards must be editable and linked to exact uploaded assets"
+assert "自动按顺序使用全部素材" in html and "assetIndex!=null" in html, "default timeline must retain all assets while supporting explicit scene mapping"
+
 assert "function normalizeAssetFile(file)" in html and "function appendValidatedAssets" in html, "Android picker MIME fallback and upload validation must be present"
 assert "40*1024*1024" in html and "160*1024*1024" in html and "最多12个素材" in html, "mobile uploads must be size and count limited"
 assert 'id="assetStatus"' in html and 'id="remakeAssetStatus"' in html, "upload rejections must be visible to the user"

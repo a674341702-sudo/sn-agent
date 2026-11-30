@@ -12,3 +12,8 @@ SN智能体参考以下公开项目的产品工作流与技术设计：
 ## CC0 background music
 
 - AERIS MUSIC, *Quiet Room* and *Horizon Monolith* — https://github.com/farmmer938-lgtm/aeris-cc0-music — CC0 1.0 Universal. SN downloads the two MP3 files during the Pages build from pinned commit `51ab767ca32558ae5686344fc3b29c7a4498b145`; the upstream README and LICENSE dedicate the tracks to the public domain, including commercial use.
+
+
+## Additional CC0 music library
+
+- Keynata Commons — selected MP3 tracks from https://github.com/carf-coder/keynata-commons — CC0 1.0. SN pins source commit `f4b3d0582c7a1ecb725634383ccd41379d2587a2` and downloads selected generated tracks during the Pages / CloudBase build. The upstream library dedicates the generated tracks to CC0 1.0, including commercial use. Track selections added: `classical_piano_5702`, `classical_duo_24016`, `jpop_3piece_22007`, `rock_standard_10020`.

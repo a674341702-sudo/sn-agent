@@ -158,7 +158,13 @@ $('renderVideo').addEventListener('click',async()=>{
   const recordingDone=new Promise((resolve,reject)=>{recorder.ondataavailable=event=>{if(event.data&&event.data.size)chunks.push(event.data)};recorder.onerror=()=>reject(new Error('浏览器录制失败'));recorder.onstop=resolve});
   recorder.start(500);const started=performance.now(),frameDuration=1000/25;
   await new Promise(resolve=>{let activeIndex=-1;function draw(now){
-   const progress=Math.min(1,(now-started)/duration),elapsedSeconds=progress*(duration/1000);let sceneIndex=0;if(generatedShotPlan.length){let accumulated=0;for(let i=0;i<generatedShotPlan.length;i++){accumulated+=generatedShotPlan[i].seconds;if(elapsedSeconds<accumulated||i===generatedShotPlan.length-1){sceneIndex=i;break}}}else sceneIndex=Math.min(captions.length-1,Math.floor(progress*captions.length));const index=Math.min(imageRefs.length-1,Math.floor(sceneIndex*imageRefs.length/Math.max(1,generatedShotPlan.length||captions.length))),local=generatedShotPlan.length?Math.min(1,(elapsedSeconds-(generatedShotPlan.slice(0,sceneIndex).reduce((n,s)=>n+s.seconds,0))/Math.max(.1,generatedShotPlan[sceneIndex].seconds)):((progress*imageRefs.length)%1),asset=imageRefs[index];
+   const progress=Math.min(1,(now-started)/duration),elapsedSeconds=progress*(duration/1000);
+   let sceneIndex=0,sceneStart=0,sceneDuration=duration/1000;
+   if(generatedShotPlan.length){
+    let accumulated=0;
+    for(let i=0;i<generatedShotPlan.length;i++){const next=accumulated+generatedShotPlan[i].seconds;if(elapsedSeconds<next||i===generatedShotPlan.length-1){sceneIndex=i;sceneStart=accumulated;sceneDuration=generatedShotPlan[i].seconds;break}accumulated=next}
+   }else sceneIndex=Math.min(captions.length-1,Math.floor(progress*captions.length));
+   const sceneCount=Math.max(1,generatedShotPlan.length||captions.length),index=Math.min(imageRefs.length-1,Math.floor(sceneIndex*imageRefs.length/sceneCount)),local=generatedShotPlan.length?Math.max(0,Math.min(1,(elapsedSeconds-sceneStart)/Math.max(.1,sceneDuration))):(progress*imageRefs.length)%1,asset=imageRefs[index];
    if(index!==activeIndex){if(activeIndex>=0&&imageRefs[activeIndex].kind==='video')imageRefs[activeIndex].video.pause();activeIndex=index;if(asset.kind==='video'){asset.video.currentTime=0;asset.video.play().catch(()=>{});}}
    context.fillStyle='#101827';context.fillRect(0,0,width,height);
    if(asset.kind==='image'){

@@ -22,6 +22,7 @@ assert not missing, f"missing required UI ids: {missing}"
 assert html.count("renderVideo').addEventListener") == 1, "renderer must have exactly one click handler"
 assert html.count("generateTts').addEventListener") == 1, "TTS button must have exactly one click handler"
 assert "file.type.startsWith('video/')" in html and "asset.kind==='video'" in html, "renderer must include uploaded video clips"
+assert "generatedShotPlan" in html and "行业化镜头编排" in html, "industry-specific storyboard must be connected to render flow"
 for label in ["配音与背景音乐", "照片生成视频", "编辑与导出文案", "腾讯云 TTS 云函数地址"]:
     assert label in html, f"missing visible section: {label}"
 scripts = re.findall("<script[^>]*>(.*?)</script>", html, re.S | re.I)

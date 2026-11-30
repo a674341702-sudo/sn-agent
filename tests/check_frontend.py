@@ -48,6 +48,8 @@ assert "const sampleRate=decoded[0].sampleRate" in html and "buffer.sampleRate!=
 assert "createDynamicsCompressor()" in html and "masterGain.gain.setValueAtTime(.88" in html and "connect(limiter)" in html, "audio mix must use a master limiter and headroom"
 assert "async function generateTtsAudio()" in html and "await generateTtsAudio()" in html, "configured TTS must run automatically before export"
 tts_backend = Path("backend/cloudbase-tts/index.js").read_text(encoding="utf-8")
+assert "origin_not_allowed" in tts_backend and "Access-Control-Allow-Origin" in tts_backend and '|| "*"' not in tts_backend, "TTS endpoint must not allow wildcard CORS"
+assert "recentCalls.length >= 12" in tts_backend and "TTS_API_TOKEN.length < 32" in tts_backend, "TTS endpoint must enforce basic token and burst limits"
 assert "voiceType:Number($('voiceType').value)" in html and "VoiceType: voiceType" in tts_backend, "merchant must be able to choose a supported TTS voice"
 assert "musicPreset" in html and "preset==='none'" in html, "merchant must be able to choose background music"
 assert "quiet-room" in html and "horizon-monolith" in html and "./assets/music/" in html, "shared music resolver must map licensed CC0 backing tracks"

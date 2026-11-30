@@ -91,7 +91,7 @@ exports.main = async (event) => {
       visual: String(shot.visual || "使用上传的真实素材").slice(0, 240),
       caption: String(shot.caption || "").slice(0, 100),
       seconds: Math.max(1, Math.min(60, Math.round(Number(shot.seconds) || 1))),
-      assetIndex: Number.isInteger(Number(shot.assetIndex)) && Number(shot.assetIndex) >= 0 && Number(shot.assetIndex) < media.length ? Number(shot.assetIndex) : null
+      assetIndex: shot.assetIndex !== null && shot.assetIndex !== undefined && Number.isInteger(Number(shot.assetIndex)) && Number(shot.assetIndex) >= 0 && Number(shot.assetIndex) < media.length ? Number(shot.assetIndex) : null
     }));
     const total = shots.reduce((sum, shot) => sum + shot.seconds, 0);
     if (Math.abs(total - duration) > 2) {

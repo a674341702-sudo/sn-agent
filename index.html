@@ -199,7 +199,8 @@ async function runAIGeneration(){
   setTimeout(()=>$('renderVideo').click(),300);
  }finally{button.disabled=false;button.textContent='一键生成短视频'}
 }
-$('make').addEventListener('click',async()=>{\n if($('aiEndpoint').value.trim()){try{await runAIGeneration()}catch(error){$('aiStatus').textContent='AI生成失败：'+(error.message||'未知错误')+'。没有自动冒充AI或回退模板。';$('renderStatus').textContent='AI生成失败，请检查函数配置后重试。'}return}\n $('aiStatus').textContent='未配置 AI 服务，本次仅生成本地规则草稿（不是AI）。';
+$('make').addEventListener('click',async()=>{
+ if($('aiEndpoint').value.trim()){try{await runAIGeneration()}catch(error){$('aiStatus').textContent='AI生成失败：'+(error.message||'未知错误')+'。没有自动冒充AI或回退模板。';$('renderStatus').textContent='AI生成失败，请检查函数配置后重试。'}return}\n $('aiStatus').textContent='未配置 AI 服务，本次仅生成本地规则草稿（不是AI）。';
  const shop=$('shop').value.trim()||'这家宝藏门店',industry=$('industry').value,selling=$('selling').value.trim()||'优质产品与贴心服务',audience=$('audience').value.trim()||'附近有消费需求的顾客',action=$('action').value.trim()||'欢迎到店体验',duration=Number($('duration').value);
  const hooks={'餐饮美食':'附近吃货注意了！这家店的招牌值得你专程来尝一尝。','酒店民宿':'来这里旅行，住得舒服能让整个行程加分。','美容美发':'想让自己状态更好？先看看这家店的细节。','服装零售':'不知道怎么搭配？来看看这家店的精选好物。','家居建材':'装修别只看价格，品质和细节同样重要。','健身运动':'想动起来、找回好状态？从一次体验开始。','教育培训':'选择课程，先看适不适合自己和孩子。','其他门店':'附近想找一家靠谱的店？可以了解一下这里。'};
  const requirementLines=getRequirementLines($('requirements').value),mustFollow=requirementLines.filter(line=>!isRestrictedRequirement(line)),restrictions=requirementLines.filter(isRestrictedRequirement);$('requirementSummary').textContent='已提取 '+requirementLines.length+' 条要求，其中限制项 '+restrictions.length+' 条。请核对店名、价格、地址等事实。';const script=(hooks[industry]||'如果你正在寻找一家值得体验的店，看看这里！')+' '+shop+'，主打'+selling+'。适合'+audience+'。'+mustFollow.slice(0,3).join('。')+'。'+action+'，欢迎来了解！';

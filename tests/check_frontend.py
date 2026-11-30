@@ -51,7 +51,7 @@ tts_backend = Path("backend/cloudbase-tts/index.js").read_text(encoding="utf-8")
 assert "voiceType:Number($('voiceType').value)" in html and "VoiceType: voiceType" in tts_backend, "merchant must be able to choose a supported TTS voice"
 assert "musicPreset" in html and "preset==='none'" in html, "merchant must be able to choose background music"
 assert "quiet-room" in html and "horizon-monolith" in html and "./assets/music/" in html, "shared music resolver must map licensed CC0 backing tracks"
-assert "oscillator.type='sine'" not in html and "未加载背景音乐（不会伪造音轨）" in html, "export must not synthesize fake fallback music"
+assert "oscillator.type='sine'" not in html and "不会伪造音轨" not in html, "export must not synthesize fake fallback music"
 
 assert "indexedDB.open(PROJECT_DB,1)" in html and "id=\"saveProject\"" in html and "id=\"loadProject\"" in html, "local project save and restore must use IndexedDB"
 assert "id=\"deleteProject\"" in html and "id=\"savedProjects\"" in html, "saved projects must be selectable and deletable"
@@ -63,7 +63,7 @@ assert "duration===15?[base[0],base[2],base[base.length-1]]" in html, "15-second
 assert "assetProgress=progress*imageRefs.length" in html, "all selected media assets must be distributed across the timeline"
 assert "activeAssetQueue='remakeAssets'" in html and "id=\"renderRemakeVideo\"" in html, "remake mode must connect its own assets and export action"
 assert "document.querySelector('.tab[data-tab=\"create\"]').click()" in html, "remake export must expose the shared render status and download controls"
-assert "sn-agent-shell-v22" in Path("sw.js").read_text(encoding="utf-8"), "PWA cache must be bumped after UI changes"
+assert "sn-agent-shell-v23" in Path("sw.js").read_text(encoding="utf-8"), "PWA cache must be bumped after UI changes"
 for label in ["配音与背景音乐", "照片/视频合成导出", "文案编辑与导出", "腾讯云 TTS 云函数地址"]:
     assert label in html, f"missing visible section: {label}"
 scripts = re.findall("<script[^>]*>(.*?)</script>", html, re.S | re.I)

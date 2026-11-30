@@ -19,6 +19,12 @@
 5. **音频安全**：混音前检查音频采样是否有效、是否接近静音；旁白和音乐使用淡入淡出，减少突兀起止。
 6. **项目留存**：当前浏览器 IndexedDB 保存商家资料、要求、素材、分镜和说明，可恢复继续编辑。
 
+## 真实部署边界（必须如实区分）
+- 已部署的是 GitHub Pages 静态前端；它不运行 Python、FFmpeg、ComfyUI 或长时视频任务。
+- MoneyPrinterTurbo 与 Pixelle-Video 的完整服务端不能在 Pages 上运行。部署这些服务需要独立 Linux/容器主机、依赖安装、存储、环境变量及可能的模型/API 额度。
+- SN 仓库目前没有可用的云主机凭证、容器注册表凭证或用户 CloudBase 访问授权，因此不能代替用户创建/发布云端服务；不能把源码模板或 GitHub Actions 构建成功称为后端已上线。
+- 可在无服务器、无密钥条件下完成的本地功能（脚本/分镜规则、素材管理、发布包、SRT、WebM、项目备份）优先进入前端；真正 AI 文案、语义图像识别、云端 TTS、MP4 服务保持未部署状态。
+
 ## 明确不整合的部分
 
 - MoneyPrinterTurbo/Pixelle 的 Python 服务端、GPU 推理、ComfyUI、RunningHub 任务服务不能直接在 GitHub Pages 运行。

@@ -16,7 +16,7 @@ parser = Checker()
 parser.feed(html)
 duplicates = sorted({item for item in parser.ids if parser.ids.count(item) > 1})
 assert not duplicates, f"duplicate ids: {duplicates}"
-required = ["shop", "assets", "make", "editableCopy", "voiceAudio", "musicAudio", "renderVideo", "renderPreview", "downloadVideo", "analyze", "ttsEndpoint", "ttsToken", "generateTts", "ttsStatus", "ttsPreview", "requirements", "requirementSummary", "shotEditor", "publishPack", "exportSrt", "subtitleStatus"]
+required = ["shop", "assets", "make", "editableCopy", "voiceAudio", "musicAudio", "renderVideo", "renderPreview", "downloadVideo", "analyze", "ttsEndpoint", "ttsToken", "generateTts", "ttsStatus", "ttsPreview", "requirements", "requirementSummary", "shotEditor", "publishPack", "exportSrt", "subtitleStatus", "aiEndpoint", "aiToken", "aiStatus"]
 missing = [item for item in required if item not in parser.ids]
 assert not missing, f"missing required UI ids: {missing}"
 assert html.count("renderVideo').addEventListener") == 1, "renderer must have exactly one click handler"
@@ -53,7 +53,7 @@ assert "duration===15?[base[0],base[2],base[base.length-1]]" in html, "15-second
 assert "assetProgress=progress*imageRefs.length" in html, "all selected media assets must be distributed across the timeline"
 assert "activeAssetQueue='remakeAssets'" in html and "id=\"renderRemakeVideo\"" in html, "remake mode must connect its own assets and export action"
 assert "document.querySelector('.tab[data-tab=\"create\"]').click()" in html, "remake export must expose the shared render status and download controls"
-assert "sn-agent-shell-v14" in Path("sw.js").read_text(encoding="utf-8"), "PWA cache must be bumped after UI changes"
+assert "sn-agent-shell-v15" in Path("sw.js").read_text(encoding="utf-8"), "PWA cache must be bumped after UI changes"
 for label in ["配音与背景音乐", "照片/视频合成导出", "文案编辑与导出", "腾讯云 TTS 云函数地址"]:
     assert label in html, f"missing visible section: {label}"
 scripts = re.findall("<script[^>]*>(.*?)</script>", html, re.S | re.I)
@@ -76,3 +76,11 @@ print(f"PASS: {len(parser.ids)} IDs; unique renderer/TTS handlers; frontend and 
 
 assert "商家经营助手" not in html and 'id="sales"' not in html, "first release must stay focused on short-video generation"
 assert "一键生成短视频" in html and "setTimeout(()=>$('renderVideo').click(),250)" in html, "one-click action must start rendering after script generation when media is present"
+
+assert "async function runAIGeneration()" in html and "makeAIFrame(file)" in html, "real multimodal AI flow must be connected"
+assert "未配置 AI 服务，本次仅生成本地规则草稿（不是AI）" in html, "local fallback must not be labeled AI"
+ai_backend = Path("backend/cloudbase-ai/index.js")
+assert ai_backend.exists(), "TokenHub AI backend must exist"
+result = subprocess.run(["node", "--check", str(ai_backend)], capture_output=True, text=True)
+assert result.returncode == 0, f"CloudBase AI backend syntax error:\n{result.stderr}"
+assert "hy4-flash" in ai_backend.read_text(encoding="utf-8"), "TokenHub Hy4 Flash model adapter must be present"

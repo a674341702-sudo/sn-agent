@@ -16,7 +16,7 @@ parser = Checker()
 parser.feed(html)
 duplicates = sorted({item for item in parser.ids if parser.ids.count(item) > 1})
 assert not duplicates, f"duplicate ids: {duplicates}"
-required = ["shop", "assets", "make", "editableCopy", "voiceAudio", "musicAudio", "renderVideo", "renderPreview", "downloadVideo", "analyze", "ttsEndpoint", "ttsToken", "generateTts", "ttsStatus", "ttsPreview", "requirements", "requirementSummary", "shotEditor", "publishPack", "exportSrt", "subtitleStatus", "aiEndpoint", "aiToken", "aiStatus"]
+required = ["shop", "assets", "make", "voiceType", "musicPreset", "editableCopy", "voiceAudio", "musicAudio", "renderVideo", "renderPreview", "downloadVideo", "analyze", "ttsEndpoint", "ttsToken", "generateTts", "ttsStatus", "ttsPreview", "requirements", "requirementSummary", "shotEditor", "publishPack", "exportSrt", "subtitleStatus", "aiEndpoint", "aiToken", "aiStatus"]
 missing = [item for item in required if item not in parser.ids]
 assert not missing, f"missing required UI ids: {missing}"
 assert html.count("renderVideo').addEventListener") == 1, "renderer must have exactly one click handler"
@@ -47,6 +47,8 @@ assert "function encodeWav(audioBuffer)" in html and "中文AI配音.wav" in htm
 assert "const sampleRate=decoded[0].sampleRate" in html and "buffer.sampleRate!==sampleRate" in html, "TTS merge must preserve decoded audio sample rate"
 assert "createDynamicsCompressor()" in html and "masterGain.gain.setValueAtTime(.88" in html and "connect(limiter)" in html, "audio mix must use a master limiter and headroom"
 assert "async function generateTtsAudio()" in html and "await generateTtsAudio()" in html, "configured TTS must run automatically before export"
+assert "voiceType:Number($('voiceType').value)" in html and "VoiceType: voiceType" in backend, "merchant must be able to choose a supported TTS voice"
+assert "musicPreset" in html and "preset==='none'" in html, "merchant must be able to choose background music"
 assert "assets/music/quiet-room.mp3" in html and "assets/music/horizon-monolith.mp3" in html, "export must load licensed CC0 backing tracks"
 assert "oscillator.type='sine'" not in html and "未加载背景音乐（不会伪造音轨）" in html, "export must not synthesize fake fallback music"
 
@@ -60,7 +62,7 @@ assert "duration===15?[base[0],base[2],base[base.length-1]]" in html, "15-second
 assert "assetProgress=progress*imageRefs.length" in html, "all selected media assets must be distributed across the timeline"
 assert "activeAssetQueue='remakeAssets'" in html and "id=\"renderRemakeVideo\"" in html, "remake mode must connect its own assets and export action"
 assert "document.querySelector('.tab[data-tab=\"create\"]').click()" in html, "remake export must expose the shared render status and download controls"
-assert "sn-agent-shell-v21" in Path("sw.js").read_text(encoding="utf-8"), "PWA cache must be bumped after UI changes"
+assert "sn-agent-shell-v22" in Path("sw.js").read_text(encoding="utf-8"), "PWA cache must be bumped after UI changes"
 for label in ["配音与背景音乐", "照片/视频合成导出", "文案编辑与导出", "腾讯云 TTS 云函数地址"]:
     assert label in html, f"missing visible section: {label}"
 scripts = re.findall("<script[^>]*>(.*?)</script>", html, re.S | re.I)

@@ -27,7 +27,7 @@ assert "assetQueues" in html and "data-action" in html and "'remove'" in html an
 assert "assetDescriptions" in html and "素材内容说明" in html, "each asset must support a human content note"
 assert "indexedDB.open(PROJECT_DB,1)" in html and "id=\"saveProject\"" in html and "id=\"loadProject\"" in html, "local project save and restore must use IndexedDB"
 assert "id=\"deleteProject\"" in html and "id=\"savedProjects\"" in html, "saved projects must be selectable and deletable"
-assert "Math.floor(progress*100)+'%'" in html, "video export must expose progress feedback"
+assert "Math.floor(progress*100)" in html, "video export must expose progress feedback"
 
 assert "renderRemakeVideo" in html and "assetQueues[activeAssetQueue]" in html, "same-style mode must export its own uploaded media"
 

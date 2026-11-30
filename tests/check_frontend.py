@@ -16,7 +16,7 @@ parser = Checker()
 parser.feed(html)
 duplicates = sorted({item for item in parser.ids if parser.ids.count(item) > 1})
 assert not duplicates, f"duplicate ids: {duplicates}"
-required = ["shop", "assets", "make", "editableCopy", "voiceAudio", "musicAudio", "renderVideo", "renderPreview", "downloadVideo", "analyze", "ttsEndpoint", "ttsToken", "generateTts", "ttsStatus", "ttsPreview", "requirements", "requirementSummary", "shotEditor", "publishPack", "exportSrt", "subtitleStatus"]
+required = ["shop", "assets", "make", "editableCopy", "voiceAudio", "musicAudio", "renderVideo", "renderPreview", "downloadVideo", "analyze", "ttsEndpoint", "ttsToken", "generateTts", "ttsStatus", "ttsPreview", "requirements", "requirementSummary", "shotEditor", "publishPack", "exportSrt", "subtitleStatus", "customerQuestion", "makeReply", "replyResult", "makePromo", "promoResult", "makeCalendar", "calendarResult"]
 missing = [item for item in required if item not in parser.ids]
 assert not missing, f"missing required UI ids: {missing}"
 assert html.count("renderVideo').addEventListener") == 1, "renderer must have exactly one click handler"
@@ -39,6 +39,9 @@ assert "40*1024*1024" in html and "160*1024*1024" in html and "最多12个素材
 assert 'id="assetStatus"' in html and 'id="remakeAssetStatus"' in html, "upload rejections must be visible to the user"
 
 assert "function renderPublishPack()" in html and "话题标签" in html, "production workflow must generate a publishing pack"
+assert "顾客咨询回复助手" in html and "makeReply" in html and "copyReply" in html, "customer reply helper must be connected"
+assert "到店活动策划助手" in html and "makePromo" in html and "copyPromo" in html, "promotion planner must be connected"
+assert "一周内容发布计划" in html and "makeCalendar" in html, "weekly content planner must be connected"
 assert "function buildSrt()" in html and "formatSrtTime" in html and "application/x-subrip" in html, "storyboards must export timed SRT subtitles"
 assert "音频包含无效采样" in html and "音频几乎没有声音" in html, "audio input must be validated before mixing"
 assert "gain.gain.linearRampToValueAtTime" in html, "audio tracks must use safe fade envelopes"

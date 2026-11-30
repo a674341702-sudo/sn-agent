@@ -50,7 +50,7 @@ assert "async function generateTtsAudio()" in html and "await generateTtsAudio()
 tts_backend = Path("backend/cloudbase-tts/index.js").read_text(encoding="utf-8")
 assert "voiceType:Number($('voiceType').value)" in html and "VoiceType: voiceType" in tts_backend, "merchant must be able to choose a supported TTS voice"
 assert "musicPreset" in html and "preset==='none'" in html, "merchant must be able to choose background music"
-assert "assets/music/quiet-room.mp3" in html and "assets/music/horizon-monolith.mp3" in html, "export must load licensed CC0 backing tracks"
+assert "quiet-room" in html and "horizon-monolith" in html and "./assets/music/" in html, "shared music resolver must map licensed CC0 backing tracks"
 assert "oscillator.type='sine'" not in html and "未加载背景音乐（不会伪造音轨）" in html, "export must not synthesize fake fallback music"
 
 assert "indexedDB.open(PROJECT_DB,1)" in html and "id=\"saveProject\"" in html and "id=\"loadProject\"" in html, "local project save and restore must use IndexedDB"

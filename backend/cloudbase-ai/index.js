@@ -18,7 +18,7 @@ function readBody(event) {
 }
 
 function parseModelJson(content) {
-  const raw = String(content || "").trim().replace(/^\`\`\`(?:json)?\\s*/i, "").replace(/\\s*\`\`\`$/, "");
+  const raw = String(content || "").trim().replace(/^\`\`\`(?:json)?\s*/i, "").replace(/\s*\`\`\`$/, "");
   const start = raw.indexOf("{"), end = raw.lastIndexOf("}");
   if (start < 0 || end <= start) throw new Error("模型没有返回有效 JSON");
   return JSON.parse(raw.slice(start, end + 1));

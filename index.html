@@ -37,6 +37,7 @@ label{display:block;color:#d9e4f1;font-size:13px;margin:12px 0 6px}input,textare
 <script>
 'use strict';
 const $ = id => document.getElementById(id);
+let generatedShotPlan=[];
 document.querySelectorAll('.tab').forEach(button => button.addEventListener('click', () => {
  document.querySelectorAll('.tab').forEach(tab => tab.classList.toggle('active',tab===button));
  $('create').classList.toggle('hidden',button.dataset.tab!=='create');
@@ -47,13 +48,24 @@ showPreviews('assets','previews');showPreviews('remakeAssets','remakePreviews');
 $('refFile').addEventListener('change',event=>$('refName').textContent=event.target.files[0]?.name||'');
 $('make').addEventListener('click',()=>{
  const shop=$('shop').value.trim()||'这家宝藏门店',industry=$('industry').value,selling=$('selling').value.trim()||'优质产品与贴心服务',audience=$('audience').value.trim()||'附近有消费需求的顾客',action=$('action').value.trim()||'欢迎到店体验',duration=Number($('duration').value);
- const hook=industry==='餐饮美食'?'附近吃货注意了！':industry==='酒店民宿'?'来这座城市，别错过这家舒服的住处！':'如果你正在寻找一家值得体验的店，看看这里！';
- const script=hook+' '+shop+'，主打'+selling+'。无论你是'+audience+'，都可以来感受一下。'+action+'，我们店里见！';
- const beats=['开场吸引：门头/最有辨识度的画面','环境展示：空间、氛围、服务细节','产品特写：主推商品或核心服务','信任补充：真实体验、特色优势','行动引导：店名、地址/联系方式、到店邀请'];
- const count=duration===15?3:duration===30?5:6;
- const shots=beats.slice(0,count).map((item,index)=>(index+1)+'. '+item+'（约 '+Math.round(duration/count)+' 秒）').join('\n');
+ const hooks={'餐饮美食':'附近吃货注意了！这家店的招牌值得你专程来尝一尝。','酒店民宿':'来这里旅行，住得舒服能让整个行程加分。','美容美发':'想让自己状态更好？先看看这家店的细节。','服装零售':'不知道怎么搭配？来看看这家店的精选好物。','家居建材':'装修别只看价格，品质和细节同样重要。','健身运动':'想动起来、找回好状态？从一次体验开始。','教育培训':'选择课程，先看适不适合自己和孩子。','其他门店':'附近想找一家靠谱的店？可以了解一下这里。'};
+ const script=(hooks[industry]||'如果你正在寻找一家值得体验的店，看看这里！')+' '+shop+'，主打'+selling+'。适合'+audience+'。'+action+'，欢迎来了解！';
+ const templates={
+ '餐饮美食':[['开场抓人','招牌菜/门头近景',0.16],['环境氛围','店内环境与就餐空间',0.18],['招牌展示','主推菜品细节、制作过程',0.28],['特色证明','食材、服务或真实细节',0.2],['到店引导','店名、位置与行动邀请',0.18]],
+ '酒店民宿':[['开场吸引','房间最有记忆点的画面',0.16],['空间展示','客房全景与采光',0.22],['入住细节','床品、卫浴、设施细节',0.24],['周边体验','景观、交通或周边环境',0.2],['预订引导','店名与预约方式',0.18]],
+ '美容美发':[['开场吸引','门店环境或服务成果',0.16],['空间氛围','接待区与服务环境',0.18],['服务过程','护理/造型过程细节',0.26],['专业细节','产品、设备与卫生细节',0.22],['预约引导','项目亮点与预约方式',0.18]],
+ '服装零售':[['开场吸引','当季主推穿搭',0.16],['店铺氛围','陈列与空间',0.18],['商品细节','面料、版型与细节',0.26],['搭配展示','不同场景穿搭',0.22],['到店引导','店名与试穿邀请',0.18]],
+ '家居建材':[['开场吸引','完工效果或空间全景',0.16],['空间展示','整体设计与布局',0.2],['细节品质','材质、工艺与收口',0.26],['使用价值','功能、收纳或体验',0.2],['咨询引导','门店与预约量房/咨询',0.18]],
+ '健身运动':[['开场吸引','训练场景与活力画面',0.16],['场馆展示','器械、空间与环境',0.2],['课程体验','训练动作或课程片段',0.26],['服务保障','教练指导与配套设施',0.2],['体验引导','预约体验与到店方式',0.18]],
+ '教育培训':[['开场吸引','课堂氛围或学习场景',0.16],['环境展示','教室与学习空间',0.18],['课程内容','教学过程与课程特色',0.26],['学习支持','师资、服务与学习环境',0.22],['咨询引导','课程咨询与试听邀请',0.16]],
+ '其他门店':[['开场吸引','门头或最有辨识度的画面',0.16],['环境展示','空间与服务环境',0.2],['核心产品','主推产品或服务细节',0.26],['特色证明','真实细节与顾客价值',0.2],['行动引导','店名与到店邀请',0.18]]
+ };
+ const base=templates[industry]||templates['其他门店'],count=duration===15?3:duration===30?5:6;
+ generatedShotPlan=base.slice(0,count).map((item,index)=>({title:item[0],visual:item[1],seconds:Math.round(duration*item[2]),caption:index===0?shop+'｜'+item[0]:index===count-1?action:item[0]+'：'+(index===2?selling:item[1])}));
+ const sum=generatedShotPlan.reduce((n,item)=>n+item.seconds,0);generatedShotPlan[generatedShotPlan.length-1].seconds+=duration-sum;
+ const shots=generatedShotPlan.map((item,index)=>(index+1)+'. '+item.title+'（'+item.seconds+'秒）\n   画面：'+item.visual+'\n   屏幕字幕：'+item.caption).join('\n');
  $('copyResult').textContent='【本地规则文案草稿｜非AI模型输出】\n'+script;$('copyResult').classList.remove('hidden');
- $('shotsResult').textContent='【镜头编排建议｜9:16竖屏】\n'+shots+'\n\n建议：字幕每屏不超过两行；先展示真实门店素材；结尾保留清晰行动指引。';$('shotsResult').classList.remove('hidden');$('editableCopy').value=script;
+ $('shotsResult').textContent='【行业化镜头编排｜9:16竖屏】\n'+shots+'\n\n拍摄/选材提示：按镜头主题选择对应素材；没有对应素材时优先使用真实产品、空间和服务细节。';$('shotsResult').classList.remove('hidden');$('editableCopy').value=script;
 });
 $('analyze').addEventListener('click',async()=>{
  const result=$('remakeResult'),analysis=$('refAnalysis'),file=$('refFile').files[0],notes=$('refNotes').value.trim(),info=$('remakeInfo').value.trim()||'商家信息待补充';
@@ -159,7 +171,7 @@ $('renderVideo').addEventListener('click',async()=>{
    }
    const gradient=context.createLinearGradient(0,height*.58,0,height);gradient.addColorStop(0,'rgba(0,0,0,0)');gradient.addColorStop(1,'rgba(0,0,0,.84)');context.fillStyle=gradient;context.fillRect(0,0,width,height);
    context.fillStyle='#fff';context.textAlign='left';context.shadowColor='rgba(0,0,0,.5)';context.shadowBlur=7;context.font='bold 34px system-ui,"Microsoft YaHei",sans-serif';context.fillText(brand.slice(0,22),42,height-210);
-   const caption=captions[Math.min(captions.length-1,Math.floor(progress*captions.length))]||'欢迎到店体验';context.font='bold 27px system-ui,"Microsoft YaHei",sans-serif';let line='',y=height-150;
+   const sceneIndex=generatedShotPlan.length?Math.min(generatedShotPlan.length-1,Math.floor(progress*generatedShotPlan.length)):Math.min(captions.length-1,Math.floor(progress*captions.length));const caption=generatedShotPlan.length?(generatedShotPlan[sceneIndex].caption||generatedShotPlan[sceneIndex].title):(captions[sceneIndex]||'欢迎到店体验');context.font='bold 27px system-ui,"Microsoft YaHei",sans-serif';let line='',y=height-150;
    for(const character of [...caption].slice(0,42)){if(context.measureText(line+character).width>width-84){context.fillText(line,42,y);line='';y+=38}line+=character}if(line)context.fillText(line,42,y);context.shadowBlur=0;
    if(progress>=1){resolve();return}setTimeout(()=>requestAnimationFrame(draw),Math.max(0,frameDuration-(performance.now()-now)));
   }requestAnimationFrame(draw)});

@@ -16,7 +16,7 @@ parser = Checker()
 parser.feed(html)
 duplicates = sorted({item for item in parser.ids if parser.ids.count(item) > 1})
 assert not duplicates, f"duplicate ids: {duplicates}"
-required = ["shop", "assets", "make", "editableCopy", "voiceAudio", "musicAudio", "renderVideo", "renderPreview", "downloadVideo", "analyze", "ttsEndpoint", "generateTts", "ttsStatus", "ttsPreview"]
+required = ["shop", "assets", "make", "editableCopy", "voiceAudio", "musicAudio", "renderVideo", "renderPreview", "downloadVideo", "analyze", "ttsEndpoint", "ttsToken", "generateTts", "ttsStatus", "ttsPreview"]
 missing = [item for item in required if item not in parser.ids]
 assert not missing, f"missing required UI ids: {missing}"
 assert html.count("renderVideo').addEventListener") == 1, "renderer must have exactly one click handler"

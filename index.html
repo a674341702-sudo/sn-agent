@@ -191,8 +191,8 @@ async function runAIGeneration(){
   const data=await response.json().catch(()=>({}));if(!response.ok||!data.success||!Array.isArray(data.shots))throw new Error(data.message||data.error||('HTTP '+response.status));
   generatedShotPlan=data.shots.map(shot=>({title:shot.title,visual:shot.visual,caption:shot.caption,seconds:shot.seconds,assetIndex:shot.assetIndex}));
   shotEditorQueue='assets';activeAssetQueue='assets';renderShotEditor();renderPublishPack();
-  $('copyResult').textContent='【真正AI生成｜'+(data.model||'Tencent TokenHub')+'】\n'+data.script;$('copyResult').classList.remove('hidden');
-  $('shotsResult').textContent='【AI素材理解与自动分镜｜9:16竖屏】\n'+generatedShotPlan.map((shot,index)=>(index+1)+'. '+shot.title+'（'+shot.seconds+'秒）\n画面：'+shot.visual+'\n字幕：'+shot.caption+'\n素材：'+(shot.assetIndex==null?'自动匹配':files[shot.assetIndex]?.name||'上传素材')).join('\n\n');$('shotsResult').classList.remove('hidden');
+  $('copyResult').textContent='【真正AI生成｜'+(data.model||'Tencent TokenHub')+'】'+String.fromCharCode(10)+data.script;$('copyResult').classList.remove('hidden');
+  $('shotsResult').textContent='【AI素材理解与自动分镜｜9:16竖屏】'+String.fromCharCode(10)+generatedShotPlan.map((shot,index)=>(index+1)+'. '+shot.title+'（'+shot.seconds+'秒）'+String.fromCharCode(10)+'画面：'+shot.visual+String.fromCharCode(10)+'字幕：'+shot.caption+String.fromCharCode(10)+'素材：'+(shot.assetIndex==null?'自动匹配':files[shot.assetIndex]?.name||'上传素材')).join(String.fromCharCode(10)+String.fromCharCode(10));$('shotsResult').classList.remove('hidden');
   $('editableCopy').value=data.script;
   status.textContent='真正 AI 已完成：已分析 '+media.length+' 个素材帧，生成 '+generatedShotPlan.length+' 个镜头。正在开始本机视频合成…';
   $('renderStatus').textContent='AI脚本与分镜已生成，正在启动视频合成…';

@@ -112,8 +112,8 @@ function appendValidatedAssets(inputId,targetId,incoming){
   added.push(file);
  }
  queue.push(...added);
- if(generatedShotPlan.length&&shotEditorQueue===inputId){generatedShotPlan.forEach((shot,index)=>{if(shot.assetIndex==null&&queue.length)shot.assetIndex=index%queue.length});renderShotEditor()}
  renderAssetQueue(inputId,targetId);
+ if(generatedShotPlan.length&&shotEditorQueue===inputId){generatedShotPlan.forEach((shot,index)=>{if(shot.assetIndex==null&&queue.length)shot.assetIndex=index%queue.length});renderShotEditor()}
  status.textContent='新增 '+added.length+' 个素材'+(skipped.length?'；未加入：'+skipped.join('；'):'')+'。限制：最多12个、单个视频40MB、总量160MB。';
 }
 function setupAssetQueue(inputId,targetId){

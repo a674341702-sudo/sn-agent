@@ -84,3 +84,6 @@ assert ai_backend.exists(), "TokenHub AI backend must exist"
 result = subprocess.run(["node", "--check", str(ai_backend)], capture_output=True, text=True)
 assert result.returncode == 0, f"CloudBase AI backend syntax error:\n{result.stderr}"
 assert "hy4-flash" in ai_backend.read_text(encoding="utf-8"), "TokenHub Hy4 Flash model adapter must be present"
+
+assert "mimeCandidates=['video/webm;codecs=vp8,opus'" in html and "new MediaRecorder(mediaStream)" in html, "mobile export must include codec fallback"
+assert "浏览器没有输出视频数据" in html and "if(!blob.size)" in html, "empty media exports must be rejected clearly"

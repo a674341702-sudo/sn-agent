@@ -13,9 +13,9 @@
 
 本仓库是独立的新项目，不直接复制旧项目整仓，也不把 Python 项目误当成可直接部署到 GitHub Pages 的静态网页。
 
-- [MoneyPrinterTurbo](https://github.com/harry0703/MoneyPrinterTurbo)：研究并复用其自动脚本、素材组织、字幕与 FFmpeg 成片流程（MIT，保留版权与许可声明）。
-- [Pixelle-Video](https://github.com/ATH-MaaS/Pixelle-Video)：研究其多模型工作流与内容生成编排（Apache-2.0，按许可保留 NOTICE/版权信息）；模型/API 按可用性做可选适配。
-- [旧小智视频仓库](https://github.com/a674341702-sudo/xiaozhi-video-studio)：仅作为只读参考，筛选可验证的手机端界面和本地媒体处理经验，不直接继续旧项目开发。
+- [MoneyPrinterTurbo](https://github.com/harry0703/MoneyPrinterTurbo)：吸收主题到脚本、素材、字幕、配乐、成片和发布包装的流水线设计（MIT）。SN 当前实现的是适配手机的本地工作流，不包含其 Python 后端和模型服务。
+- [Pixelle-Video](https://github.com/ATH-MaaS/Pixelle-Video)：吸收素材驱动分镜、镜头时长、旁白与工作流分层设计（Apache-2.0）；未将其 ComfyUI、RunningHub 或需密钥模型服务设为启动依赖。
+- [小智视频底座](https://github.com/a674341702-sudo/xiaozhi-video-studio)：参考其移动端素材队列、分镜编辑、项目保存、音频安全与导出保护经验；不继续修改旧仓库，也不将大型 FFmpeg WASM 直接加入 SN。
 
 ## 开发原则
 
@@ -27,7 +27,7 @@
 
 ## 当前状态
 
-项目刚创建，尚无可验收成片。此 README 记录目标和技术边界，不代表功能已经完成。
+SN 已有手机优先的双模式页面、商家资料、素材队列、同款结构草案、可编辑分镜、素材逐镜映射、本机项目保存/恢复、发布文案建议和本机 WebM 导出代码。文案仍是本地规则草稿，不是真正大模型输出；中文云端 TTS 尚未部署；MP4 与 Android 真机音画验收未完成。自动化检查通过不等于真机验收通过。
 
 ## License
 

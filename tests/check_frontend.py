@@ -49,7 +49,7 @@ assert "createDynamicsCompressor()" in html and "masterGain.gain.setValueAtTime(
 assert "async function generateTtsAudio()" in html and "await generateTtsAudio()" in html, "configured TTS must run automatically before export"
 tts_backend = Path("backend/cloudbase-tts/index.js").read_text(encoding="utf-8")
 assert "origin_not_allowed" in tts_backend and "Access-Control-Allow-Origin" in tts_backend and '|| "*"' not in tts_backend, "TTS endpoint must not allow wildcard CORS"
-assert "recentCalls.length >= 12" in tts_backend and "TTS_API_TOKEN.length < 32" in tts_backend, "TTS endpoint must enforce basic token and burst limits"
+assert "recentCalls.length >= 12" in tts_backend and "TTS_PUBLIC_PREVIEW" in tts_backend, "TTS endpoint must enforce preview mode and burst limits"
 assert "voiceType:Number($('voiceType').value)" in html and "VoiceType: voiceType" in tts_backend, "merchant must be able to choose a supported TTS voice"
 assert "musicPreset" in html and "preset==='none'" in html, "merchant must be able to choose background music"
 assert "quiet-room" in html and "horizon-monolith" in html and "./assets/music/" in html, "shared music resolver must map licensed CC0 backing tracks"
@@ -91,6 +91,7 @@ if backend.exists():
 
 assert '<details class="advanced" open><summary>④ AI配音与音轨设置' in html, "AI voice controls should be expanded by default"
 assert "调用口令不正确" in html and "生成请求太频繁" in html, "TTS errors should be explained in Chinese"
+assert "soft-octopus-d2gtilapfb63a731c.service.tcloudbase.com/sn-agent-tts" in html, "TTS endpoint should be preconfigured"
 assert "function resolveMusicPath(preset,industry)" in html and "function previewSelectedMusic()" in html, "music preview and export must share one track resolver"
 assert "背景音乐未能加载，已停止导出" in html, "selected music load failure must stop export instead of silently creating a silent video"
 assert "pauseFrames=Math.round(sampleRate*.16)" in html, "TTS segments must include a short natural pause when merged"

@@ -27,6 +27,10 @@ assert "assetQueues" in html and "data-action" in html and "'remove'" in html an
 assert "assetDescriptions" in html and "素材内容说明" in html, "each asset must support a human content note"
 assert "function getRequirementLines(source)" in html and "isRestrictedRequirement" in html, "merchant requirements and restrictions must be parsed"
 assert "function renderShotEditor()" in html and "dataset.shotKey" in html and "assetIndex" in html, "storyboards must be editable and linked to exact uploaded assets"
+assert "function normalizeAssetFile(file)" in html and "function appendValidatedAssets" in html, "Android picker MIME fallback and upload validation must be present"
+assert "40*1024*1024" in html and "160*1024*1024" in html and "最多12个素材" in html, "mobile uploads must be size and count limited"
+assert "id=\\"assetStatus\\"" in html and "id=\\"remakeAssetStatus\\"" in html, "upload rejections must be visible to the user"
+
 assert "function renderPublishPack()" in html and "话题标签" in html, "production workflow must generate a publishing pack"
 assert "音频包含无效采样" in html and "音频几乎没有声音" in html, "audio input must be validated before mixing"
 assert "gain.gain.linearRampToValueAtTime" in html, "audio tracks must use safe fade envelopes"

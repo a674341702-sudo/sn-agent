@@ -9,7 +9,7 @@
 - 是否能商用、音色可用范围及免费包是否仍有余额，以腾讯云账号控制台及官方规则为准。
 
 ## 部署
-1. 在腾讯云 CloudBase 新建 Node.js 20 HTTP 云函数，函数目录使用本目录。
+推荐使用仓库中的 GitHub Actions 自动部署：先在仓库 Settings → Secrets and variables → Actions 新增 `TTS_API_TOKEN`（至少 32 位随机字符串，不要发到聊天或写进代码），然后打开 Actions → `Deploy SN TTS to Tencent CloudBase` → Run workflow。工作流使用已有 `TCB_ENV_ID`、`TCB_SECRET_ID`、`TCB_SECRET_KEY`，部署 HTTP 函数 `sn-agent-cloudbase-tts` 并写入运行环境变量。用于 TTS 签名的腾讯云密钥必须具有语音合成调用权限；若现有密钥没有该权限，需要改用具备 TTS 权限的独立密钥。\n\n也可手动部署：在腾讯云 CloudBase 新建 Node.js 20 HTTP 云函数，函数目录使用本目录。
 2. 在函数目录执行 npm install --production。
 3. 配置环境变量：TENCENTCLOUD_SECRET_ID、TENCENTCLOUD_SECRET_KEY、TTS_API_TOKEN（自定义随机长口令）、TENCENTCLOUD_REGION（默认 ap-guangzhou）、TENCENT_TTS_VOICE_TYPE（默认 1001）、CORS_ORIGIN（建议设置为 SN Pages 域名）。
 4. 设置环境变量 `CORS_ORIGIN=https://a674341702-sudo.github.io`（若改用其他静态站点，填写其纯 Origin，不带路径）；为 HTTP 触发器设置 POST 路由，并记录 HTTPS 访问地址。

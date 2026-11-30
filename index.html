@@ -435,4 +435,5 @@ $('renderVideo').addEventListener('click',async()=>{
  }catch(error){status.textContent='制作失败：'+(error&&error.message?error.message:'未知错误')}
  finally{imageRefs.forEach(item=>{if(item.kind==='video')item.video.pause();URL.revokeObjectURL(item.url)});if(mediaStream)mediaStream.getTracks().forEach(track=>track.stop());if(audioContext)await audioContext.close().catch(()=>{});button.disabled=false;button.textContent='重新生成视频'}
 });
-</script><script>if("serviceWorker" in navigator && location.protocol.startsWith("http")) navigator.serviceWorker.register("./sw.js").catch(()=>{});</script></body></html>
+</script><script>if("serviceWorker" in navigator && location.protocol.startsWith("http")) navigator.serviceWorker.register("./sw.js").catch(()=>{});</script><script>document.addEventListener("DOMContentLoaded",()=>{for(const [id,nameId] of [["voiceAudio","voiceAudioName"],["musicAudio","musicAudioName"]]){const input=document.getElementById(id),name=document.getElementById(nameId);if(input&&name)input.addEventListener("change",()=>{name.textContent=input.files&&input.files[0]?input.files[0].name:"点击选择文件";});}});</script>
+</body></html>

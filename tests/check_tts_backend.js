@@ -13,6 +13,7 @@ Module._load = function(request, parent, isMain) {
 };
 process.env.CORS_ORIGIN = "https://a674341702-sudo.github.io";
 process.env.TTS_API_TOKEN = "t".repeat(40);
+process.env.TTS_PUBLIC_PREVIEW = "true";
 process.env.TENCENTCLOUD_SECRET_ID = "test-id";
 process.env.TENCENTCLOUD_SECRET_KEY = "test-key";
 const { main } = require("../backend/cloudbase-tts/index.js");
@@ -28,7 +29,8 @@ const auth = { authorization: "Bearer " + process.env.TTS_API_TOKEN };
   assert.equal(result.headers["Access-Control-Allow-Origin"], undefined);
 
   result = await main({ httpMethod: "POST", headers: { origin }, body: JSON.stringify({ text: "你好", voiceType: 101027 }) });
-  assert.equal(result.statusCode, 401);
+  assert.equal(result.statusCode, 200);
+  assert.ok(JSON.parse(result.body).audioBase64);
 
   result = await main({ httpMethod: "POST", headers: { ...auth, origin }, body: JSON.stringify({ text: "你好", voiceType: 999999 }) });
   assert.equal(result.statusCode, 400);
@@ -45,5 +47,5 @@ const auth = { authorization: "Bearer " + process.env.TTS_API_TOKEN };
   }
   result = await main({ httpMethod: "POST", headers: { ...auth, origin }, body: JSON.stringify({ text: "超出频率", voiceType: 101027 }) });
   assert.equal(result.statusCode, 429);
-  console.log("PASS: TTS origin, auth, voice allowlist, text limit, response audio and burst limit.");
+  console.log("PASS: TTS origin, preview mode, voice allowlist, text limit, response audio and burst limit.");
 })().catch(error => { console.error(error); process.exitCode = 1; });

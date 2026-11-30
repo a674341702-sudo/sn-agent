@@ -66,7 +66,8 @@ $('voiceVol').addEventListener('input',event=>$('voiceVolText').textContent=Math
 $('musicVol').addEventListener('input',event=>$('musicVolText').textContent=Math.round(Number(event.target.value)*100)+'%');
 $('generateTts').addEventListener('click',async()=>{
  const endpoint=$('ttsEndpoint').value.trim(),text=$('editableCopy').value.trim()||$('copyResult').textContent.replace(/^【[^】]+】\\n?/,'').trim(),status=$('ttsStatus'),button=$('generateTts');
- if(!endpoint){status.textContent='请先部署 CloudBase TTS 函数，再填写 HTTPS 地址。';return}\n if(!$('ttsToken').value){status.textContent='请填写云函数调用口令。';return}
+ if(!endpoint){status.textContent='请先部署 CloudBase TTS 函数，再填写 HTTPS 地址。';return}
+ if(!$('ttsToken').value){status.textContent='请填写云函数调用口令。';return}
  if(!endpoint.toLowerCase().startsWith('https://')){status.textContent='云函数地址必须使用 HTTPS。';return}
  if(!text){status.textContent='请先生成营销文案。';return}
  if([...text].length>150){status.textContent='腾讯云基础语音合成单次最多150个中文字符，请缩短文案后重试。';return}

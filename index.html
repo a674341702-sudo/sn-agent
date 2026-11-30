@@ -39,6 +39,7 @@ label{display:block;color:#d9e4f1;font-size:13px;margin:12px 0 6px}input,textare
 const $ = id => document.getElementById(id);
 let generatedShotPlan=[];
 let activeAssetQueue='assets';
+const assetDescriptions=new WeakMap();
 const previewObjectUrls={assets:[],remakeAssets:[]};
 document.querySelectorAll('.tab').forEach(button => button.addEventListener('click', () => {
  document.querySelectorAll('.tab').forEach(tab => tab.classList.toggle('active',tab===button));
@@ -54,9 +55,10 @@ function renderAssetQueue(inputId,targetId){
   const media=document.createElement(file.type.startsWith('video/')?'video':'img'),url=URL.createObjectURL(file);previewObjectUrls[inputId].push(url);media.src=url;
   if(media.tagName==='VIDEO'){media.muted=true;media.playsInline=true;media.controls=true}else media.alt=file.name;
   const caption=document.createElement('small');caption.textContent=(index+1)+'. '+file.name;
+  const note=document.createElement('input');note.type='text';note.placeholder='素材内容（如：招牌菜、客房、门头）';note.value=assetDescriptions.get(file)||'';note.setAttribute('aria-label','素材内容说明');note.style.cssText='margin-top:5px;padding:7px;font-size:11px;border-radius:7px';note.addEventListener('input',()=>assetDescriptions.set(file,note.value.trim()));
   const actions=document.createElement('div');actions.className='asset-actions';
   [['↑',index===0,'up'],['↓',index===assetQueues[inputId].length-1,'down'],['移除',false,'remove']].forEach(([label,disabled,action])=>{const button=document.createElement('button');button.type='button';button.textContent=label;button.disabled=disabled;button.dataset.queue=inputId;button.dataset.index=String(index);button.dataset.action=action;actions.append(button)});
-  wrap.append(media,caption,actions);box.append(wrap);
+  wrap.append(media,caption,note,actions);box.append(wrap);
   
  });
 }
@@ -218,7 +220,7 @@ $('renderVideo').addEventListener('click',async()=>{
    }
    const gradient=context.createLinearGradient(0,height*.58,0,height);gradient.addColorStop(0,'rgba(0,0,0,0)');gradient.addColorStop(1,'rgba(0,0,0,.84)');context.fillStyle=gradient;context.fillRect(0,0,width,height);
    context.fillStyle='#fff';context.textAlign='left';context.shadowColor='rgba(0,0,0,.5)';context.shadowBlur=7;context.font='bold 34px system-ui,"Microsoft YaHei",sans-serif';context.fillText(brand.slice(0,22),42,height-210);
-   const caption=generatedShotPlan.length?(generatedShotPlan[sceneIndex].caption||generatedShotPlan[sceneIndex].title):(captions[sceneIndex]||'欢迎到店体验');context.font='bold 27px system-ui,"Microsoft YaHei",sans-serif';let line='',y=height-150;
+   const plannedCaption=generatedShotPlan.length?(generatedShotPlan[sceneIndex].caption||generatedShotPlan[sceneIndex].title):(captions[sceneIndex]||'欢迎到店体验'),assetNote=assetDescriptions.get(asset.file),caption=assetNote&&sceneIndex!==generatedShotPlan.length-1?assetNote:plannedCaption;context.font='bold 27px system-ui,"Microsoft YaHei",sans-serif';let line='',y=height-150;
    for(const character of [...caption].slice(0,42)){if(context.measureText(line+character).width>width-84){context.fillText(line,42,y);line='';y+=38}line+=character}if(line)context.fillText(line,42,y);context.shadowBlur=0;
    if(progress>=1){resolve();return}setTimeout(()=>requestAnimationFrame(draw),Math.max(0,frameDuration-(performance.now()-now)));
   }requestAnimationFrame(draw)});

@@ -1,0 +1,10 @@
+{
+  "name": "SN智能体｜商家短视频营销助手",
+  "short_name": "SN智能体",
+  "lang": "zh-CN",
+  "start_url": "./",
+  "display": "standalone",
+  "background_color": "#0b1220",
+  "theme_color": "#101827",
+  "description": "面向商家的手机短视频营销工作台"
+}

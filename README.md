@@ -17,6 +17,8 @@
 - [Pixelle-Video](https://github.com/ATH-MaaS/Pixelle-Video)：吸收素材驱动分镜、镜头时长、旁白与工作流分层设计（Apache-2.0）；未将其 ComfyUI、RunningHub 或需密钥模型服务设为启动依赖。
 - [小智视频底座](https://github.com/a674341702-sudo/xiaozhi-video-studio)：参考其移动端素材队列、分镜编辑、项目保存、音频安全与导出保护经验；不继续修改旧仓库，也不将大型 FFmpeg WASM 直接加入 SN。
 
+三个项目的能力映射、实际融合项和未接入边界见 [开源项目融合说明](docs/OPEN_SOURCE_INTEGRATION.md)。第三方来源与许可证说明见 [THIRD_PARTY_NOTICES.md](THIRD_PARTY_NOTICES.md)。
+
 ## 开发原则
 
 1. 先打通可演示的手机端闭环，再逐步接入模型能力。

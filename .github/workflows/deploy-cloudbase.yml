@@ -46,7 +46,7 @@ jobs:
           TCB_SECRET_KEY="$(printf '%s' "$TCB_SECRET_KEY" | tr -d '\r\n' | sed 's/^[[:space:]]*//;s/[[:space:]]*$//')"
           test -n "$TCB_SECRET_ID"
           test -n "$TCB_SECRET_KEY"
-          tcb login --apiKeyId "$TCB_SECRET_ID" --apiKey "$TCB_SECRET_KEY"
+          tcb login --intl false --apiKeyId "$TCB_SECRET_ID" --apiKey "$TCB_SECRET_KEY"
 
       - name: Deploy to CloudBase Static Hosting
         env:

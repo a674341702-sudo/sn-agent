@@ -33,18 +33,76 @@ label{display:block;color:#d9e4f1;font-size:13px;margin:12px 0 6px}input,textare
 </section>
 <div class="card"><h3>⑥ 编辑与导出文案</h3><label>营销文案（可自行修改）</label><textarea id="editableCopy" placeholder="先点击生成我的宣传方案，再在这里修改文案"></textarea><div class="row"><button class="btn secondary" id="copyText" type="button">复制文案</button><button class="btn secondary" id="downloadText" type="button">下载文案与分镜</button></div></div><div class="footer">SN智能体 · 新项目原型 · 当前不代表完整视频生成已交付</div>
 </main>
+
 <script>
-const $=id=>document.getElementById(id);
-document.querySelectorAll('.tab').forEach(b=>b.addEventListener('click',()=>{document.querySelectorAll('.tab').forEach(x=>x.classList.toggle('active',x===b));$('create').classList.toggle('hidden',b.dataset.tab!=='create');$('remake').classList.toggle('hidden',b.dataset.tab!=='remake')}));
-function previews(input,target){$(input).addEventListener('change',e=>{const box=$(target);box.innerHTML='';[...e.target.files].slice(0,12).forEach(f=>{const url=URL.createObjectURL(f),wrap=document.createElement('div');wrap.className='thumb';const el=document.createElement(f.type.startsWith('video/')?'video':'img');el.src=url;if(el.tagName==='VIDEO'){el.muted=true;el.playsInline=true}else el.alt=f.name;const cap=document.createElement('small');cap.textContent=f.name;wrap.append(el,cap);box.append(wrap)})})}
-previews('assets','previews');previews('remakeAssets','remakePreviews');
-$('refFile').addEventListener('change',e=>$('refName').textContent=e.target.files[0]?.name||'');
-$('make').onclick=()=>{const shop=$('shop').value.trim()||'这家宝藏门店',industry=$('industry').value,selling=$('selling').value.trim()||'优质产品与贴心服务',audience=$('audience').value.trim()||'附近有消费需求的顾客',action=$('action').value.trim()||'欢迎到店体验',d=+$('duration').value;
-const hook=industry==='餐饮美食'?'附近吃货注意了！':industry==='酒店民宿'?'来这座城市，别错过这家舒服的住处！':'如果你正在寻找一家值得体验的店，看看这里！';
-const script=hook+' '+shop+'，主打'+selling+'。无论你是'+audience+'，都可以来感受一下。'+action+'，我们店里见！';
-const beats=['开场吸引：门头/最有辨识度的画面','环境展示：空间、氛围、服务细节','产品特写：主推商品或核心服务','信任补充：真实体验、特色优势','行动引导：店名、地址/联系方式、到店邀请'];
-const n=d===15?3:d===30?5:6,shots=beats.slice(0,n).map((x,i)=>(i+1)+'. '+x+'（约 '+Math.round(d/n)+' 秒）').join('\n');
-$('copyResult').textContent='【本地规则文案草稿｜非AI模型输出】\n'+script;$('copyResult').classList.remove('hidden');$('shotsResult').textContent='【镜头编排建议｜9:16竖屏】\n'+shots+'\n\n建议：字幕每屏不超过两行；先展示真实门店素材；结尾保留清晰行动指引。';$('shotsResult').classList.remove('hidden')};
-
-
+'use strict';
+const $ = id => document.getElementById(id);
+document.querySelectorAll('.tab').forEach(button => button.addEventListener('click', () => {
+ document.querySelectorAll('.tab').forEach(tab => tab.classList.toggle('active',tab===button));
+ $('create').classList.toggle('hidden',button.dataset.tab!=='create');
+ $('remake').classList.toggle('hidden',button.dataset.tab!=='remake');
+}));
+function showPreviews(inputId,targetId){$(inputId).addEventListener('change',event=>{const box=$(targetId);box.innerHTML='';[...event.target.files].slice(0,12).forEach(file=>{const url=URL.createObjectURL(file),wrap=document.createElement('div');wrap.className='thumb';const media=document.createElement(file.type.startsWith('video/')?'video':'img');media.src=url;if(media.tagName==='VIDEO'){media.muted=true;media.playsInline=true;media.controls=true}else media.alt=file.name;const caption=document.createElement('small');caption.textContent=file.name;wrap.append(media,caption);box.append(wrap)})})}
+showPreviews('assets','previews');showPreviews('remakeAssets','remakePreviews');
+$('refFile').addEventListener('change',event=>$('refName').textContent=event.target.files[0]?.name||'');
+$('make').addEventListener('click',()=>{
+ const shop=$('shop').value.trim()||'这家宝藏门店',industry=$('industry').value,selling=$('selling').value.trim()||'优质产品与贴心服务',audience=$('audience').value.trim()||'附近有消费需求的顾客',action=$('action').value.trim()||'欢迎到店体验',duration=Number($('duration').value);
+ const hook=industry==='餐饮美食'?'附近吃货注意了！':industry==='酒店民宿'?'来这座城市，别错过这家舒服的住处！':'如果你正在寻找一家值得体验的店，看看这里！';
+ const script=hook+' '+shop+'，主打'+selling+'。无论你是'+audience+'，都可以来感受一下。'+action+'，我们店里见！';
+ const beats=['开场吸引：门头/最有辨识度的画面','环境展示：空间、氛围、服务细节','产品特写：主推商品或核心服务','信任补充：真实体验、特色优势','行动引导：店名、地址/联系方式、到店邀请'];
+ const count=duration===15?3:duration===30?5:6;
+ const shots=beats.slice(0,count).map((item,index)=>(index+1)+'. '+item+'（约 '+Math.round(duration/count)+' 秒）').join('\n');
+ $('copyResult').textContent='【本地规则文案草稿｜非AI模型输出】\n'+script;$('copyResult').classList.remove('hidden');
+ $('shotsResult').textContent='【镜头编排建议｜9:16竖屏】\n'+shots+'\n\n建议：字幕每屏不超过两行；先展示真实门店素材；结尾保留清晰行动指引。';$('shotsResult').classList.remove('hidden');$('editableCopy').value=script;
+});
+$('analyze').addEventListener('click',()=>{
+ const notes=$('refNotes').value.trim()||'快节奏开场、展示环境与产品、结尾行动引导',info=$('remakeInfo').value.trim()||'商家信息待补充';
+ $('remakeResult').textContent='【同款风格拆解草案｜依据你填写的描述】\n参考结构：'+notes+'\n\n【替换为商家原创内容】\n1. 0-3秒：用自己的门头/招牌产品开场\n2. 3-8秒：用自己的环境素材建立氛围\n3. 8-18秒：用产品/服务特写呈现卖点\n4. 18-25秒：加入真实细节或顾客价值\n5. 结尾：店铺名称 + 行动引导\n\n商家信息：'+info+'\n\n注意：目前为描述驱动的结构草案，尚未接入自动视频视觉分析。';
+ $('remakeResult').classList.remove('hidden');
+});
+$('copyText').addEventListener('click',async()=>{try{await navigator.clipboard.writeText($('editableCopy').value);$('copyText').textContent='已复制'}catch(_){$('editableCopy').focus();$('editableCopy').select();$('copyText').textContent='请长按复制'}});
+$('downloadText').addEventListener('click',()=>{const content='营销文案\n'+$('editableCopy').value+'\n\n镜头脚本\n'+$('shotsResult').textContent,url=URL.createObjectURL(new Blob([content],{type:'text/plain;charset=utf-8'})),link=document.createElement('a');link.href=url;link.download='SN商家营销方案.txt';link.click();setTimeout(()=>URL.revokeObjectURL(url),2000)});
+$('voiceVol').addEventListener('input',event=>$('voiceVolText').textContent=Math.round(Number(event.target.value)*100)+'%');
+$('musicVol').addEventListener('input',event=>$('musicVolText').textContent=Math.round(Number(event.target.value)*100)+'%');
+$('speakCopy').addEventListener('click',()=>{if(!('speechSynthesis'in window)){alert('当前浏览器不支持语音朗读');return}const text=$('editableCopy').value||$('copyResult').textContent;if(!text.trim()){alert('请先生成文案');return}speechSynthesis.cancel();const utterance=new SpeechSynthesisUtterance(text);utterance.lang='zh-CN';utterance.rate=1;const voice=speechSynthesis.getVoices().find(item=>item.lang.toLowerCase().startsWith('zh'));if(voice)utterance.voice=voice;speechSynthesis.speak(utterance)});
+$('renderVideo').addEventListener('click',async()=>{
+ const status=$('renderStatus'),button=$('renderVideo'),files=[...$('assets').files].filter(file=>file.type.startsWith('image/')).slice(0,12);
+ if(!files.length){status.textContent='请先在②上传至少一张照片。';return}
+ if(!window.MediaRecorder||!HTMLCanvasElement.prototype.captureStream){status.textContent='当前浏览器不支持本机视频录制，请用最新版Chrome打开。';return}
+ button.disabled=true;button.textContent='正在制作…';status.textContent='正在读取照片并合成画面与音轨，请保持页面打开。';
+ let mediaStream=null,audioContext=null,imageRefs=[];
+ try{
+  const width=720,height=1280,duration=Number($('duration').value)*1000,canvas=document.createElement('canvas');canvas.width=width;canvas.height=height;
+  const context=canvas.getContext('2d',{alpha:false});if(!context)throw new Error('无法创建画布');
+  imageRefs=await Promise.all(files.map(file=>new Promise((resolve,reject)=>{const image=new Image(),url=URL.createObjectURL(file);image.onload=()=>resolve({image,url});image.onerror=()=>{URL.revokeObjectURL(url);reject(new Error('照片读取失败：'+file.name))};image.src=url})));
+  const brand=$('shop').value.trim()||'欢迎光临',copy=$('editableCopy').value.trim()||$('copyResult').textContent.replace(/^【[^】]+】\n?/,'').trim()||'欢迎到店体验',captions=[...copy.match(/[^。！？!?]+[。！？!?]?/g)||[copy]].filter(Boolean);
+  const voiceFile=$('voiceAudio').files[0],musicFile=$('musicAudio').files[0],videoStream=canvas.captureStream(25);let audioTracks=[];
+  if(voiceFile||musicFile){
+   const AC=window.AudioContext||window.webkitAudioContext;if(!AC)throw new Error('此浏览器不支持音频混音');
+   audioContext=new AC();await audioContext.resume();const destination=audioContext.createMediaStreamDestination();
+   async function addTrack(file,volume,loop){if(!file)return null;const buffer=await audioContext.decodeAudioData(await file.arrayBuffer()),source=audioContext.createBufferSource(),gain=audioContext.createGain();source.buffer=buffer;source.loop=loop;gain.gain.value=volume;source.connect(gain).connect(destination);return source}
+   const voice=await addTrack(voiceFile,Number($('voiceVol').value),false),music=await addTrack(musicFile,Number($('musicVol').value),true);
+   audioTracks=destination.stream.getAudioTracks();if(music)music.start(0);if(voice)voice.start(0);
+  }
+  mediaStream=new MediaStream([...videoStream.getVideoTracks(),...audioTracks]);
+  const mimeType=['video/webm;codecs=vp9,opus','video/webm;codecs=vp8,opus','video/webm;codecs=vp9','video/webm'].find(type=>MediaRecorder.isTypeSupported(type));if(!mimeType)throw new Error('此浏览器没有可用的WebM编码器');
+  const recorder=new MediaRecorder(mediaStream,{mimeType,videoBitsPerSecond:2200000}),chunks=[];
+  const recordingDone=new Promise((resolve,reject)=>{recorder.ondataavailable=event=>{if(event.data&&event.data.size)chunks.push(event.data)};recorder.onerror=()=>reject(new Error('浏览器录制失败'));recorder.onstop=resolve});
+  recorder.start(500);const started=performance.now(),frameDuration=1000/25;
+  await new Promise(resolve=>{function draw(now){
+   const progress=Math.min(1,(now-started)/duration),index=Math.min(imageRefs.length-1,Math.floor(progress*imageRefs.length)),local=(progress*imageRefs.length)%1,image=imageRefs[index].image;
+   const scale=1.04+local*.1,ratio=Math.max(width/image.width,height/image.height)*scale,drawWidth=image.width*ratio,drawHeight=image.height*ratio;
+   context.fillStyle='#101827';context.fillRect(0,0,width,height);context.drawImage(image,(width-drawWidth)/2,(height-drawHeight)/2,drawWidth,drawHeight);
+   const gradient=context.createLinearGradient(0,height*.58,0,height);gradient.addColorStop(0,'rgba(0,0,0,0)');gradient.addColorStop(1,'rgba(0,0,0,.84)');context.fillStyle=gradient;context.fillRect(0,0,width,height);
+   context.fillStyle='#fff';context.textAlign='left';context.shadowColor='rgba(0,0,0,.5)';context.shadowBlur=7;context.font='bold 34px system-ui,"Microsoft YaHei",sans-serif';context.fillText(brand.slice(0,22),42,height-210);
+   const caption=captions[Math.min(captions.length-1,Math.floor(progress*captions.length))]||'欢迎到店体验';context.font='bold 27px system-ui,"Microsoft YaHei",sans-serif';let line='',y=height-150;
+   for(const character of [...caption].slice(0,42)){if(context.measureText(line+character).width>width-84){context.fillText(line,42,y);line='';y+=38}line+=character}if(line)context.fillText(line,42,y);context.shadowBlur=0;
+   if(progress>=1){resolve();return}setTimeout(()=>requestAnimationFrame(draw),Math.max(0,frameDuration-(performance.now()-now)));
+  }requestAnimationFrame(draw)});
+  recorder.stop();await recordingDone;const blob=new Blob(chunks,{type:mimeType}),url=URL.createObjectURL(blob);
+  $('renderPreview').src=url;$('renderPreview').classList.remove('hidden');$('downloadVideo').href=url;$('downloadVideo').download='SN-'+(brand.replace(/[\\/:*?"<>|]/g,'').slice(0,20)||'商家宣传')+'.webm';$('downloadVideo').classList.remove('hidden');
+  status.textContent='制作完成：WebM '+(blob.size/1024/1024).toFixed(1)+' MB；'+(voiceFile?'已混入旁白':'无旁白')+'；'+(musicFile?'已混入背景音乐':'无背景音乐')+'。';
+ }catch(error){status.textContent='制作失败：'+(error&&error.message?error.message:'未知错误')}
+ finally{imageRefs.forEach(item=>URL.revokeObjectURL(item.url));if(mediaStream)mediaStream.getTracks().forEach(track=>track.stop());if(audioContext)await audioContext.close().catch(()=>{});button.disabled=false;button.textContent='重新生成视频'}
+});
 </script><script>if("serviceWorker" in navigator && location.protocol.startsWith("http")) navigator.serviceWorker.register("./sw.js").catch(()=>{});</script></body></html>

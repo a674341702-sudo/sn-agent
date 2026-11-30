@@ -29,7 +29,7 @@ label{display:block;color:#d9e4f1;font-size:13px;margin:12px 0 6px}input,textare
 </section>
 <section id="remake" class="hidden">
 <div class="card"><h3>① 提供参考视频</h3><p class="hint">可选择手机里的参考视频，或粘贴公开视频链接。此原型不会下载或复制原片。</p><label>参考视频链接（可选）</label><input id="refUrl" placeholder="粘贴抖音 / 小红书 / 视频链接"><label>上传参考视频（可选）</label><label class="upload">＋ 选择参考视频<input id="refFile" type="file" accept="video/*"></label><div id="refName" class="hint"></div><div id="refAnalysis" class="result hidden" style="margin-top:10px"></div><label>你想借鉴的部分</label><textarea id="refNotes" placeholder="例如：开头3秒吸引注意，中间展示环境和产品，结尾出现到店优惠；字幕简洁，节奏明快"></textarea></div>
-<div class="card"><h3>② 使用自己的商家素材</h3><label class="upload">＋ 选择自己的照片或视频<input id="remakeAssets" type="file" accept="image/*,video/*" multiple></label><div id="remakePreviews" class="preview"></div><label>店铺名称与卖点</label><textarea id="remakeInfo" placeholder="写明店铺名称、行业、主推产品和卖点"></textarea><button class="btn" id="analyze">拆解同款结构</button><div id="remakeResult" class="result hidden" style="margin-top:12px"></div><div class="status">同款指镜头结构、节奏和表达风格重制；不复制他人原片、音乐、水印或受保护内容。</div></div>
+<div class="card"><h3>② 使用自己的商家素材</h3><label class="upload">＋ 选择自己的照片或视频<input id="remakeAssets" type="file" accept="image/*,video/*" multiple></label><div id="remakePreviews" class="preview"></div><label>店铺名称与卖点</label><textarea id="remakeInfo" placeholder="写明店铺名称、行业、主推产品和卖点"></textarea><button class="btn" id="analyze">拆解同款结构</button><div id="remakeResult" class="result hidden" style="margin-top:12px"></div><button class="btn secondary" id="renderRemakeVideo" type="button">生成同款风格视频</button><div class="status">同款指镜头结构、节奏和表达风格重制；不复制他人原片、音乐、水印或受保护内容。</div></div>
 </section>
 <div class="card"><h3>⑥ 编辑与导出文案</h3><label>营销文案（可自行修改）</label><textarea id="editableCopy" placeholder="先点击生成我的宣传方案，再在这里修改文案"></textarea><div class="row"><button class="btn secondary" id="copyText" type="button">复制文案</button><button class="btn secondary" id="downloadText" type="button">下载文案与分镜</button></div></div><div class="footer">SN智能体 · 新项目原型 · 当前不代表完整视频生成已交付</div>
 </main>
@@ -38,6 +38,8 @@ label{display:block;color:#d9e4f1;font-size:13px;margin:12px 0 6px}input,textare
 'use strict';
 const $ = id => document.getElementById(id);
 let generatedShotPlan=[];
+let activeAssetQueue='assets';
+const previewObjectUrls={assets:[],remakeAssets:[]};
 document.querySelectorAll('.tab').forEach(button => button.addEventListener('click', () => {
  document.querySelectorAll('.tab').forEach(tab => tab.classList.toggle('active',tab===button));
  $('create').classList.toggle('hidden',button.dataset.tab!=='create');
@@ -46,15 +48,16 @@ document.querySelectorAll('.tab').forEach(button => button.addEventListener('cli
 const assetQueues={assets:[],remakeAssets:[]};
 function renderAssetQueue(inputId,targetId){
  const box=$(targetId);box.innerHTML='';
+ previewObjectUrls[inputId].forEach(url=>URL.revokeObjectURL(url));previewObjectUrls[inputId]=[];
  assetQueues[inputId].forEach((file,index)=>{
   const wrap=document.createElement('div');wrap.className='thumb';
-  const media=document.createElement(file.type.startsWith('video/')?'video':'img'),url=URL.createObjectURL(file);media.src=url;
+  const media=document.createElement(file.type.startsWith('video/')?'video':'img'),url=URL.createObjectURL(file);previewObjectUrls[inputId].push(url);media.src=url;
   if(media.tagName==='VIDEO'){media.muted=true;media.playsInline=true;media.controls=true}else media.alt=file.name;
   const caption=document.createElement('small');caption.textContent=(index+1)+'. '+file.name;
   const actions=document.createElement('div');actions.className='asset-actions';
   [['↑',index===0,'up'],['↓',index===assetQueues[inputId].length-1,'down'],['移除',false,'remove']].forEach(([label,disabled,action])=>{const button=document.createElement('button');button.type='button';button.textContent=label;button.disabled=disabled;button.dataset.queue=inputId;button.dataset.index=String(index);button.dataset.action=action;actions.append(button)});
   wrap.append(media,caption,actions);box.append(wrap);
-  media.addEventListener(media.tagName==='VIDEO'?'loadeddata':'load',()=>{if(media.tagName!=='VIDEO')URL.revokeObjectURL(url)},{once:true});
+  
  });
 }
 function setupAssetQueue(inputId,targetId){
@@ -92,15 +95,24 @@ $('make').addEventListener('click',()=>{
  generatedShotPlan=selected.map((item,index)=>({title:item[0],visual:item[1],seconds:Math.round(duration*item[2]),caption:index===0?shop+'｜'+item[0]:index===count-1?action:item[0]+'：'+(index===2?selling:item[1])}));
  const sum=generatedShotPlan.reduce((n,item)=>n+item.seconds,0);generatedShotPlan[generatedShotPlan.length-1].seconds+=duration-sum;
  const shots=generatedShotPlan.map((item,index)=>(index+1)+'. '+item.title+'（'+item.seconds+'秒）\n   画面：'+item.visual+'\n   屏幕字幕：'+item.caption).join('\n');
+ activeAssetQueue='assets';
  $('copyResult').textContent='【本地规则文案草稿｜非AI模型输出】\n'+script;$('copyResult').classList.remove('hidden');
  $('shotsResult').textContent='【行业化镜头编排｜9:16竖屏】\n'+shots+'\n\n拍摄/选材提示：按镜头主题选择对应素材；没有对应素材时优先使用真实产品、空间和服务细节。';$('shotsResult').classList.remove('hidden');$('editableCopy').value=script;
 });
 $('analyze').addEventListener('click',async()=>{
  const result=$('remakeResult'),analysis=$('refAnalysis'),file=$('refFile').files[0],notes=$('refNotes').value.trim(),info=$('remakeInfo').value.trim()||'商家信息待补充';
  const renderDraft=(metrics)=>{
+  activeAssetQueue='remakeAssets';
   const guidance=notes||'以参考视频的镜头节奏、画面明暗变化和段落长度为参考';
   const structure=metrics?.segments?.length?metrics.segments.map((segment,index)=>(index+1)+'. '+segment.start.toFixed(1)+'s-'+segment.end.toFixed(1)+'s：约'+segment.length.toFixed(1)+'秒，替换为自己的对应素材').join('\n'):'1. 0-3秒：用自己的门头/招牌产品开场\n2. 3-8秒：用自己的环境素材建立氛围\n3. 8-18秒：用产品/服务特写呈现卖点\n4. 18-25秒：加入真实细节或顾客价值\n5. 结尾：店铺名称 + 行动引导';
   result.textContent='【同款原创结构方案】\n参考依据：'+(metrics?'本机抽帧分析（仅分析画面变化，不识别人/物/文字）':'你填写的参考描述')+'\n'+(metrics?'视频时长：'+metrics.duration.toFixed(1)+'秒；抽样帧：'+metrics.samples+'；检测到约'+metrics.segments.length+'个镜头段落；平均亮度：'+metrics.brightness+'。\n':'')+'\n【参考节奏拆分】\n'+structure+'\n\n【转为商家原创内容】\n借鉴要求：'+guidance+'\n商家信息：'+info+'\n\n请用自己的照片/视频替换每个段落，保留节奏与表达方式，不复制原片画面、音乐、水印或受保护内容。';
+  const total=Number($('duration').value)||30;
+  const labels=['开场吸引','环境与氛围','核心产品/服务','特色细节','行动引导'];
+  const raw=metrics?.segments?.length?metrics.segments.slice(0,5).map(s=>s.length):[.16,.2,.26,.2,.18];
+  const weights=raw.reduce((a,b)=>a+b,0)||1;
+  generatedShotPlan=labels.slice(0,raw.length).map((label,index)=>({title:label,visual:'使用自己的商家素材呈现'+label,seconds:Math.max(1,Math.round(total*raw[index]/weights)),caption:index===0?(info.slice(0,18)+'｜'+label):(index===labels.length-1?( $('action').value.trim()||'欢迎到店体验'):label+'：'+(notes||info).slice(0,24))}));
+  const allocated=generatedShotPlan.reduce((n,item)=>n+item.seconds,0);if(generatedShotPlan.length)generatedShotPlan[generatedShotPlan.length-1].seconds+=total-allocated;
+  result.textContent+='\\n\\n已生成同款分镜，可使用下方“生成同款风格视频”按钮导出。';
   result.classList.remove('hidden');
  };
  result.textContent='';result.classList.add('hidden');
@@ -154,9 +166,10 @@ $('generateTts').addEventListener('click',async()=>{
  finally{button.disabled=false;button.textContent='重新生成中文AI配音 MP3';}
 });
 $('speakCopy').addEventListener('click',()=>{if(!('speechSynthesis'in window)){alert('当前浏览器不支持语音朗读');return}const text=$('editableCopy').value||$('copyResult').textContent;if(!text.trim()){alert('请先生成文案');return}speechSynthesis.cancel();const utterance=new SpeechSynthesisUtterance(text);utterance.lang='zh-CN';utterance.rate=1;const voice=speechSynthesis.getVoices().find(item=>item.lang.toLowerCase().startsWith('zh'));if(voice)utterance.voice=voice;speechSynthesis.speak(utterance)});
+$('renderRemakeVideo').addEventListener('click',()=>{if(!generatedShotPlan.length){$('remakeResult').textContent='请先点击“拆解同款结构”生成分镜方案。';$('remakeResult').classList.remove('hidden');return}if(!assetQueues.remakeAssets.length){$('remakeResult').textContent='请先上传自己的商家照片或视频。';$('remakeResult').classList.remove('hidden');return}activeAssetQueue='remakeAssets';$('renderVideo').click();});
 $('renderVideo').addEventListener('click',async()=>{
- const status=$('renderStatus'),button=$('renderVideo'),files=assetQueues.assets.filter(file=>file.type.startsWith('image/')||file.type.startsWith('video/')).slice(0,12);
- if(!files.length){status.textContent='请先在②上传至少一张照片或视频。';return}
+ const status=$('renderStatus'),button=$('renderVideo'),files=assetQueues[activeAssetQueue].filter(file=>file.type.startsWith('image/')||file.type.startsWith('video/')).slice(0,12);
+ if(!files.length){status.textContent='请先在当前模式上传至少一张照片或视频。';return}
  if(!window.MediaRecorder||!HTMLCanvasElement.prototype.captureStream){status.textContent='当前浏览器不支持本机视频录制，请用最新版Chrome打开。';return}
  button.disabled=true;button.textContent='正在制作…';status.textContent='正在读取素材并合成画面与音轨，请保持页面打开。';
  let mediaStream=null,audioContext=null,imageRefs=[];

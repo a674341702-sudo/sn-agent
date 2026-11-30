@@ -1,0 +1,8 @@
+{
+  "name": "sn-agent-cloudbase-ai",
+  "version": "1.0.0",
+  "private": true,
+  "description": "Tencent TokenHub multimodal short-video script and storyboard adapter",
+  "main": "index.js",
+  "engines": { "node": ">=20" }
+}

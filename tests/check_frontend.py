@@ -21,7 +21,7 @@ missing = [item for item in required if item not in parser.ids]
 assert not missing, f"missing required UI ids: {missing}"
 assert html.count("renderVideo').addEventListener") == 1, "renderer must have exactly one click handler"
 assert html.count("generateTts').addEventListener") == 1, "TTS button must have exactly one click handler"
-for label in ["配音与背景音乐", "照片生成视频", "编辑与导出文案", "云端中文AI配音"]:
+for label in ["配音与背景音乐", "照片生成视频", "编辑与导出文案", "腾讯云 TTS 云函数地址"]:
     assert label in html, f"missing visible section: {label}"
 scripts = re.findall("<script[^>]*>(.*?)</script>", html, re.S | re.I)
 assert scripts, "no inline scripts found"

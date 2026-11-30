@@ -24,6 +24,9 @@ assert html.count("generateTts').addEventListener") == 1, "TTS button must have 
 assert "file.type.startsWith('video/')" in html and "asset.kind==='video'" in html, "renderer must include uploaded video clips"
 assert "generatedShotPlan" in html and "行业化镜头编排" in html, "industry-specific storyboard must be connected to render flow"
 assert "assetQueues" in html and "data-action" in html and "'remove'" in html and "'up'" in html, "media queue must support removal and reordering"
+assert "assetDescriptions" in html and "素材内容说明" in html, "each asset must support a human content note"
+assert "renderRemakeVideo" in html and "assetQueues[activeAssetQueue]" in html, "same-style mode must export its own uploaded media"
+
 assert "duration===15?[base[0],base[2],base[base.length-1]]" in html, "15-second storyboard must retain an action CTA"
 assert "assetProgress=progress*imageRefs.length" in html, "all selected media assets must be distributed across the timeline"
 assert "activeAssetQueue='remakeAssets'" in html and "id=\"renderRemakeVideo\"" in html, "remake mode must connect its own assets and export action"

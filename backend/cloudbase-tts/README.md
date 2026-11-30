@@ -11,7 +11,7 @@
 ## 部署
 1. 在腾讯云 CloudBase 新建 Node.js 20 HTTP 云函数，函数目录使用本目录。
 2. 在函数目录执行 npm install --production。
-3. 配置环境变量：TENCENTCLOUD_SECRET_ID、TENCENTCLOUD_SECRET_KEY、TENCENTCLOUD_REGION（默认 ap-guangzhou）、TENCENT_TTS_VOICE_TYPE（默认 1001）、CORS_ORIGIN（建议设置为 SN Pages 域名）。
+3. 配置环境变量：TENCENTCLOUD_SECRET_ID、TENCENTCLOUD_SECRET_KEY、TTS_API_TOKEN（自定义随机长口令）、TENCENTCLOUD_REGION（默认 ap-guangzhou）、TENCENT_TTS_VOICE_TYPE（默认 1001）、CORS_ORIGIN（建议设置为 SN Pages 域名）。
 4. 为 HTTP 触发器设置 POST 路由，并记录 HTTPS 访问地址。
 5. 在 SN 网页的“云端中文AI配音”区域填写函数地址，生成 MP3 后会自动填入旁白音轨选择框。
 

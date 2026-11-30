@@ -28,6 +28,15 @@ jobs:
           test -s dist/index.html
           test -s dist/assets/music/quiet-room.mp3
           test -s dist/assets/music/horizon-monolith.mp3
+          KEYNATA_BASE="https://raw.githubusercontent.com/carf-coder/keynata-commons/f4b3d0582c7a1ecb725634383ccd41379d2587a2/release/tracks"
+          curl --fail --location --retry 3 "$KEYNATA_BASE/classical_piano_5702/classical_piano_5702.mp3" -o dist/assets/music/keynata-piano.mp3
+          curl --fail --location --retry 3 "$KEYNATA_BASE/classical_duo_24016/classical_duo_24016.mp3" -o dist/assets/music/keynata-strings.mp3
+          curl --fail --location --retry 3 "$KEYNATA_BASE/jpop_3piece_22007/jpop_3piece_22007.mp3" -o dist/assets/music/keynata-pop.mp3
+          curl --fail --location --retry 3 "$KEYNATA_BASE/rock_standard_10020/rock_standard_10020.mp3" -o dist/assets/music/keynata-rock.mp3
+          test -s dist/assets/music/keynata-piano.mp3
+          test -s dist/assets/music/keynata-strings.mp3
+          test -s dist/assets/music/keynata-pop.mp3
+          test -s dist/assets/music/keynata-rock.mp3
 
       - name: Set up Node.js
         uses: actions/setup-node@v4

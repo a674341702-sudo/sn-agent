@@ -15,7 +15,7 @@ label{display:block;color:#d9e4f1;font-size:13px;margin:12px 0 6px}input,textare
 .row{display:grid;grid-template-columns:1fr 1fr;gap:10px}.upload{display:block;border:1px dashed #54708f;border-radius:13px;padding:18px;text-align:center;background:#0e1928;color:#c7d8ea;font-size:13px}.upload input{display:none}.preview{display:grid;grid-template-columns:repeat(3,1fr);gap:8px;margin-top:10px}.thumb{position:relative;min-width:0}.thumb img,.thumb video{width:100%;height:100px;object-fit:cover;border-radius:9px;background:#07101c}.thumb small{display:block;overflow:hidden;text-overflow:ellipsis;white-space:nowrap;color:var(--muted);font-size:10px}
 .btn{width:100%;border:0;border-radius:13px;padding:14px 16px;font:700 15px inherit;background:linear-gradient(100deg,#7bb5ff,#75dfd0);color:#071626;margin-top:14px}.btn.secondary{background:#263c57;color:#e7f0fb;border:1px solid #3e5a78}.result{white-space:pre-wrap;background:#0a1523;border:1px solid #2b4059;border-radius:12px;padding:13px;font-size:13px;color:#dce8f5;min-height:50px}.hidden{display:none!important}.status{font-size:11px;color:var(--gold);margin-top:8px}.footer{color:#72849a;text-align:center;font-size:11px;padding:18px}
 @media(min-width:650px){main{padding:0 20px 50px}.hero{padding:24px}.hero h2{font-size:25px}}
-</style></head>
+</style><link rel="manifest" href="./manifest.webmanifest"></head>
 <body>
 <header><div class="brand"><div class="logo">SN</div><div><h1>SN智能体</h1><div class="sub">商家短视频营销工作台 · 手机优先</div></div></div></header>
 <main>
@@ -45,4 +45,4 @@ const beats=['开场吸引：门头/最有辨识度的画面','环境展示：�
 const n=d===15?3:d===30?5:6,shots=beats.slice(0,n).map((x,i)=>(i+1)+'. '+x+'（约 '+Math.round(d/n)+' 秒）').join('\n');
 $('copyResult').textContent='【本地规则文案草稿｜非AI模型输出】\n'+script;$('copyResult').classList.remove('hidden');$('shotsResult').textContent='【镜头编排建议｜9:16竖屏】\n'+shots+'\n\n建议：字幕每屏不超过两行；先展示真实门店素材；结尾保留清晰行动指引。';$('shotsResult').classList.remove('hidden')};
 $('analyze').onclick=()=>{const notes=$('refNotes').value.trim()||'快节奏开场、展示环境与产品、结尾行动引导',info=$('remakeInfo').value.trim()||'商家信息待补充';$('remakeResult').textContent='【同款风格拆解草案｜依据你填写的描述】\n参考结构：'+notes+'\n\n【替换为商家原创内容】\n1. 0-3秒：用自己的门头/招牌产品开场\n2. 3-8秒：用自己的环境素材建立氛围\n3. 8-18秒：用产品/服务特写呈现卖点\n4. 18-25秒：加入真实细节或顾客价值\n5. 结尾：店铺名称 + 行动引导\n\n商家信息：'+info+'\n\n注意：目前为描述驱动的结构草案，尚未接入自动视频视觉分析。';$('remakeResult').classList.remove('hidden')};
-</script></body></html>
+</script><script>if("serviceWorker" in navigator && location.protocol.startsWith("http")) navigator.serviceWorker.register("./sw.js").catch(()=>{});</script></body></html>

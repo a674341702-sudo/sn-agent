@@ -16,7 +16,7 @@ parser = Checker()
 parser.feed(html)
 duplicates = sorted({item for item in parser.ids if parser.ids.count(item) > 1})
 assert not duplicates, f"duplicate ids: {duplicates}"
-required = ["shop", "assets", "make", "editableCopy", "voiceAudio", "musicAudio", "renderVideo", "renderPreview", "downloadVideo", "analyze", "ttsEndpoint", "ttsToken", "generateTts", "ttsStatus", "ttsPreview", "requirements", "requirementSummary", "shotEditor", "publishPack", "exportSrt", "subtitleStatus", "customerQuestion", "makeReply", "replyResult", "makePromo", "promoResult", "makeCalendar", "calendarResult"]
+required = ["shop", "assets", "make", "editableCopy", "voiceAudio", "musicAudio", "renderVideo", "renderPreview", "downloadVideo", "analyze", "ttsEndpoint", "ttsToken", "generateTts", "ttsStatus", "ttsPreview", "requirements", "requirementSummary", "shotEditor", "publishPack", "exportSrt", "subtitleStatus"]
 missing = [item for item in required if item not in parser.ids]
 assert not missing, f"missing required UI ids: {missing}"
 assert html.count("renderVideo').addEventListener") == 1, "renderer must have exactly one click handler"
@@ -39,9 +39,6 @@ assert "40*1024*1024" in html and "160*1024*1024" in html and "最多12个素材
 assert 'id="assetStatus"' in html and 'id="remakeAssetStatus"' in html, "upload rejections must be visible to the user"
 
 assert "function renderPublishPack()" in html and "话题标签" in html, "production workflow must generate a publishing pack"
-assert "顾客咨询回复助手" in html and "makeReply" in html and "copyReply" in html, "customer reply helper must be connected"
-assert "到店活动策划助手" in html and "makePromo" in html and "copyPromo" in html, "promotion planner must be connected"
-assert "一周内容发布计划" in html and "makeCalendar" in html, "weekly content planner must be connected"
 assert "function buildSrt()" in html and "formatSrtTime" in html and "application/x-subrip" in html, "storyboards must export timed SRT subtitles"
 assert "音频包含无效采样" in html and "音频几乎没有声音" in html, "audio input must be validated before mixing"
 assert "gain.gain.linearRampToValueAtTime" in html, "audio tracks must use safe fade envelopes"
@@ -56,7 +53,7 @@ assert "duration===15?[base[0],base[2],base[base.length-1]]" in html, "15-second
 assert "assetProgress=progress*imageRefs.length" in html, "all selected media assets must be distributed across the timeline"
 assert "activeAssetQueue='remakeAssets'" in html and "id=\"renderRemakeVideo\"" in html, "remake mode must connect its own assets and export action"
 assert "document.querySelector('.tab[data-tab=\"create\"]').click()" in html, "remake export must expose the shared render status and download controls"
-assert "sn-agent-shell-v13" in Path("sw.js").read_text(encoding="utf-8"), "PWA cache must be bumped after UI changes"
+assert "sn-agent-shell-v14" in Path("sw.js").read_text(encoding="utf-8"), "PWA cache must be bumped after UI changes"
 for label in ["配音与背景音乐", "照片/视频合成导出", "编辑与导出文案", "腾讯云 TTS 云函数地址"]:
     assert label in html, f"missing visible section: {label}"
 scripts = re.findall("<script[^>]*>(.*?)</script>", html, re.S | re.I)
@@ -76,3 +73,6 @@ if backend.exists():
     package = json.loads(Path("backend/cloudbase-tts/package.json").read_text(encoding="utf-8"))
     assert "tencentcloud-sdk-nodejs-tts" in package["dependencies"]
 print(f"PASS: {len(parser.ids)} IDs; unique renderer/TTS handlers; frontend and backend JavaScript syntax valid.")
+
+assert "商家经营助手" not in html and 'id="sales"' not in html, "first release must stay focused on short-video generation"
+assert "一键生成短视频" in html and "setTimeout(()=>$('renderVideo').click(),250)" in html, "one-click action must start rendering after script generation when media is present"

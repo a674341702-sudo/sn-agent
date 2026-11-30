@@ -1,7 +1,7 @@
 const { tts } = require("tencentcloud-sdk-nodejs-tts");
 const TtsClient = tts.v20190823.Client;
 
-const allowedOrigin = String(process.env.CORS_ORIGIN || "https://a674341702-sudo.github.io").replace(/\\/$/, "");
+const allowedOrigin = String(process.env.CORS_ORIGIN || "https://a674341702-sudo.github.io").replace(/\/$/, "");
 const recentCalls = [];
 const json = (statusCode, body, origin) => {
   const headers = {

@@ -16,7 +16,7 @@ parser = Checker()
 parser.feed(html)
 duplicates = sorted({item for item in parser.ids if parser.ids.count(item) > 1})
 assert not duplicates, f"duplicate ids: {duplicates}"
-required = ["shop", "assets", "make", "editableCopy", "voiceAudio", "musicAudio", "renderVideo", "renderPreview", "downloadVideo", "analyze", "ttsEndpoint", "ttsToken", "generateTts", "ttsStatus", "ttsPreview"]
+required = ["shop", "assets", "make", "editableCopy", "voiceAudio", "musicAudio", "renderVideo", "renderPreview", "downloadVideo", "analyze", "ttsEndpoint", "ttsToken", "generateTts", "ttsStatus", "ttsPreview", "requirements", "requirementSummary", "shotEditor", "publishPack"]
 missing = [item for item in required if item not in parser.ids]
 assert not missing, f"missing required UI ids: {missing}"
 assert html.count("renderVideo').addEventListener") == 1, "renderer must have exactly one click handler"
@@ -25,6 +25,12 @@ assert "file.type.startsWith('video/')" in html and "asset.kind==='video'" in ht
 assert "generatedShotPlan" in html and "行业化镜头编排" in html, "industry-specific storyboard must be connected to render flow"
 assert "assetQueues" in html and "data-action" in html and "'remove'" in html and "'up'" in html, "media queue must support removal and reordering"
 assert "assetDescriptions" in html and "素材内容说明" in html, "each asset must support a human content note"
+assert "function getRequirementLines(source)" in html and "isRestrictedRequirement" in html, "merchant requirements and restrictions must be parsed"
+assert "function renderShotEditor()" in html and "data-shotKey" in html and "assetIndex" in html, "storyboards must be editable and linked to exact uploaded assets"
+assert "function renderPublishPack()" in html and "话题标签" in html, "production workflow must generate a publishing pack"
+assert "音频包含无效采样" in html and "音频几乎没有声音" in html, "audio input must be validated before mixing"
+assert "gain.gain.linearRampToValueAtTime" in html, "audio tracks must use safe fade envelopes"
+
 assert "indexedDB.open(PROJECT_DB,1)" in html and "id=\"saveProject\"" in html and "id=\"loadProject\"" in html, "local project save and restore must use IndexedDB"
 assert "id=\"deleteProject\"" in html and "id=\"savedProjects\"" in html, "saved projects must be selectable and deletable"
 assert "Math.floor(progress*100)" in html, "video export must expose progress feedback"
@@ -35,7 +41,7 @@ assert "duration===15?[base[0],base[2],base[base.length-1]]" in html, "15-second
 assert "assetProgress=progress*imageRefs.length" in html, "all selected media assets must be distributed across the timeline"
 assert "activeAssetQueue='remakeAssets'" in html and "id=\"renderRemakeVideo\"" in html, "remake mode must connect its own assets and export action"
 assert "document.querySelector('.tab[data-tab=\"create\"]').click()" in html, "remake export must expose the shared render status and download controls"
-assert "sn-agent-shell-v8" in Path("sw.js").read_text(encoding="utf-8"), "PWA cache must be bumped after UI changes"
+assert "sn-agent-shell-v9" in Path("sw.js").read_text(encoding="utf-8"), "PWA cache must be bumped after UI changes"
 for label in ["配音与背景音乐", "照片/视频合成导出", "编辑与导出文案", "腾讯云 TTS 云函数地址"]:
     assert label in html, f"missing visible section: {label}"
 scripts = re.findall("<script[^>]*>(.*?)</script>", html, re.S | re.I)

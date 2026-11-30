@@ -78,6 +78,10 @@ for index, script in enumerate(scripts, start=1):
     Path(filename).unlink(missing_ok=True)
     assert result.returncode == 0, f"script {index} syntax error:\n{result.stderr}"
 
+tts_server = Path("backend/cloudbase-tts/server.js")
+result = subprocess.run(["node", "--check", str(tts_server)], capture_output=True, text=True)
+assert result.returncode == 0, f"CloudBase TTS HTTP adapter syntax error:\n{result.stderr}"
+
 backend = Path("backend/cloudbase-tts/index.js")
 if backend.exists():
     result = subprocess.run(["node", "--check", str(backend)], capture_output=True, text=True)

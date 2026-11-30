@@ -24,6 +24,14 @@ jobs:
         uses: actions/setup-node@v4
         with:
           node-version: 22
+      - name: Download verified CC0 background music
+        run: |
+          mkdir -p assets/music
+          BASE="https://raw.githubusercontent.com/farmmer938-lgtm/aeris-cc0-music/51ab767ca32558ae5686344fc3b29c7a4498b145/tracks"
+          curl --fail --location --retry 3 "$BASE/quiet-room.mp3" -o assets/music/quiet-room.mp3
+          curl --fail --location --retry 3 "$BASE/horizon-monolith.mp3" -o assets/music/horizon-monolith.mp3
+          test -s assets/music/quiet-room.mp3
+          test -s assets/music/horizon-monolith.mp3
       - name: Check frontend HTML and JavaScript
         run: python3 tests/check_frontend.py
       - name: Check AI backend behavior

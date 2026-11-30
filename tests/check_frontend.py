@@ -47,7 +47,8 @@ assert "function encodeWav(audioBuffer)" in html and "中文AI配音.wav" in htm
 assert "const sampleRate=decoded[0].sampleRate" in html and "buffer.sampleRate!==sampleRate" in html, "TTS merge must preserve decoded audio sample rate"
 assert "createDynamicsCompressor()" in html and "masterGain.gain.setValueAtTime(.88" in html and "connect(limiter)" in html, "audio mix must use a master limiter and headroom"
 assert "async function generateTtsAudio()" in html and "await generateTtsAudio()" in html, "configured TTS must run automatically before export"
-assert "voiceType:Number($('voiceType').value)" in html and "VoiceType: voiceType" in backend, "merchant must be able to choose a supported TTS voice"
+tts_backend = Path("backend/cloudbase-tts/index.js").read_text(encoding="utf-8")
+assert "voiceType:Number($('voiceType').value)" in html and "VoiceType: voiceType" in tts_backend, "merchant must be able to choose a supported TTS voice"
 assert "musicPreset" in html and "preset==='none'" in html, "merchant must be able to choose background music"
 assert "assets/music/quiet-room.mp3" in html and "assets/music/horizon-monolith.mp3" in html, "export must load licensed CC0 backing tracks"
 assert "oscillator.type='sine'" not in html and "未加载背景音乐（不会伪造音轨）" in html, "export must not synthesize fake fallback music"

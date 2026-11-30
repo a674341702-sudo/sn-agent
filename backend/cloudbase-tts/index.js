@@ -22,6 +22,9 @@ exports.main = async (event) => {
     catch (_) { return json(400, { error: "invalid_json" }); }
   }
   const text = String(body.text || "").trim();
+  const voiceType = Number(body.voiceType || 101027);
+  const allowedVoiceTypes = new Set([101027, 101026, 101055, 101030, 101054, 101004]);
+  if (!allowedVoiceTypes.has(voiceType)) return json(400, { error: "unsupported_voice" });
   if (!text) return json(400, { error: "text_required" });
   if ([...text].length > 150) return json(400, { error: "text_too_long", limit: 150 });
   const headers = event.headers || {};
@@ -43,7 +46,7 @@ exports.main = async (event) => {
       SessionId: "sn-" + Date.now() + "-" + Math.random().toString(16).slice(2),
       ProjectId: 0,
       ModelType: 1,
-      VoiceType: Number(process.env.TENCENT_TTS_VOICE_TYPE || 1001),
+      VoiceType: voiceType,
       PrimaryLanguage: 1,
       SampleRate: 24000,
       Codec: "mp3",

@@ -1,0 +1,61 @@
+const assert = require("node:assert/strict");
+const { main } = require("../backend/cloudbase-ai/index.js");
+
+const event = (body, extra = {}) => ({
+  httpMethod: "POST",
+  headers: { authorization: "Bearer test-token" },
+  body: JSON.stringify(body),
+  ...extra
+});
+
+(async () => {
+  process.env.SN_AI_TOKEN = "test-token";
+  process.env.TOKENHUB_API_KEY = "test-api-key";
+  process.env.CORS_ORIGIN = "https://example.github.io";
+
+  let response = await main({ httpMethod: "OPTIONS" });
+  assert.equal(response.statusCode, 204, "CORS preflight should pass");
+
+  response = await main({ httpMethod: "POST", headers: {}, body: "{}" });
+  assert.equal(response.statusCode, 401, "unauthorized requests must be rejected");
+
+  response = await main(event({ media: [] }));
+  assert.equal(response.statusCode, 400, "empty media must be rejected");
+
+  response = await main(event({ media: [{ dataUrl: "https://example.com/image.jpg" }] }));
+  assert.equal(response.statusCode, 400, "remote image URLs must be rejected");
+
+  const validBody = {
+    shop: "测试门店", industry: "餐饮美食", duration: 15,
+    media: [{ name: "shop.jpg", dataUrl: "data:image/jpeg;base64,AAAA" }]
+  };
+  global.fetch = async () => ({
+    ok: true, status: 200,
+    json: async () => ({ choices: [{ message: { content: JSON.stringify({
+      script: "欢迎到店体验",
+      shots: [
+        { title: "开场", visual: "门头", caption: "欢迎", seconds: 9, assetIndex: 0 },
+        { title: "细节", visual: "菜品", caption: "现做", seconds: 2, assetIndex: 99 },
+        { title: "结尾", visual: "店内", caption: "到店", seconds: 4, assetIndex: 0 }
+      ]
+    }) } }] })
+  });
+  response = await main(event(validBody));
+  assert.equal(response.statusCode, 200, "valid model response should pass");
+  const result = JSON.parse(response.body);
+  assert.equal(result.success, true);
+  assert.equal(result.shots.reduce((sum, shot) => sum + shot.seconds, 0), 15, "shot durations must exactly match video duration");
+  assert.ok(result.shots.every(shot => Number.isInteger(shot.seconds) && shot.seconds >= 1), "all shot durations must be positive integers");
+  assert.equal(result.shots[1].assetIndex, null, "out-of-range asset indexes must be discarded");
+  assert.equal(result.shots[0].assetIndex, 0);
+
+  global.fetch = async () => ({ ok: false, status: 429, json: async () => ({ error: { message: "rate limited" } }) });
+  response = await main(event(validBody));
+  assert.equal(response.statusCode, 429, "provider rate limits should be preserved");
+
+  global.fetch = async () => ({ ok: true, status: 200, json: async () => ({ choices: [{ message: { content: "not json" } }] }) });
+  response = await main(event(validBody));
+  assert.equal(response.statusCode, 502, "invalid model JSON should fail clearly");
+
+  console.log("PASS: AI backend preflight, auth, input validation, model response, exact shot timing, rate limit and invalid JSON.");
+})().catch(error => { console.error(error); process.exit(1); });

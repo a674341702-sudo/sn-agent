@@ -60,7 +60,7 @@ $('make').addEventListener('click',()=>{
  '教育培训':[['开场吸引','课堂氛围或学习场景',0.16],['环境展示','教室与学习空间',0.18],['课程内容','教学过程与课程特色',0.26],['学习支持','师资、服务与学习环境',0.22],['咨询引导','课程咨询与试听邀请',0.16]],
  '其他门店':[['开场吸引','门头或最有辨识度的画面',0.16],['环境展示','空间与服务环境',0.2],['核心产品','主推产品或服务细节',0.26],['特色证明','真实细节与顾客价值',0.2],['行动引导','店名与到店邀请',0.18]]
  };
- const base=templates[industry]||templates['其他门店'],count=duration===15?3:duration===30?5:6;
+ const base=templates[industry]||templates['其他门店'],count=duration===15?3:5;
  generatedShotPlan=base.slice(0,count).map((item,index)=>({title:item[0],visual:item[1],seconds:Math.round(duration*item[2]),caption:index===0?shop+'｜'+item[0]:index===count-1?action:item[0]+'：'+(index===2?selling:item[1])}));
  const sum=generatedShotPlan.reduce((n,item)=>n+item.seconds,0);generatedShotPlan[generatedShotPlan.length-1].seconds+=duration-sum;
  const shots=generatedShotPlan.map((item,index)=>(index+1)+'. '+item.title+'（'+item.seconds+'秒）\n   画面：'+item.visual+'\n   屏幕字幕：'+item.caption).join('\n');

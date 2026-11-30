@@ -12,7 +12,7 @@ main{max-width:760px;margin:auto;padding:0 14px 40px}.hero{padding:18px;border:1
 .tabs{display:grid;grid-template-columns:1fr 1fr;gap:8px;margin:14px 0}.tab{border:1px solid var(--line);background:var(--panel);color:var(--muted);padding:13px 8px;border-radius:13px;font-weight:700}.tab.active{background:#203b5d;border-color:#6da4ef;color:#fff}
 .card{background:var(--panel);border:1px solid var(--line);border-radius:17px;padding:16px;margin:12px 0}.card h3{font-size:16px;margin:0 0 12px}.hint{font-size:12px;color:var(--muted);margin:-5px 0 12px}
 label{display:block;color:#d9e4f1;font-size:13px;margin:12px 0 6px}input,textarea,select{width:100%;border:1px solid #344960;background:#0c1726;color:var(--text);padding:12px;border-radius:11px;font:inherit;outline:none}textarea{min-height:82px;resize:vertical}input:focus,textarea:focus,select:focus{border-color:var(--blue)}
-.row{display:grid;grid-template-columns:1fr 1fr;gap:10px}.upload{display:block;border:1px dashed #54708f;border-radius:13px;padding:18px;text-align:center;background:#0e1928;color:#c7d8ea;font-size:13px}.upload input{display:none}.preview{display:grid;grid-template-columns:repeat(3,1fr);gap:8px;margin-top:10px}.thumb{position:relative;min-width:0}.thumb img,.thumb video{width:100%;height:100px;object-fit:cover;border-radius:9px;background:#07101c}.thumb small{display:block;overflow:hidden;text-overflow:ellipsis;white-space:nowrap;color:var(--muted);font-size:10px}
+.row{display:grid;grid-template-columns:1fr 1fr;gap:10px}.upload{display:block;border:1px dashed #54708f;border-radius:13px;padding:18px;text-align:center;background:#0e1928;color:#c7d8ea;font-size:13px}.upload input{display:none}.preview{display:grid;grid-template-columns:repeat(3,1fr);gap:8px;margin-top:10px}.thumb{position:relative;min-width:0}.thumb img,.thumb video{width:100%;height:100px;object-fit:cover;border-radius:9px;background:#07101c}.thumb small{display:block;overflow:hidden;text-overflow:ellipsis;white-space:nowrap;color:var(--muted);font-size:10px}.asset-actions{display:flex;gap:4px;margin-top:5px}.asset-actions button{flex:1;min-width:0;border:1px solid #3b526d;background:#17283d;color:#dce8f5;border-radius:7px;padding:5px 2px;font-size:11px}.asset-actions button:disabled{opacity:.35}
 .btn{width:100%;border:0;border-radius:13px;padding:14px 16px;font:700 15px inherit;background:linear-gradient(100deg,#7bb5ff,#75dfd0);color:#071626;margin-top:14px}.btn.secondary{background:#263c57;color:#e7f0fb;border:1px solid #3e5a78}.result{white-space:pre-wrap;background:#0a1523;border:1px solid #2b4059;border-radius:12px;padding:13px;font-size:13px;color:#dce8f5;min-height:50px}.hidden{display:none!important}.status{font-size:11px;color:var(--gold);margin-top:8px}.footer{color:#72849a;text-align:center;font-size:11px;padding:18px}
 @media(min-width:650px){main{padding:0 20px 50px}.hero{padding:24px}.hero h2{font-size:25px}}
 </style><link rel="manifest" href="./manifest.webmanifest"></head>
@@ -43,8 +43,36 @@ document.querySelectorAll('.tab').forEach(button => button.addEventListener('cli
  $('create').classList.toggle('hidden',button.dataset.tab!=='create');
  $('remake').classList.toggle('hidden',button.dataset.tab!=='remake');
 }));
-function showPreviews(inputId,targetId){$(inputId).addEventListener('change',event=>{const box=$(targetId);box.innerHTML='';[...event.target.files].slice(0,12).forEach(file=>{const url=URL.createObjectURL(file),wrap=document.createElement('div');wrap.className='thumb';const media=document.createElement(file.type.startsWith('video/')?'video':'img');media.src=url;if(media.tagName==='VIDEO'){media.muted=true;media.playsInline=true;media.controls=true}else media.alt=file.name;const caption=document.createElement('small');caption.textContent=file.name;wrap.append(media,caption);box.append(wrap)})})}
-showPreviews('assets','previews');showPreviews('remakeAssets','remakePreviews');
+const assetQueues={assets:[],remakeAssets:[]};
+function renderAssetQueue(inputId,targetId){
+ const box=$(targetId);box.innerHTML='';
+ assetQueues[inputId].forEach((file,index)=>{
+  const wrap=document.createElement('div');wrap.className='thumb';
+  const media=document.createElement(file.type.startsWith('video/')?'video':'img'),url=URL.createObjectURL(file);media.src=url;
+  if(media.tagName==='VIDEO'){media.muted=true;media.playsInline=true;media.controls=true}else media.alt=file.name;
+  const caption=document.createElement('small');caption.textContent=(index+1)+'. '+file.name;
+  const actions=document.createElement('div');actions.className='asset-actions';
+  [['↑',index===0,'up'],['↓',index===assetQueues[inputId].length-1,'down'],['移除',false,'remove']].forEach(([label,disabled,action])=>{const button=document.createElement('button');button.type='button';button.textContent=label;button.disabled=disabled;button.dataset.queue=inputId;button.dataset.index=String(index);button.dataset.action=action;actions.append(button)});
+  wrap.append(media,caption,actions);box.append(wrap);
+  media.addEventListener('loadeddata',()=>URL.revokeObjectURL(url),{once:true});
+ });
+}
+function setupAssetQueue(inputId,targetId){
+ const input=$(inputId);input.addEventListener('change',event=>{
+  const queue=assetQueues[inputId],incoming=[...event.target.files];
+  incoming.forEach(file=>{if(queue.length<12&&!queue.some(old=>old.name===file.name&&old.size===file.size&&old.lastModified===file.lastModified))queue.push(file)});
+  input.value='';renderAssetQueue(inputId,targetId);
+ });
+ $(targetId).addEventListener('click',event=>{
+  const button=event.target.closest('button[data-action]');if(!button)return;
+  const queue=assetQueues[inputId],index=Number(button.dataset.index),action=button.dataset.action;
+  if(action==='remove')queue.splice(index,1);
+  if(action==='up'&&index>0)[queue[index-1],queue[index]]=[queue[index],queue[index-1]];
+  if(action==='down'&&index<queue.length-1)[queue[index+1],queue[index]]=[queue[index],queue[index+1]];
+  renderAssetQueue(inputId,targetId);
+ });
+}
+setupAssetQueue('assets','previews');setupAssetQueue('remakeAssets','remakePreviews');
 $('refFile').addEventListener('change',event=>$('refName').textContent=event.target.files[0]?.name||'');
 $('make').addEventListener('click',()=>{
  const shop=$('shop').value.trim()||'这家宝藏门店',industry=$('industry').value,selling=$('selling').value.trim()||'优质产品与贴心服务',audience=$('audience').value.trim()||'附近有消费需求的顾客',action=$('action').value.trim()||'欢迎到店体验',duration=Number($('duration').value);
@@ -60,8 +88,8 @@ $('make').addEventListener('click',()=>{
  '教育培训':[['开场吸引','课堂氛围或学习场景',0.16],['环境展示','教室与学习空间',0.18],['课程内容','教学过程与课程特色',0.26],['学习支持','师资、服务与学习环境',0.22],['咨询引导','课程咨询与试听邀请',0.16]],
  '其他门店':[['开场吸引','门头或最有辨识度的画面',0.16],['环境展示','空间与服务环境',0.2],['核心产品','主推产品或服务细节',0.26],['特色证明','真实细节与顾客价值',0.2],['行动引导','店名与到店邀请',0.18]]
  };
- const base=templates[industry]||templates['其他门店'],count=duration===15?3:5;
- generatedShotPlan=base.slice(0,count).map((item,index)=>({title:item[0],visual:item[1],seconds:Math.round(duration*item[2]),caption:index===0?shop+'｜'+item[0]:index===count-1?action:item[0]+'：'+(index===2?selling:item[1])}));
+ const base=templates[industry]||templates['其他门店'],count=duration===15?3:5,selected=duration===15?[base[0],base[2],base[base.length-1]]:base.slice(0,count);
+ generatedShotPlan=selected.map((item,index)=>({title:item[0],visual:item[1],seconds:Math.round(duration*item[2]),caption:index===0?shop+'｜'+item[0]:index===count-1?action:item[0]+'：'+(index===2?selling:item[1])}));
  const sum=generatedShotPlan.reduce((n,item)=>n+item.seconds,0);generatedShotPlan[generatedShotPlan.length-1].seconds+=duration-sum;
  const shots=generatedShotPlan.map((item,index)=>(index+1)+'. '+item.title+'（'+item.seconds+'秒）\n   画面：'+item.visual+'\n   屏幕字幕：'+item.caption).join('\n');
  $('copyResult').textContent='【本地规则文案草稿｜非AI模型输出】\n'+script;$('copyResult').classList.remove('hidden');
@@ -127,7 +155,7 @@ $('generateTts').addEventListener('click',async()=>{
 });
 $('speakCopy').addEventListener('click',()=>{if(!('speechSynthesis'in window)){alert('当前浏览器不支持语音朗读');return}const text=$('editableCopy').value||$('copyResult').textContent;if(!text.trim()){alert('请先生成文案');return}speechSynthesis.cancel();const utterance=new SpeechSynthesisUtterance(text);utterance.lang='zh-CN';utterance.rate=1;const voice=speechSynthesis.getVoices().find(item=>item.lang.toLowerCase().startsWith('zh'));if(voice)utterance.voice=voice;speechSynthesis.speak(utterance)});
 $('renderVideo').addEventListener('click',async()=>{
- const status=$('renderStatus'),button=$('renderVideo'),files=[...$('assets').files].filter(file=>file.type.startsWith('image/')||file.type.startsWith('video/')).slice(0,12);
+ const status=$('renderStatus'),button=$('renderVideo'),files=assetQueues.assets.filter(file=>file.type.startsWith('image/')||file.type.startsWith('video/')).slice(0,12);
  if(!files.length){status.textContent='请先在②上传至少一张照片或视频。';return}
  if(!window.MediaRecorder||!HTMLCanvasElement.prototype.captureStream){status.textContent='当前浏览器不支持本机视频录制，请用最新版Chrome打开。';return}
  button.disabled=true;button.textContent='正在制作…';status.textContent='正在读取照片并合成画面与音轨，请保持页面打开。';

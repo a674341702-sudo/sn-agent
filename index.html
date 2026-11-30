@@ -110,7 +110,7 @@ $('analyze').addEventListener('click',async()=>{
   const labels=['开场吸引','环境与氛围','核心产品/服务','特色细节','行动引导'];
   const raw=metrics?.segments?.length?metrics.segments.slice(0,5).map(s=>s.length):[.16,.2,.26,.2,.18];
   const weights=raw.reduce((a,b)=>a+b,0)||1;
-  generatedShotPlan=labels.slice(0,raw.length).map((label,index)=>({title:label,visual:'使用自己的商家素材呈现'+label,seconds:Math.max(1,Math.round(total*raw[index]/weights)),caption:index===0?(info.slice(0,18)+'｜'+label):(index===labels.length-1?( $('action').value.trim()||'欢迎到店体验'):label+'：'+(notes||info).slice(0,24))}));
+  generatedShotPlan=labels.slice(0,raw.length).map((label,index)=>({title:label,visual:'使用自己的商家素材呈现'+label,seconds:Math.max(1,Math.round(total*raw[index]/weights)),caption:index===0?(info.slice(0,18)+'｜'+label):(index===raw.length-1?( $('action').value.trim()||'欢迎到店体验'):label+'：'+(notes||info).slice(0,24))}));
   const allocated=generatedShotPlan.reduce((n,item)=>n+item.seconds,0);if(generatedShotPlan.length)generatedShotPlan[generatedShotPlan.length-1].seconds+=total-allocated;
   result.textContent+='\\n\\n已生成同款分镜，可使用下方“生成同款风格视频”按钮导出。';
   result.classList.remove('hidden');
@@ -166,7 +166,7 @@ $('generateTts').addEventListener('click',async()=>{
  finally{button.disabled=false;button.textContent='重新生成中文AI配音 MP3';}
 });
 $('speakCopy').addEventListener('click',()=>{if(!('speechSynthesis'in window)){alert('当前浏览器不支持语音朗读');return}const text=$('editableCopy').value||$('copyResult').textContent;if(!text.trim()){alert('请先生成文案');return}speechSynthesis.cancel();const utterance=new SpeechSynthesisUtterance(text);utterance.lang='zh-CN';utterance.rate=1;const voice=speechSynthesis.getVoices().find(item=>item.lang.toLowerCase().startsWith('zh'));if(voice)utterance.voice=voice;speechSynthesis.speak(utterance)});
-$('renderRemakeVideo').addEventListener('click',()=>{if(!generatedShotPlan.length){$('remakeResult').textContent='请先点击“拆解同款结构”生成分镜方案。';$('remakeResult').classList.remove('hidden');return}if(!assetQueues.remakeAssets.length){$('remakeResult').textContent='请先上传自己的商家照片或视频。';$('remakeResult').classList.remove('hidden');return}activeAssetQueue='remakeAssets';$('renderVideo').click();});
+$('renderRemakeVideo').addEventListener('click',()=>{if(!generatedShotPlan.length){$('remakeResult').textContent='请先点击“拆解同款结构”生成分镜方案。';$('remakeResult').classList.remove('hidden');return}if(!assetQueues.remakeAssets.length){$('remakeResult').textContent='请先上传自己的商家照片或视频。';$('remakeResult').classList.remove('hidden');return}activeAssetQueue='remakeAssets';document.querySelector('.tab[data-tab="create"]').click();$('renderVideo').click();});
 $('renderVideo').addEventListener('click',async()=>{
  const status=$('renderStatus'),button=$('renderVideo'),files=assetQueues[activeAssetQueue].filter(file=>file.type.startsWith('image/')||file.type.startsWith('video/')).slice(0,12);
  if(!files.length){status.textContent='请先在当前模式上传至少一张照片或视频。';return}

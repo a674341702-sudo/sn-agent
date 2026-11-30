@@ -54,7 +54,7 @@ function renderAssetQueue(inputId,targetId){
   const actions=document.createElement('div');actions.className='asset-actions';
   [['↑',index===0,'up'],['↓',index===assetQueues[inputId].length-1,'down'],['移除',false,'remove']].forEach(([label,disabled,action])=>{const button=document.createElement('button');button.type='button';button.textContent=label;button.disabled=disabled;button.dataset.queue=inputId;button.dataset.index=String(index);button.dataset.action=action;actions.append(button)});
   wrap.append(media,caption,actions);box.append(wrap);
-  media.addEventListener('loadeddata',()=>URL.revokeObjectURL(url),{once:true});
+  media.addEventListener(media.tagName==='VIDEO'?'loadeddata':'load',()=>{if(media.tagName!=='VIDEO')URL.revokeObjectURL(url)},{once:true});
  });
 }
 function setupAssetQueue(inputId,targetId){
@@ -158,7 +158,7 @@ $('renderVideo').addEventListener('click',async()=>{
  const status=$('renderStatus'),button=$('renderVideo'),files=assetQueues.assets.filter(file=>file.type.startsWith('image/')||file.type.startsWith('video/')).slice(0,12);
  if(!files.length){status.textContent='请先在②上传至少一张照片或视频。';return}
  if(!window.MediaRecorder||!HTMLCanvasElement.prototype.captureStream){status.textContent='当前浏览器不支持本机视频录制，请用最新版Chrome打开。';return}
- button.disabled=true;button.textContent='正在制作…';status.textContent='正在读取照片并合成画面与音轨，请保持页面打开。';
+ button.disabled=true;button.textContent='正在制作…';status.textContent='正在读取素材并合成画面与音轨，请保持页面打开。';
  let mediaStream=null,audioContext=null,imageRefs=[];
  try{
   const width=720,height=1280,duration=Number($('duration').value)*1000,canvas=document.createElement('canvas');canvas.width=width;canvas.height=height;
@@ -192,7 +192,7 @@ $('renderVideo').addEventListener('click',async()=>{
     let accumulated=0;
     for(let i=0;i<generatedShotPlan.length;i++){const next=accumulated+generatedShotPlan[i].seconds;if(elapsedSeconds<next||i===generatedShotPlan.length-1){sceneIndex=i;sceneStart=accumulated;sceneDuration=generatedShotPlan[i].seconds;break}accumulated=next}
    }else sceneIndex=Math.min(captions.length-1,Math.floor(progress*captions.length));
-   const sceneCount=Math.max(1,generatedShotPlan.length||captions.length),index=Math.min(imageRefs.length-1,Math.floor(sceneIndex*imageRefs.length/sceneCount)),local=generatedShotPlan.length?Math.max(0,Math.min(1,(elapsedSeconds-sceneStart)/Math.max(.1,sceneDuration))):(progress*imageRefs.length)%1,asset=imageRefs[index];
+   const assetProgress=progress*imageRefs.length,index=Math.min(imageRefs.length-1,Math.floor(assetProgress)),local=assetProgress-index,asset=imageRefs[index];
    if(index!==activeIndex){if(activeIndex>=0&&imageRefs[activeIndex].kind==='video')imageRefs[activeIndex].video.pause();activeIndex=index;if(asset.kind==='video'){asset.video.currentTime=0;asset.video.play().catch(()=>{});}}
    context.fillStyle='#101827';context.fillRect(0,0,width,height);
    if(asset.kind==='image'){

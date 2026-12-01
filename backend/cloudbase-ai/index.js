@@ -1,11 +1,29 @@
 const allowedOrigin = String(process.env.CORS_ORIGIN || "https://a674341702-sudo.github.io").replace(/\/$/, "");
+// Best-effort per-instance throttling. Keep provider-side API quota limits enabled as the durable spend guard.
+const requestWindows = new Map();
+function allowRequest(ip) {
+  const now = Date.now();
+  const key = String(ip || "unknown").split(",")[0].trim().slice(0, 80);
+  const entry = requestWindows.get(key) || { minute: [], day: [] };
+  entry.minute = entry.minute.filter(time => now - time < 60_000);
+  entry.day = entry.day.filter(time => now - time < 24 * 60 * 60_000);
+  if (entry.minute.length >= 3 || entry.day.length >= 30) return false;
+  entry.minute.push(now); entry.day.push(now);
+  requestWindows.set(key, entry);
+  if (requestWindows.size > 2000) {
+    for (const [storedIp, value] of requestWindows) {
+      if (!value.day.length || now - value.day[value.day.length - 1] > 24 * 60 * 60_000) requestWindows.delete(storedIp);
+    }
+  }
+  return true;
+}
 const json = (statusCode, body, origin) => {
   const headers = {
     "Content-Type": "application/json; charset=utf-8",
     "Cache-Control": "no-store",
     "Vary": "Origin",
     "Access-Control-Allow-Methods": "POST, OPTIONS",
-    "Access-Control-Allow-Headers": "Content-Type, Authorization"
+    "Access-Control-Allow-Headers": "Content-Type"
   };
   if (origin && origin === allowedOrigin) headers["Access-Control-Allow-Origin"] = allowedOrigin;
   return { statusCode, headers, body: JSON.stringify(body) };
@@ -126,11 +144,10 @@ exports.main = async (event = {}) => {
   if (origin && origin !== allowedOrigin) return json(403, { error: "origin_not_allowed" });
   if (method === "OPTIONS") return json(204, {}, origin);
   if (method !== "POST") return json(405, { error: "method_not_allowed" }, origin);
-  const authKey = Object.keys(headers).find(key => key.toLowerCase() === "authorization");
-  const auth = authKey ? headers[authKey] : "";
-  if (!process.env.SN_AI_TOKEN || auth !== "Bearer " + process.env.SN_AI_TOKEN) {
-    return json(401, { error: "unauthorized", message: "AI函数访问口令不正确" }, origin);
-  }
+  if (origin !== allowedOrigin) return json(403, { error: "origin_required", message: "请从 SN 官方页面发起请求" }, origin);
+  const ipKey = Object.keys(headers).find(key => ["x-forwarded-for", "x-real-ip", "x-client-ip"].includes(key.toLowerCase()));
+  const clientIp = ipKey ? String(headers[ipKey]) : "unknown";
+  if (!allowRequest(clientIp)) return json(429, { error: "rate_limited", message: "请求过于频繁，请稍后再试" }, origin);
   const body = readBody(event);
   if (!body) return json(400, { error: "invalid_json", message: "请求内容不是有效 JSON" }, origin);
   const shop = String(body.shop || "").slice(0, 80);

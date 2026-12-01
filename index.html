@@ -297,7 +297,7 @@ function renderShotEditor(){
   const card=document.createElement('div');card.style.cssText='border:1px solid #344960;border-radius:10px;padding:10px;margin-top:9px';
   const title=document.createElement('strong');title.textContent='镜头 '+(index+1)+' · '+shot.title;card.append(title);
   const field=(label,value,key,kind)=>{const wrap=document.createElement('label');wrap.textContent=label;const input=document.createElement(kind==='textarea'?'textarea':'input');if(kind!=='textarea')input.type=kind||'text';input.value=value??'';input.dataset.shotIndex=String(index);input.dataset.shotKey=key;input.style.marginTop='4px';if(kind==='textarea')input.rows=2;wrap.append(input);card.append(wrap)};
-  field('镜头标题',shot.title,'title');field('画面说明',shot.visual,'visual','textarea');field('屏幕字幕',shot.caption,'caption','textarea');field('镜头时长（秒）',shot.seconds,'seconds','number');
+  field('镜头标题',shot.title,'title');field('画面说明',shot.visual,'visual','textarea');field('屏幕字幕',shot.caption,'caption','textarea');field('本镜头旁白',shot.narration,'narration','textarea');field('镜头时长（秒）',shot.seconds,'seconds','number');
   const wrap=document.createElement('label');wrap.textContent='对应素材';const select=document.createElement('select');select.dataset.shotIndex=String(index);select.dataset.shotKey='assetIndex';select.add(new Option('自动按顺序使用全部素材','auto'));
   if(!files.length)select.add(new Option('暂无素材','0'));else files.forEach((file,fileIndex)=>select.add(new Option((fileIndex+1)+'. '+file.name,String(fileIndex))));
   select.value=shot.assetIndex==null?'auto':String(Math.min(Math.max(0,Number(shot.assetIndex)||0),Math.max(0,files.length-1)));wrap.append(select);card.append(wrap);box.append(card);
@@ -372,7 +372,7 @@ async function runAIGeneration(){
   status.textContent='正在调用已配置的视觉语言模型，分析素材并生成脚本/分镜…';
   const response=await fetch(endpoint,{method:'POST',headers:{'Content-Type':'application/json','Authorization':'Bearer '+token},body:JSON.stringify({shop:$('shop').value.trim(),industry:$('industry').value,selling:$('selling').value.trim(),audience:$('audience').value.trim(),action:$('action').value.trim(),requirements:$('requirements').value,duration:Number($('duration').value)||30,media})});
   const data=await response.json().catch(()=>({}));if(!response.ok||!data.success||!Array.isArray(data.shots))throw new Error(data.message||data.error||('HTTP '+response.status));
-  generatedShotPlan=data.shots.map(shot=>({title:shot.title,visual:shot.visual,caption:shot.caption,seconds:shot.seconds,assetIndex:shot.assetIndex}));
+  generatedShotPlan=data.shots.map(shot=>({title:shot.title,visual:shot.visual,caption:shot.caption,narration:shot.narration||'',seconds:shot.seconds,assetIndex:shot.assetIndex}));
   shotEditorQueue='assets';activeAssetQueue='assets';renderShotEditor();renderPublishPack();
   $('copyResult').textContent='【AI导演生成｜'+(data.model||'视觉语言模型')+'】'+String.fromCharCode(10)+data.script;$('copyResult').classList.remove('hidden');
   $('shotsResult').textContent='【AI素材理解与自动分镜｜9:16竖屏】'+String.fromCharCode(10)+generatedShotPlan.map((shot,index)=>(index+1)+'. '+shot.title+'（'+shot.seconds+'秒）'+String.fromCharCode(10)+'画面：'+shot.visual+String.fromCharCode(10)+'字幕：'+shot.caption+String.fromCharCode(10)+'素材：'+(shot.assetIndex==null?'自动匹配':files[shot.assetIndex]?.name||'上传素材')).join(String.fromCharCode(10)+String.fromCharCode(10));$('shotsResult').classList.remove('hidden');
@@ -530,11 +530,11 @@ function encodeWav(audioBuffer){
 }
 async function generateTtsAudio(options={}){
  $('musicPreview').pause();$('musicPreviewStatus').textContent='已暂停背景音乐，正在试听AI人声。';
- const endpoint=$('ttsEndpoint').value.trim(),text=$('editableCopy').value.trim()||$('copyResult').textContent.replace(/^【[^】]+】\\n?/,'').trim(),status=$('ttsStatus'),button=$('generateTts');
+ const endpoint=$('ttsEndpoint').value.trim(),shotSegments=generatedShotPlan.length&&generatedShotPlan.every(shot=>String(shot.narration||'').trim())?generatedShotPlan.map(shot=>({text:String(shot.narration).trim(),seconds:Math.max(1,Number(shot.seconds)||1)})):null,text=shotSegments?shotSegments.map(shot=>shot.text).join(''):($('editableCopy').value.trim()||$('copyResult').textContent.replace(/^【[^】]+】\\n?/,'').trim()),status=$('ttsStatus'),button=$('generateTts');
  if(!endpoint.toLowerCase().startsWith('https://')){const error=new Error('请配置 HTTPS 中文配音服务地址');status.textContent=error.message;if(options.required)throw error;return}
  if(!text){const error=new Error('请先生成营销文案。');status.textContent=error.message;if(options.required)throw error;return}
  if([...text].length>600){const error=new Error('旁白最多600个字符，请精简文案后生成，避免手机内存压力。');status.textContent=error.message;if(options.required)throw error;return}
- const parts=splitTtsText(text);if(!parts.length){const error=new Error('没有可合成的旁白文字。');status.textContent=error.message;if(options.required)throw error;return}
+ const parts=shotSegments?shotSegments.map(shot=>shot.text):splitTtsText(text);if(!parts.length){const error=new Error('没有可合成的旁白文字。');status.textContent=error.message;if(options.required)throw error;return}
  button.disabled=true;button.textContent='正在生成配音…';let audioContext=null;
  try{
   const decoded=[];
@@ -548,11 +548,19 @@ async function generateTtsAudio(options={}){
   }
   const sampleRate=decoded[0].sampleRate,channels=Math.max(...decoded.map(buffer=>buffer.numberOfChannels));
   if(decoded.some(buffer=>buffer.sampleRate!==sampleRate))throw new Error('配音分段采样率不一致，无法安全合并');
-  const pauseFrames=Math.round(sampleRate*.16),totalFrames=decoded.reduce((sum,buffer)=>sum+buffer.length,0)+pauseFrames*Math.max(0,decoded.length-1),merged=audioContext.createBuffer(channels,totalFrames,sampleRate);let cursor=0;
-  for(let part=0;part<decoded.length;part++){const buffer=decoded[part];for(let channel=0;channel<channels;channel++){const source=buffer.getChannelData(Math.min(channel,buffer.numberOfChannels-1));merged.getChannelData(channel).set(source,cursor)}cursor+=buffer.length+(part<decoded.length-1?pauseFrames:0)}
+  let merged;
+  if(shotSegments){
+   const Offline=window.OfflineAudioContext||window.webkitOfflineAudioContext;if(!Offline)throw new Error('当前浏览器不支持逐镜头音频同步，请更新Chrome后重试');
+   const totalSeconds=shotSegments.reduce((sum,shot)=>sum+shot.seconds,0),totalFrames=Math.ceil(totalSeconds*sampleRate),offline=new Offline(channels,totalFrames,sampleRate);let cursorSeconds=0;
+   for(let part=0;part<decoded.length;part++){const buffer=decoded[part],targetSeconds=shotSegments[part].seconds,source=offline.createBufferSource(),desiredSpeechSeconds=targetSeconds*.86,rate=buffer.duration/desiredSpeechSeconds;if(rate>1.35)throw new Error('第'+(part+1)+'镜头旁白太长，超过镜头时长。请缩短该镜头旁白或增加镜头秒数后重试。');source.buffer=buffer;source.playbackRate.value=Math.max(.85,rate);source.connect(offline.destination);source.start(cursorSeconds);cursorSeconds+=targetSeconds;}
+   merged=await offline.startRendering();
+  }else{
+   const pauseFrames=Math.round(sampleRate*.16),totalFrames=decoded.reduce((sum,buffer)=>sum+buffer.length,0)+pauseFrames*Math.max(0,decoded.length-1);merged=audioContext.createBuffer(channels,totalFrames,sampleRate);let cursor=0;
+   for(let part=0;part<decoded.length;part++){const buffer=decoded[part];for(let channel=0;channel<channels;channel++){const source=buffer.getChannelData(Math.min(channel,buffer.numberOfChannels-1));merged.getChannelData(channel).set(source,cursor)}cursor+=buffer.length+(part<decoded.length-1?pauseFrames:0)}
+  }
   const file=new File([encodeWav(merged)],'SN-中文AI配音.wav',{type:'audio/wav'}),transfer=new DataTransfer();transfer.items.add(file);$('voiceAudio').files=transfer.files;
   if(window.snTtsPreviewUrl)URL.revokeObjectURL(window.snTtsPreviewUrl);window.snTtsPreviewUrl=URL.createObjectURL(file);$('ttsPreview').src=window.snTtsPreviewUrl;$('ttsPreview').classList.remove('hidden');await $('ttsPreview').play();
-  status.textContent='中文AI配音生成成功：'+parts.length+'段已合并为完整旁白，并自动加入视频人声音轨。请先试听，再导出视频。';
+  status.textContent='中文AI配音生成成功：'+parts.length+'段已合并为完整旁白'+(shotSegments?'，已按每个镜头时长定位并留出场景间隔':'')+'，并自动加入视频人声音轨。请先试听，再导出视频。';
  }catch(error){const reason=String(error.message||'');const friendly=reason==='unauthorized'?'调用口令不正确，请核对 TTS_API_TOKEN。':reason==='origin_not_allowed'?'当前网页域名未加入云函数 CORS_ORIGIN 白名单。':reason==='rate_limited'?'生成请求太频繁，请等一分钟后再试。':reason==='tts_not_configured'||reason==='tts_token_not_configured'?'云函数尚未配置完整，请检查腾讯云密钥和调用口令。':reason==='unsupported_voice'?'当前音色暂不受支持，请换一个音色。':reason;status.textContent='配音失败：'+(friendly||'请检查云函数地址、网络和服务配置');if(options.required)throw error;}
  finally{if(audioContext)await audioContext.close().catch(()=>{});button.disabled=false;button.textContent='生成中文AI配音';}
 }

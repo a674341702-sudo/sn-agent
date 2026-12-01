@@ -66,7 +66,7 @@ assert "await generateTtsAudio({required:true})" in html and "中文配音服务
 assert "assetProgress=progress*imageRefs.length" in html, "all selected media assets must be distributed across the timeline"
 assert "activeAssetQueue='remakeAssets'" in html and "id=\"renderRemakeVideo\"" in html, "remake mode must connect its own assets and export action"
 assert "document.querySelector('.tab[data-tab=\"create\"]').click()" in html, "remake export must expose the shared render status and download controls"
-assert "sn-agent-shell-v50" in Path("sw.js").read_text(encoding="utf-8"), "PWA cache must be bumped after UI changes"
+assert "sn-agent-shell-v51" in Path("sw.js").read_text(encoding="utf-8"), "PWA cache must be bumped after UI changes"
 assert "smooth=t*t*t*(t*(t*6-15)+10)" in html, "camera motion must retain smooth easing"
 assert "smooth=t*t*t*(t*(t*6-15)+10)" in html and "function inferSceneMotion(shot,index)" in html and "motion=mode==='smart'?inferSceneMotion(shot||{},sceneIndex):mode" in html, "smart camera motion must be selected from each AI storyboard scene"
 assert "function drawPromoAsset(context,asset,shot,sceneIndex,local,width,height,opacity=1)" in html and "sceneTransitionStart=performance.now()" in html and "/520" in html, "renderer must crossfade between consecutive AI-directed scenes"

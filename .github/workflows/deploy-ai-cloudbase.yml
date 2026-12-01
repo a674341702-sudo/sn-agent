@@ -2,11 +2,6 @@ name: Deploy SN AI Director to Tencent CloudBase
 
 on:
   workflow_dispatch:
-  push:
-    paths:
-      - 'backend/cloudbase-ai/**'
-      - '.github/workflows/deploy-ai-cloudbase.yml'
-
 permissions:
   contents: read
 

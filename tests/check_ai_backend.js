@@ -49,7 +49,7 @@ const event = (body, extra = {}) => ({
         script: "欢迎到店体验".repeat(30),
         shots: [
           { title: "开场", visual: "门头", caption: "欢迎", narration: "欢迎来到我们的门店。", seconds: 10, assetIndex: 4 },
-          { title: "环境", visual: "店内", caption: "环境", narration: "这里环境舒适。", seconds: 5, assetIndex: 4 },
+          { title: "环境", visual: "店内", caption: "环境", narration: "这里  环境\\n舒适。", seconds: 5, assetIndex: 4 },
           { title: "产品", visual: "菜品", caption: "招牌", narration: "招牌菜品值得一试。", seconds: 5, assetIndex: 99 },
           { title: "细节", visual: "细节", caption: "品质", narration: "每处细节都认真准备。", seconds: 5, assetIndex: 2 },
           { title: "结尾", visual: "门店", caption: "到店", narration: "欢迎到店体验。", seconds: 5, assetIndex: 1 }
@@ -64,9 +64,9 @@ const event = (body, extra = {}) => ({
   assert.equal(response.headers["Access-Control-Allow-Origin"], "https://example.github.io", "successful AI responses must retain the allowed browser origin");
   assert.ok([...result.script].length <= 130, "30-second narration must be capped to a speakable length");
   assert.equal(result.script, result.shots.map(shot => shot.narration).join(""), "displayed script must exactly match the per-shot narration sent to TTS");
-  assert.ok(result.shots.every(shot => shot.narration), "all AI-directed shots must carry narration segments");
+  assert.ok(result.shots.every(shot => shot.narration), "all AI-directed shots must carry narration segments");\n  assert.equal(result.shots[1].narration, "这里 环境 舒适。", "per-shot narration whitespace must be normalized before TTS");
   assert.equal(requestedUrl, "https://qwen3vl.example/v1/chat/completions", "self-hosted OpenAI-compatible endpoint must be used");
-  assert.equal(requestedBody.model, "Qwen3-VL-8B-Instruct", "self-hosted vision model selection must be configurable");
+  assert.equal(requestedBody.model, "Qwen3-VL-8B-Instruct", "self-hosted vision model selection must be configurable");\n  assert.equal(requestedBody.enable_thinking, false, "Bailian-compatible calls should disable extra reasoning tokens using the supported parameter");
   assert.equal(result.provider, "Self-hosted OpenAI-compatible model");
   assert.match(requestedBody.messages[0].content[0].text, /shots数量必须为5个/ , "director prompt must plan exactly one shot per uploaded photo");
   assert.match(requestedBody.messages[0].content[0].text, /门头\/外观→大堂或公共环境→客房整体→床品\/卫浴\/设施细节→预订引导/, "hotel storyboard must reveal the hotel in a coherent storefront-to-room sequence");

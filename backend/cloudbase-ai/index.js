@@ -104,7 +104,7 @@ exports.main = async (event = {}) => {
   if (totalMediaSize > 14000000) return json(413, { error: "payload_too_large", message: "素材总量过大，请减少上传素材数量" });
 
   const apiKey = process.env.SN_AI_API_KEY || process.env.TOKENHUB_API_KEY;
-  if (!apiKey) return json(503, { error: "ai_not_configured", message: "云函数尚未配置 TokenHub API Key" });
+  if (!apiKey) return json(503, { error: "ai_not_configured", message: "尚未配置模型服务 API Key；自托管模型可设置 SN_AI_BASE_URL 与 SN_AI_API_KEY" });
   const baseUrl = process.env.SN_AI_BASE_URL || process.env.TOKENHUB_BASE_URL || "https://tokenhub.tencentmaas.com/v1";
   const model = process.env.SN_AI_MODEL || process.env.TOKENHUB_MODEL || "hy4-flash";
   const provider = process.env.SN_AI_PROVIDER || (process.env.SN_AI_BASE_URL ? "Self-hosted OpenAI-compatible model" : "Tencent Cloud TokenHub");
@@ -121,7 +121,7 @@ exports.main = async (event = {}) => {
   const controller = new AbortController();
   const timer = setTimeout(() => controller.abort(), 50000);
   try {
-    const response = await fetch((process.env.TOKENHUB_BASE_URL || "https://tokenhub.tencentmaas.com/v1").replace(/\/$/, "") + "/chat/completions", {
+    const response = await fetch(baseUrl.replace(/\/$/, "") + "/chat/completions", {
       method: "POST",
       headers: { "Authorization": "Bearer " + apiKey, "Content-Type": "application/json" },
       body: JSON.stringify({
@@ -135,7 +135,7 @@ exports.main = async (event = {}) => {
     });
     const data = await response.json().catch(() => ({}));
     if (!response.ok) {
-      const message = data.error?.message || data.message || "TokenHub 请求失败";
+      const message = data.error?.message || data.message || "AI 模型服务请求失败";
       return json(response.status === 429 ? 429 : 502, { error: "model_request_failed", message: String(message).slice(0, 240) });
     }
     const modelContent = data.choices?.[0]?.message?.content;

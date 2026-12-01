@@ -30,20 +30,38 @@ function parseModelJson(content) {
 }
 
 function normalizeShots(input, duration, mediaCount) {
-  const source = input.slice(0, Math.min(8, duration)).filter(shot => shot && typeof shot === "object");
-  if (!source.length) return [];
-  const shots = source.map((shot, index) => ({
-    title: String(shot.title || "镜头 " + (index + 1)).slice(0, 60),
-    visual: String(shot.visual || "使用上传的真实素材").slice(0, 240),
-    caption: String(shot.caption || "").slice(0, 100),
-    seconds: Math.max(1, Math.min(60, Number(shot.seconds) || 1)),
-    assetIndex: shot.assetIndex !== null && shot.assetIndex !== undefined &&
-      Number.isInteger(Number(shot.assetIndex)) && Number(shot.assetIndex) >= 0 &&
-      Number(shot.assetIndex) < mediaCount ? Number(shot.assetIndex) : null
-  }));
+  const source = input.filter(shot => shot && typeof shot === "object").slice(0, mediaCount);
+  const used = new Set();
+  const shots = source.map((shot, index) => {
+    let assetIndex = Number.isInteger(Number(shot.assetIndex)) &&
+      Number(shot.assetIndex) >= 0 && Number(shot.assetIndex) < mediaCount
+      ? Number(shot.assetIndex) : -1;
+    if (index === 0) assetIndex = 0; // The first uploaded image is the storefront / opening shot.
+    if (assetIndex < 0 || used.has(assetIndex)) {
+      assetIndex = Array.from({ length: mediaCount }, (_, i) => i).find(i => !used.has(i));
+    }
+    used.add(assetIndex);
+    return {
+      title: String(shot.title || "镜头 " + (index + 1)).slice(0, 60),
+      visual: String(shot.visual || "展示商家真实素材").slice(0, 240),
+      caption: String(shot.caption || "").slice(0, 100),
+      seconds: Math.max(1, Math.min(60, Number(shot.seconds) || 1)),
+      assetIndex
+    };
+  });
+  for (let i = 0; i < mediaCount; i++) {
+    if (!used.has(i)) shots.push({
+      title: "场景展示 " + (i + 1),
+      visual: "展示第 " + (i + 1) + " 张商家真实照片",
+      caption: "",
+      seconds: 1,
+      assetIndex: i
+    });
+  }
+  if (!shots.length) return [];
   const weights = shots.map(shot => Number.isFinite(shot.seconds) ? shot.seconds : 1);
   const weightTotal = weights.reduce((sum, value) => sum + value, 0) || shots.length;
-  const remaining = duration - shots.length;
+  const remaining = Math.max(0, duration - shots.length);
   const exact = weights.map(value => remaining * value / weightTotal);
   const floors = exact.map(value => Math.floor(value));
   let leftover = remaining - floors.reduce((sum, value) => sum + value, 0);
@@ -72,8 +90,8 @@ exports.main = async (event = {}) => {
   const audience = String(body.audience || "").slice(0, 300);
   const action = String(body.action || "").slice(0, 200);
   const requirements = String(body.requirements || "").slice(0, 1500);
-  const duration = [15, 30, 45, 60].includes(Number(body.duration)) ? Number(body.duration) : 30;
-  const media = Array.isArray(body.media) ? body.media.slice(0, 6) : [];
+  const duration = [30, 45, 60].includes(Number(body.duration)) ? Number(body.duration) : 30;
+  const media = Array.isArray(body.media) ? body.media.slice(0, 10) : [];
   if (!media.length) return json(400, { error: "media_required", message: "请至少上传一张照片或一个视频片段" });
   let totalMediaSize = 0;
   for (let i = 0; i < media.length; i++) {
@@ -83,7 +101,7 @@ exports.main = async (event = {}) => {
     }
     totalMediaSize += dataUrl.length;
   }
-  if (totalMediaSize > 8500000) return json(413, { error: "payload_too_large", message: "素材总量过大，请减少上传素材数量" });
+  if (totalMediaSize > 14000000) return json(413, { error: "payload_too_large", message: "素材总量过大，请减少上传素材数量" });
 
   const apiKey = process.env.TOKENHUB_API_KEY;
   if (!apiKey) return json(503, { error: "ai_not_configured", message: "云函数尚未配置 TokenHub API Key" });
@@ -91,7 +109,7 @@ exports.main = async (event = {}) => {
     type: "text",
     text: "你是专业的中国本地商家短视频导演。只根据商家文字和真实素材生成可执行的竖屏短视频脚本。不得臆造价格、销量、资质、效果、地址、顾客评价或不存在的商品。素材无法确认的内容写“需商家确认”。\n" +
       "商家名称：" + shop + "\n行业：" + industry + "\n主推产品/卖点：" + selling + "\n目标客户：" + audience + "\n行动引导：" + action + "\n时长：" + duration + "秒\n必须遵守：" + requirements + "\n" +
-      "请逐张观察随后的图片/视频抽帧，描述看得见的主体、场景、构图和可用于短视频的镜头。按视频节奏安排开场钩子、主体展示、细节证明、结尾引导。不要为素材编造内容。输出严格 JSON，不要 Markdown，结构：{ \"script\":\"完整中文旁白/字幕文案\", \"shots\":[{\"title\":\"镜头标题\",\"visual\":\"对应素材画面与运镜\",\"caption\":\"短字幕\",\"seconds\":整数秒,\"assetIndex\":0}] }。shots总时长必须等于" + duration + "秒；15秒视频3镜头，其他时长4至6镜头；assetIndex只能使用0到" + (media.length - 1) + "的整数。字幕短而自然，旁白口语化，禁止营销夸张词。"
+      "请逐张观察随后的图片/视频抽帧，描述看得见的主体、场景、构图和可用于短视频的镜头。按视频节奏安排开场钩子、主体展示、细节证明、结尾引导。不要为素材编造内容。输出严格 JSON，不要 Markdown，结构：{ \"script\":\"完整中文旁白/字幕文案\", \"shots\":[{\"title\":\"镜头标题\",\"visual\":\"对应素材画面与运镜\",\"caption\":\"短字幕\",\"seconds\":整数秒,\"assetIndex\":0}] }。shots总时长必须等于" + duration + "秒；15秒视频3镜头，其他时长4至6镜头；assetIndex必须是0到" + (media.length - 1) + "之间不重复的整数。字幕短而自然，旁白口语化，禁止营销夸张词。"
   }];
   for (let i = 0; i < media.length; i++) {
     content.push({ type: "text", text: "素材 " + i + "（" + String(media[i].name || "上传素材").slice(0, 80) + "）：" });

@@ -70,6 +70,7 @@ assert "sn-agent-shell-v47" in Path("sw.js").read_text(encoding="utf-8"), "PWA c
 assert "smooth=t*t*t*(t*(t*6-15)+10)" in html, "camera motion must retain smooth easing"
 assert "smooth=t*t*t*(t*(t*6-15)+10)" in html and "function inferSceneMotion(shot,index)" in html and "motion=mode==='smart'?inferSceneMotion(plannedShot,sceneIndex):mode" in html, "smart camera motion must be selected from each AI storyboard scene"
 assert "function drawPromoAsset(context,asset,shot,sceneIndex,local,width,height,opacity=1)" in html and "sceneTransitionStart=performance.now()" in html and "/520" in html, "renderer must crossfade between consecutive AI-directed scenes"
+assert "video/mp4;codecs=" in html and "outputMimeType.includes('mp4')?'.mp4':'.webm'" in html, "export must prefer supported MP4 recording and use the matching file extension"
 assert "scale=1.08+smooth*.20" in html and "scale=1.28-smooth*.20" in html and "moveX=(t-.5)*width*.16" in html, "camera motion should be visibly stronger while retaining smooth easing"
 for label in ["配音与背景音乐", "照片/视频合成导出", "文案编辑与导出"]:
     assert label in html, f"missing visible section: {label}"

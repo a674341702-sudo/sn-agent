@@ -115,6 +115,8 @@ assert "mimeCandidates=['video/webm;codecs=vp8,opus'" in html and "new MediaReco
 assert "浏览器没有输出视频数据" in html and "if(!blob.size)" in html, "empty media exports must be rejected clearly"
 
 assert "copyTemplates" in html and "data-copy-industry" in html and "使用这条文案" in html, "industry-specific copy recommendations must be available"
+assert "items.push(" in html and "5条可选文案" in html, "each industry should expose five selectable long-form copy templates"
+assert "细节与特色展示" in html and "真实体验与到店指引" in html, "long-form templates should include additional usable directions"
 
 assert "Authorization':'Bearer '+token" not in html, "TTS public preview must not reference an undefined client token"
 

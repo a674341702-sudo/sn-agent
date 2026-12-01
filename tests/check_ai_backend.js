@@ -2,9 +2,10 @@ const assert = require("node:assert/strict");
 process.env.CORS_ORIGIN = "https://example.github.io";
 const { main } = require("../backend/cloudbase-ai/index.js");
 
+let testIp = 10;
 const event = (body, extra = {}) => ({
   httpMethod: "POST",
-  headers: { origin: "https://example.github.io" },
+  headers: { origin: "https://example.github.io", "x-forwarded-for": "192.0.2." + testIp++ },
   body: JSON.stringify(body),
   ...extra
 });
@@ -56,7 +57,7 @@ const event = (body, extra = {}) => ({
       }) } }] })
     };
   };
-  response = await main(event(validBody, { headers: { origin: "https://example.github.io", "x-forwarded-for": "198.51.100.8" } }));
+  response = await main(event(validBody, { headers: { origin: "https://example.github.io", "x-forwarded-for": "198.51.100.80" } }));
   assert.equal(response.statusCode, 200, "valid model response should pass");
   const result = JSON.parse(response.body);
   assert.equal(result.success, true);

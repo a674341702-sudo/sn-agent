@@ -103,8 +103,11 @@ exports.main = async (event = {}) => {
   }
   if (totalMediaSize > 14000000) return json(413, { error: "payload_too_large", message: "素材总量过大，请减少上传素材数量" });
 
-  const apiKey = process.env.TOKENHUB_API_KEY;
+  const apiKey = process.env.SN_AI_API_KEY || process.env.TOKENHUB_API_KEY;
   if (!apiKey) return json(503, { error: "ai_not_configured", message: "云函数尚未配置 TokenHub API Key" });
+  const baseUrl = process.env.SN_AI_BASE_URL || process.env.TOKENHUB_BASE_URL || "https://tokenhub.tencentmaas.com/v1";
+  const model = process.env.SN_AI_MODEL || process.env.TOKENHUB_MODEL || "hy4-flash";
+  const provider = process.env.SN_AI_PROVIDER || (process.env.SN_AI_BASE_URL ? "Self-hosted OpenAI-compatible model" : "Tencent Cloud TokenHub");
   const content = [{
     type: "text",
     text: "你是专业的中国本地商家短视频导演。只根据商家文字和真实素材生成可执行的竖屏短视频脚本。不得臆造价格、销量、资质、效果、地址、顾客评价或不存在的商品。素材无法确认的内容写“需商家确认”。\n" +
@@ -122,7 +125,7 @@ exports.main = async (event = {}) => {
       method: "POST",
       headers: { "Authorization": "Bearer " + apiKey, "Content-Type": "application/json" },
       body: JSON.stringify({
-        model: process.env.TOKENHUB_MODEL || "hy4-flash",
+        model,
         messages: [{ role: "user", content }],
         temperature: 0.6,
         max_tokens: 2600,
@@ -145,8 +148,8 @@ exports.main = async (event = {}) => {
     if (!shots.length) return json(502, { error: "invalid_model_result", message: "模型没有返回可用镜头" });
     return json(200, {
       success: true,
-      provider: "Tencent Cloud TokenHub",
-      model: process.env.TOKENHUB_MODEL || "hy4-flash",
+      provider,
+      model,
       script: result.script.slice(0, 3000),
       shots
     });

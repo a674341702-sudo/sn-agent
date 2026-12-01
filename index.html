@@ -384,7 +384,7 @@ async function runAIGeneration(){
  }finally{button.disabled=false;button.textContent='一键生成宣传视频'}
 }
 function fitNarrationText(source,limit){
- const clean=String(source||'').replace(/\\s+/g,' ').trim(),sentences=clean.match(/[^。！？!?；;]+[。！？!?；;]?/g)||[clean];let output='';
+ const clean=String(source||'').replace(/\s+/g,' ').trim(),sentences=clean.match(/[^。！？!?；;]+[。！？!?；;]?/g)||[clean];let output='';
  for(const sentence of sentences){if([...output+sentence].length<=limit){output+=sentence;continue}if(!output)output=[...sentence].slice(0,Math.max(1,limit-1)).join('')+'。';break}
  return output.trim();
 }

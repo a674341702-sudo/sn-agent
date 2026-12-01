@@ -4,13 +4,12 @@ const { main } = require("../backend/cloudbase-ai/index.js");
 
 const event = (body, extra = {}) => ({
   httpMethod: "POST",
-  headers: { authorization: "Bearer test-token" },
+  headers: { origin: "https://example.github.io" },
   body: JSON.stringify(body),
   ...extra
 });
 
 (async () => {
-  process.env.SN_AI_TOKEN = "test-token";
   process.env.TOKENHUB_API_KEY = "test-api-key";
   process.env.SN_AI_API_KEY = "self-hosted-test-key";
   process.env.SN_AI_BASE_URL = "https://qwen3vl.example/v1";
@@ -27,7 +26,7 @@ const event = (body, extra = {}) => ({
   assert.equal(response.headers["Access-Control-Allow-Origin"], undefined, "untrusted origins must never receive CORS permission");
 
   response = await main({ httpMethod: "POST", headers: {}, body: "{}" });
-  assert.equal(response.statusCode, 401, "unauthorized requests must be rejected");
+  assert.equal(response.statusCode, 403, "requests without the trusted SN browser origin must be rejected");
 
   response = await main(event({ media: [] }));
   assert.equal(response.statusCode, 400, "empty media must be rejected");
@@ -57,7 +56,7 @@ const event = (body, extra = {}) => ({
       }) } }] })
     };
   };
-  response = await main(event(validBody, { headers: { authorization: "Bearer test-token", origin: "https://example.github.io" } }));
+  response = await main(event(validBody, { headers: { origin: "https://example.github.io", "x-forwarded-for": "198.51.100.8" } }));
   assert.equal(response.statusCode, 200, "valid model response should pass");
   const result = JSON.parse(response.body);
   assert.equal(result.success, true);
@@ -91,5 +90,5 @@ const event = (body, extra = {}) => ({
   response = await main(event(validBody));
   assert.equal(response.statusCode, 502, "invalid model JSON should fail clearly");
 
-  console.log("PASS: AI backend preflight, auth, input validation, model response, exact shot timing, rate limit and invalid JSON.");
+  console.log("PASS: AI backend preflight, origin checks, input validation, model response, exact shot timing, rate limit and invalid JSON.");
 })().catch(error => { console.error(error); process.exit(1); });

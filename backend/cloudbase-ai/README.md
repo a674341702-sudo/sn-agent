@@ -85,7 +85,7 @@ Response fields:
 - `script`: Chinese narration text
 - `shots[]`: `title`, `visual`, `caption`, `seconds`, `assetIndex`
 
-The backend normalizer forces the first uploaded photo to be the opening shot, maps every uploaded image exactly once, and allocates an exact total duration.
+The backend normalizer forces the first uploaded photo to be the opening shot, maps every uploaded image exactly once, and allocates an exact total duration. Per-shot narration is normalized and combined into the master script before it is returned.
 
 ## Security
 

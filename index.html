@@ -399,9 +399,15 @@ $('make').addEventListener('click',async()=>{
  '教育培训':[['开场吸引','课堂氛围或学习场景',0.16],['环境展示','教室与学习空间',0.18],['课程内容','教学过程与课程特色',0.26],['学习支持','师资、服务与学习环境',0.22],['咨询引导','课程咨询与试听邀请',0.16]],
  '其他门店':[['开场吸引','门头或最有辨识度的画面',0.16],['环境展示','空间与服务环境',0.2],['核心产品','主推产品或服务细节',0.26],['特色证明','真实细节与顾客价值',0.2],['行动引导','店名与到店邀请',0.18]]
  };
- const base=templates[industry]||templates['其他门店'],count=duration===15?3:5,selected=duration===15?[base[0],base[2],base[base.length-1]]:base.slice(0,count);
- generatedShotPlan=selected.map((item,index)=>({title:item[0],visual:item[1],seconds:Math.round(duration*item[2]),assetIndex:null,caption:index===0?shop+'｜'+item[0]:index===count-1?action:item[0]+'：'+(index===2?selling:item[1])}));
- const sum=generatedShotPlan.reduce((n,item)=>n+item.seconds,0);generatedShotPlan[generatedShotPlan.length-1].seconds+=duration-sum;
+ const base=templates[industry]||templates['其他门店'];
+ const localMedia=assetQueues.assets.filter(file=>file.type.startsWith('image/')||file.type.startsWith('video/')).slice(0,10);
+ if(localMedia.length<5){$('renderStatus').textContent='请上传 5–10 张照片，第一张为门头，后续为环境、产品、菜品或客房。';return}
+ const sceneCount=localMedia.length,baseSeconds=Math.floor(duration/sceneCount),extraSeconds=duration-baseSeconds*sceneCount;
+ generatedShotPlan=localMedia.map((file,index)=>{
+  const stageIndex=index===0?0:1+Math.min(base.length-2,Math.floor((index-1)*(base.length-1)/Math.max(1,sceneCount-1)));
+  const item=base[stageIndex],opening=index===0,ending=index===sceneCount-1;
+  return {title:opening?'门头亮相':ending?'到店引导':item[0],visual:opening?'使用第一张门头照片作为开场，镜头推进介绍店铺':item[1],seconds:baseSeconds+(index<extraSeconds?1:0),assetIndex:index,caption:opening?shop+'｜门头亮相':ending?action:item[0]+'：'+(stageIndex===2?selling:item[1])};
+ });
  shotEditorQueue='assets';renderShotEditor();renderPublishPack();const shots=generatedShotPlan.map((item,index)=>(index+1)+'. '+item.title+'（'+item.seconds+'秒）\n   画面：'+item.visual+'\n   屏幕字幕：'+item.caption).join('\n');
  activeAssetQueue='assets';
  $('copyResult').textContent='【本地规则文案草稿｜非AI模型输出】\n'+script;$('copyResult').classList.remove('hidden');

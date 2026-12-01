@@ -91,7 +91,7 @@ if backend.exists():
     package = json.loads(Path("backend/cloudbase-tts/package.json").read_text(encoding="utf-8"))
     assert "tencentcloud-sdk-nodejs-tts" in package["dependencies"]
 
-assert '<details class="advanced" open><summary>④ AI配音与音轨设置' in html, "AI voice controls should be expanded by default"
+assert '<details class="advanced" id="audioAdvanced"><summary>更多声音设置（可选）' in html, "advanced audio controls should be collapsed under an optional section"
 assert "调用口令不正确" in html and "生成请求太频繁" in html, "TTS errors should be explained in Chinese"
 assert "soft-octopus-d2gtilapfb63a731c.service.tcloudbase.com/sn-agent-tts" in html, "TTS endpoint should be preconfigured"
 assert "function resolveMusicPath(preset,industry)" in html and "function previewSelectedMusic()" in html, "music preview and export must share one track resolver"

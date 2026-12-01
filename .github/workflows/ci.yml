@@ -1,0 +1,27 @@
+name: SN Core CI
+
+on:
+  push:
+    branches: [main, sn-core-audit-20261201]
+  pull_request:
+    branches: [main]
+
+permissions:
+  contents: read
+
+jobs:
+  checks:
+    runs-on: ubuntu-latest
+    steps:
+      - name: Checkout
+        uses: actions/checkout@v4
+      - name: Set up Node.js
+        uses: actions/setup-node@v4
+        with:
+          node-version: 22
+      - name: Check frontend and JavaScript syntax
+        run: python3 tests/check_frontend.py
+      - name: Check AI backend
+        run: node tests/check_ai_backend.js
+      - name: Check TTS backend
+        run: node tests/check_tts_backend.js

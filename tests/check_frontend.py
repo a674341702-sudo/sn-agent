@@ -65,7 +65,7 @@ assert "duration===15?[base[0],base[2],base[base.length-1]]" in html, "15-second
 assert "assetProgress=progress*imageRefs.length" in html, "all selected media assets must be distributed across the timeline"
 assert "activeAssetQueue='remakeAssets'" in html and "id=\"renderRemakeVideo\"" in html, "remake mode must connect its own assets and export action"
 assert "document.querySelector('.tab[data-tab=\"create\"]').click()" in html, "remake export must expose the shared render status and download controls"
-assert "sn-agent-shell-v36" in Path("sw.js").read_text(encoding="utf-8"), "PWA cache must be bumped after UI changes"
+assert "sn-agent-shell-v37" in Path("sw.js").read_text(encoding="utf-8"), "PWA cache must be bumped after UI changes"
 for label in ["配音与背景音乐", "照片/视频合成导出", "文案编辑与导出"]:
     assert label in html, f"missing visible section: {label}"
 scripts = re.findall("<script[^>]*>(.*?)</script>", html, re.S | re.I)
@@ -116,6 +116,7 @@ assert "浏览器没有输出视频数据" in html and "if(!blob.size)" in html,
 
 assert "copyTemplates" in html and "data-copy-industry" in html and "使用这条文案" in html, "industry-specific copy recommendations must be available"
 assert "items.push(" in html and "5条可选文案" in html, "each industry should expose five selectable long-form copy templates"
+assert "detailLines" in html and "口播约" in html and "90—130字" in html, "30-second scripts should include longer industry narration and estimated speaking duration"
 assert "细节与特色展示" in html and "真实体验与到店指引" in html, "long-form templates should include additional usable directions"
 
 assert "Authorization':'Bearer '+token" not in html, "TTS public preview must not reference an undefined client token"

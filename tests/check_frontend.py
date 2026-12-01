@@ -65,7 +65,8 @@ assert "duration===15?[base[0],base[2],base[base.length-1]]" in html, "15-second
 assert "assetProgress=progress*imageRefs.length" in html, "all selected media assets must be distributed across the timeline"
 assert "activeAssetQueue='remakeAssets'" in html and "id=\"renderRemakeVideo\"" in html, "remake mode must connect its own assets and export action"
 assert "document.querySelector('.tab[data-tab=\"create\"]').click()" in html, "remake export must expose the shared render status and download controls"
-assert "sn-agent-shell-v41" in Path("sw.js").read_text(encoding="utf-8"), "PWA cache must be bumped after UI changes"
+assert "sn-agent-shell-v42" in Path("sw.js").read_text(encoding="utf-8"), "PWA cache must be bumped after UI changes"
+assert "smooth=t*t*t*(t*(t*6-15)+10)" in html and "scale=1.10+smooth*.16" in html, "camera motion must use gentle smooth easing rather than excessive zoom"
 assert "scale=1.06+eased*.68" in html and "smartModes=['push','push','pan','pull']" in html, "product camera motion must use a clearly visible push-in and prioritize it in smart mode"
 for label in ["配音与背景音乐", "照片/视频合成导出", "文案编辑与导出"]:
     assert label in html, f"missing visible section: {label}"

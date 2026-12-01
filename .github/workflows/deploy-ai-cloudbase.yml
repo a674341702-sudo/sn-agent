@@ -1,0 +1,99 @@
+name: Deploy SN AI Director to Tencent CloudBase
+
+on:
+  workflow_dispatch:
+  push:
+    paths:
+      - 'backend/cloudbase-ai/**'
+      - '.github/workflows/deploy-ai-cloudbase.yml'
+
+permissions:
+  contents: read
+
+concurrency:
+  group: cloudbase-ai-deploy
+  cancel-in-progress: false
+
+jobs:
+  deploy:
+    runs-on: ubuntu-latest
+    steps:
+      - name: Checkout
+        uses: actions/checkout@v4
+
+      - name: Set up Node.js
+        uses: actions/setup-node@v4
+        with:
+          node-version: 22
+
+      - name: Validate deployment secrets
+        env:
+          TCB_ENV_ID: ${{ secrets.TCB_ENV_ID }}
+          TCB_SECRET_ID: ${{ secrets.TCB_SECRET_ID }}
+          TCB_SECRET_KEY: ${{ secrets.TCB_SECRET_KEY }}
+          SN_AI_TOKEN: ${{ secrets.SN_AI_TOKEN }}
+          SN_AI_API_KEY: ${{ secrets.SN_AI_API_KEY }}
+        run: |
+          test -n "$TCB_ENV_ID"
+          test -n "$TCB_SECRET_ID"
+          test -n "$TCB_SECRET_KEY"
+          test "${#SN_AI_TOKEN}" -ge 32 || { echo "Add SN_AI_TOKEN (at least 32 characters)."; exit 1; }
+          test -n "$SN_AI_API_KEY" || { echo "Add SN_AI_API_KEY from the model provider console."; exit 1; }
+
+      - name: Install CloudBase CLI
+        run: npm install --global @cloudbase/cli
+
+      - name: Login to Tencent CloudBase
+        env:
+          TCB_SECRET_ID: ${{ secrets.TCB_SECRET_ID }}
+          TCB_SECRET_KEY: ${{ secrets.TCB_SECRET_KEY }}
+        run: |
+          TCB_SECRET_ID="$(printf '%s' "$TCB_SECRET_ID" | tr -d '\r\n' | sed 's/^[[:space:]]*//;s/[[:space:]]*$//')"
+          TCB_SECRET_KEY="$(printf '%s' "$TCB_SECRET_KEY" | tr -d '\r\n' | sed 's/^[[:space:]]*//;s/[[:space:]]*$//')"
+          tcb login --intl false --apiKeyId "$TCB_SECRET_ID" --apiKey "$TCB_SECRET_KEY"
+
+      - name: Validate AI function
+        run: |
+          chmod +x backend/cloudbase-ai/scf_bootstrap
+          node --check backend/cloudbase-ai/index.js
+          node --check backend/cloudbase-ai/server.js
+
+      - name: Deploy HTTP AI function
+        env:
+          TCB_ENV_ID: ${{ secrets.TCB_ENV_ID }}
+        run: |
+          tcb fn deploy sn-agent-cloudbase-ai --dir backend/cloudbase-ai --httpFn --path /sn-agent-ai --yes -e "$TCB_ENV_ID"
+
+      - name: Configure AI model and function secrets
+        env:
+          TCB_ENV_ID: ${{ secrets.TCB_ENV_ID }}
+          TCB_SECRET_ID: ${{ secrets.TCB_SECRET_ID }}
+          TCB_SECRET_KEY: ${{ secrets.TCB_SECRET_KEY }}
+          SN_AI_TOKEN: ${{ secrets.SN_AI_TOKEN }}
+          SN_AI_API_KEY: ${{ secrets.SN_AI_API_KEY }}
+          SN_AI_BASE_URL: ${{ secrets.SN_AI_BASE_URL }}
+          SN_AI_MODEL: ${{ secrets.SN_AI_MODEL }}
+          SN_AI_PROVIDER: ${{ secrets.SN_AI_PROVIDER }}
+        run: |
+          node <<'NODE'
+          const fs = require('fs');
+          const config = {
+            envId: process.env.TCB_ENV_ID,
+            functionRoot: 'backend/cloudbase-ai',
+            functions: [{
+              name: 'sn-agent-cloudbase-ai',
+              timeout: 60,
+              runtime: 'Nodejs20.19',
+              envVariables: {
+                SN_AI_TOKEN: process.env.SN_AI_TOKEN,
+                SN_AI_API_KEY: process.env.SN_AI_API_KEY,
+                SN_AI_BASE_URL: process.env.SN_AI_BASE_URL || 'https://dashscope.aliyuncs.com/compatible-mode/v1',
+                SN_AI_MODEL: process.env.SN_AI_MODEL || 'qwen3-vl-plus',
+                SN_AI_PROVIDER: process.env.SN_AI_PROVIDER || '阿里云百炼 Qwen-VL',
+                CORS_ORIGIN: 'https://a674341702-sudo.github.io'
+              }
+            }]
+          };
+          fs.writeFileSync('cloudbaserc.json', JSON.stringify(config));
+          NODE
+          tcb fn config update sn-agent-cloudbase-ai -e "$TCB_ENV_ID"

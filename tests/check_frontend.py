@@ -66,9 +66,10 @@ assert "await generateTtsAudio({required:true})" in html and "中文配音服务
 assert "assetProgress=progress*imageRefs.length" in html, "all selected media assets must be distributed across the timeline"
 assert "activeAssetQueue='remakeAssets'" in html and "id=\"renderRemakeVideo\"" in html, "remake mode must connect its own assets and export action"
 assert "document.querySelector('.tab[data-tab=\"create\"]').click()" in html, "remake export must expose the shared render status and download controls"
-assert "sn-agent-shell-v45" in Path("sw.js").read_text(encoding="utf-8"), "PWA cache must be bumped after UI changes"
-assert "smooth=t*t*t*(t*(t*6-15)+10)" in html and "scale=1.10+smooth*.16" in html, "camera motion must use gentle smooth easing rather than excessive zoom"
-assert "smooth=t*t*t*(t*(t*6-15)+10)" in html and "scale=1.10+smooth*.16" in html and "smartModes=['push','pan','push','pull']" in html, "camera motion must use gentle smooth easing and a balanced smart-mode sequence"
+assert "sn-agent-shell-v46" in Path("sw.js").read_text(encoding="utf-8"), "PWA cache must be bumped after UI changes"
+assert "smooth=t*t*t*(t*(t*6-15)+10)" in html, "camera motion must retain smooth easing"
+assert "smooth=t*t*t*(t*(t*6-15)+10)" in html and "function inferSceneMotion(shot,index)" in html and "motion=mode==='smart'?inferSceneMotion(plannedShot,sceneIndex):mode" in html, "smart camera motion must be selected from each AI storyboard scene"
+assert "scale=1.08+smooth*.20" in html and "scale=1.28-smooth*.20" in html and "moveX=(t-.5)*width*.16" in html, "camera motion should be visibly stronger while retaining smooth easing"
 for label in ["配音与背景音乐", "照片/视频合成导出", "文案编辑与导出"]:
     assert label in html, f"missing visible section: {label}"
 scripts = re.findall("<script[^>]*>(.*?)</script>", html, re.S | re.I)

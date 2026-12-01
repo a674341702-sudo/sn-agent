@@ -38,7 +38,7 @@ function pcm16ToWav(pcm, sampleRate) {
 }
 
 async function synthesizeWithCosyVoice(text, voiceType) {
-  const baseUrl = String(process.env.COSYVOICE_API_URL || "").replace(/\\/$/, "");
+  const baseUrl = String(process.env.COSYVOICE_API_URL || "").replace(/\/$/, "");
   if (!baseUrl) return null;
   const timeoutMs = Math.max(5000, Math.min(55000, Number(process.env.COSYVOICE_TIMEOUT_MS) || 45000));
   const sampleRate = Math.max(8000, Math.min(48000, Number(process.env.COSYVOICE_SAMPLE_RATE) || 22050));

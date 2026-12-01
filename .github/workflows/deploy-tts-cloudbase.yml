@@ -3,6 +3,8 @@ name: Deploy SN TTS to Tencent CloudBase
 on:
   workflow_dispatch:
   push:
+    branches:
+      - main
     paths:
       - 'backend/cloudbase-tts/**'
       - '.github/workflows/deploy-tts-cloudbase.yml'
@@ -20,12 +22,10 @@ jobs:
     steps:
       - name: Checkout
         uses: actions/checkout@v4
-
       - name: Set up Node.js
         uses: actions/setup-node@v4
         with:
           node-version: 22
-
       - name: Validate deployment secrets
         env:
           TCB_ENV_ID: ${{ secrets.TCB_ENV_ID }}
@@ -35,10 +35,8 @@ jobs:
           test -n "$TCB_ENV_ID"
           test -n "$TCB_SECRET_ID"
           test -n "$TCB_SECRET_KEY"
-
       - name: Install CloudBase CLI
         run: npm install --global @cloudbase/cli
-
       - name: Login to Tencent CloudBase
         env:
           TCB_SECRET_ID: ${{ secrets.TCB_SECRET_ID }}
@@ -47,7 +45,6 @@ jobs:
           TCB_SECRET_ID="$(printf '%s' "$TCB_SECRET_ID" | tr -d '\r\n' | sed 's/^[[:space:]]*//;s/[[:space:]]*$//')"
           TCB_SECRET_KEY="$(printf '%s' "$TCB_SECRET_KEY" | tr -d '\r\n' | sed 's/^[[:space:]]*//;s/[[:space:]]*$//')"
           tcb login --intl false --apiKeyId "$TCB_SECRET_ID" --apiKey "$TCB_SECRET_KEY"
-
       - name: Deploy HTTP TTS function
         env:
           TCB_ENV_ID: ${{ secrets.TCB_ENV_ID }}
@@ -56,31 +53,17 @@ jobs:
           node --check backend/cloudbase-tts/index.js
           node --check backend/cloudbase-tts/server.js
           tcb fn deploy sn-agent-cloudbase-tts --dir backend/cloudbase-tts --httpFn --path /sn-agent-tts --yes -e "$TCB_ENV_ID"
-
-      - name: Configure TTS environment variables
+      - name: Apply TTS function configuration non-interactively
         env:
           TCB_ENV_ID: ${{ secrets.TCB_ENV_ID }}
           TCB_SECRET_ID: ${{ secrets.TCB_SECRET_ID }}
           TCB_SECRET_KEY: ${{ secrets.TCB_SECRET_KEY }}
         run: |
-          node <<'NODE'
-          const fs = require('fs');
-          const config = {
-            envId: process.env.TCB_ENV_ID,
-            functionRoot: 'backend/cloudbase-tts',
-            functions: [{
-              name: 'sn-agent-cloudbase-tts',
-              timeout: 60,
-              runtime: 'Nodejs20.19',
-              envVariables: {
-                TENCENTCLOUD_SECRET_ID: process.env.TCB_SECRET_ID,
-                TENCENTCLOUD_SECRET_KEY: process.env.TCB_SECRET_KEY,
-                TTS_API_TOKEN: '',
-                TTS_PUBLIC_PREVIEW: 'true',
-                CORS_ORIGIN: 'https://a674341702-sudo.github.io'
-              }
-            }]
-          };
-          fs.writeFileSync('cloudbaserc.json', JSON.stringify(config));
-          NODE
-          tcb fn config update sn-agent-cloudbase-tts -e "$TCB_ENV_ID"
+          tcb config update fn sn-agent-cloudbase-tts -e "$TCB_ENV_ID" --timeout 60 --memory 256 --runtime Nodejs20.19 \
+            --env "TENCENTCLOUD_SECRET_ID=$TCB_SECRET_ID" \
+            --env "TENCENTCLOUD_SECRET_KEY=$TCB_SECRET_KEY" \
+            --env "TTS_API_TOKEN=" \
+            --env "TTS_PUBLIC_PREVIEW=true" \
+            --env "CORS_ORIGIN=https://a674341702-sudo.github.io" \
+            --env-mode merge --yes
+          echo "Configuration command completed."

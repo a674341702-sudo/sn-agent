@@ -1,4 +1,4 @@
-const CACHE = "sn-agent-shell-v41";
+const CACHE = "sn-agent-shell-v42";
 const CORE = ["./", "./index.html", "./manifest.webmanifest"];
 self.addEventListener("install", event => {
   event.waitUntil(caches.open(CACHE).then(cache => cache.addAll(CORE)));

@@ -61,7 +61,7 @@ assert "Math.floor(progress*100)" in html, "video export must expose progress fe
 
 assert "renderRemakeVideo" in html and "assetQueues[activeAssetQueue]" in html, "same-style mode must export its own uploaded media"
 
-assert "duration===15?[base[0],base[2],base[base.length-1]]" in html, "15-second storyboard must retain an action CTA"
+assert "const localMedia=assetQueues.assets.filter" in html and "assetIndex:index" in html and "opening?'门头亮相'" in html, "local fallback must map every photo once and open with the storefront"
 assert "assetProgress=progress*imageRefs.length" in html, "all selected media assets must be distributed across the timeline"
 assert "activeAssetQueue='remakeAssets'" in html and "id=\"renderRemakeVideo\"" in html, "remake mode must connect its own assets and export action"
 assert "document.querySelector('.tab[data-tab=\"create\"]').click()" in html, "remake export must expose the shared render status and download controls"
@@ -109,6 +109,7 @@ assert "async function runAIGeneration()" in html and "makeAIFrame(file)" in htm
 assert "'Authorization':'Bearer '+token" in html, "AI requests must send the backend bearer token"
 assert '<input id="ttsEndpoint" type="url"' in html and '<input id="ttsToken" type="password"' in html, "TTS endpoint and optional access token must be configurable"
 assert "slice(0,10)" in html and "请上传 5–10 张照片" in html, "AI analysis must cover the five-to-ten-photo merchant workflow"
+assert "const sceneCount=localMedia.length" in html and "baseSeconds+(index<extraSeconds?1:0)" in html, "local fallback must allocate exact total duration across all photos"
 assert "未配置 AI 服务，本次仅生成本地规则草稿（不是AI）" in html, "local fallback must not be labeled AI"
 ai_backend = Path("backend/cloudbase-ai/index.js")
 assert ai_backend.exists(), "TokenHub AI backend must exist"

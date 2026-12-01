@@ -123,7 +123,7 @@ result = subprocess.run(["node", "--check", str(ai_backend)], capture_output=Tru
 assert result.returncode == 0, f"CloudBase AI backend syntax error:\n{result.stderr}"
 assert "hy4-flash" in ai_backend.read_text(encoding="utf-8"), "TokenHub Hy4 Flash model adapter must be present"
 
-assert "mimeCandidates=['video/webm;codecs=vp8,opus'" in html and "new MediaRecorder(mediaStream)" in html, "mobile export must include codec fallback"
+assert "mimeCandidates=['video/mp4;codecs=" in html and "video/webm;codecs=vp8,opus" in html and "new MediaRecorder(mediaStream)" in html, "mobile export must prefer supported MP4 and retain WebM codec fallback"
 assert "浏览器没有输出视频数据" in html and "if(!blob.size)" in html, "empty media exports must be rejected clearly"
 
 assert "copyTemplates" in html and "data-copy-industry" in html and "使用这条文案" in html, "industry-specific copy recommendations must be available"

@@ -29,6 +29,20 @@ function parseModelJson(content) {
   return JSON.parse(raw.slice(start, end + 1));
 }
 
+function normalizeNarration(input, duration) {
+  const limit = duration === 30 ? 130 : duration === 45 ? 190 : 250;
+  const source = String(input || "").replace(/\s+/g, " ").trim();
+  if ([...source].length <= limit) return source;
+  const sentences = source.match(/[^。！？!?；;]+[。！？!?；;]?/g) || [source];
+  let output = "";
+  for (const sentence of sentences) {
+    if ([...output + sentence].length <= limit) output += sentence;
+    else break;
+  }
+  if (!output) output = [...source].slice(0, limit - 1).join("") + "。";
+  return output.trim();
+}
+
 function normalizeShots(input, duration, mediaCount) {
   const source = input.filter(shot => shot && typeof shot === "object").slice(0, mediaCount);
   const used = new Set();
@@ -150,7 +164,7 @@ exports.main = async (event = {}) => {
       success: true,
       provider,
       model,
-      script: result.script.slice(0, 3000),
+      script: normalizeNarration(result.script, duration),
       shots
     });
   } catch (error) {

@@ -66,7 +66,7 @@ assert "await generateTtsAudio({required:true})" in html and "中文配音服务
 assert "assetProgress=progress*imageRefs.length" in html, "all selected media assets must be distributed across the timeline"
 assert "activeAssetQueue='remakeAssets'" in html and "id=\"renderRemakeVideo\"" in html, "remake mode must connect its own assets and export action"
 assert "document.querySelector('.tab[data-tab=\"create\"]').click()" in html, "remake export must expose the shared render status and download controls"
-assert "sn-agent-shell-v43" in Path("sw.js").read_text(encoding="utf-8"), "PWA cache must be bumped after UI changes"
+assert "sn-agent-shell-v44" in Path("sw.js").read_text(encoding="utf-8"), "PWA cache must be bumped after UI changes"
 assert "smooth=t*t*t*(t*(t*6-15)+10)" in html and "scale=1.10+smooth*.16" in html, "camera motion must use gentle smooth easing rather than excessive zoom"
 assert "smooth=t*t*t*(t*(t*6-15)+10)" in html and "scale=1.10+smooth*.16" in html and "smartModes=['push','pan','push','pull']" in html, "camera motion must use gentle smooth easing and a balanced smart-mode sequence"
 for label in ["配音与背景音乐", "照片/视频合成导出", "文案编辑与导出"]:

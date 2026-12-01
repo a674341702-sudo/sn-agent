@@ -44,6 +44,35 @@ function normalizeNarration(input, duration) {
   return output.trim();
 }
 
+function fitNarrationText(input, limit) {
+  const source = String(input || "").replace(/\\s+/g, " ").trim();
+  if ([...source].length <= limit) return source;
+  const sentences = source.match(/[^。！？!?；;]+[。！？!?；;]?/g) || [source];
+  let output = "";
+  for (const sentence of sentences) {
+    if ([...output + sentence].length <= limit) output += sentence;
+    else break;
+  }
+  if (!output && limit > 1) output = [...source].slice(0, limit - 1).join("") + "。";
+  return output.trim();
+}
+
+function normalizeShotNarrations(shots, duration) {
+  const totalLimit = duration === 30 ? 130 : duration === 45 ? 190 : 250;
+  let remainingChars = totalLimit;
+  let remainingSeconds = duration;
+  shots.forEach((shot, index) => {
+    const seconds = Math.max(1, Number(shot.seconds) || 1);
+    const budget = index === shots.length - 1
+      ? remainingChars
+      : Math.max(0, Math.round(remainingChars * seconds / Math.max(1, remainingSeconds)));
+    shot.narration = fitNarrationText(shot.narration, budget);
+    remainingChars -= [...shot.narration].length;
+    remainingSeconds -= seconds;
+  });
+  return shots;
+}
+
 function normalizeShots(input, duration, mediaCount) {
   const source = input.filter(shot => shot && typeof shot === "object").slice(0, mediaCount);
   const used = new Set();
@@ -164,13 +193,17 @@ exports.main = async (event = {}) => {
     if (!result || typeof result.script !== "string" || !result.script.trim() || !Array.isArray(result.shots)) {
       return json(502, { error: "invalid_model_result", message: "模型输出缺少脚本或分镜" }, origin);
     }
-    const shots = normalizeShots(result.shots, duration, media.length);
+    const shots = normalizeShotNarrations(normalizeShots(result.shots, duration, media.length), duration);
     if (!shots.length) return json(502, { error: "invalid_model_result", message: "模型没有返回可用镜头" }, origin);
+    const hasCompleteShotNarration = shots.every(shot => String(shot.narration || "").trim());
+    const script = hasCompleteShotNarration
+      ? shots.map(shot => shot.narration).join("")
+      : normalizeNarration(result.script, duration);
     return json(200, {
       success: true,
       provider,
       model,
-      script: normalizeNarration(result.script, duration),
+      script,
       shots
     }, origin);
   } catch (error) {

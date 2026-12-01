@@ -31,12 +31,10 @@ jobs:
           TCB_ENV_ID: ${{ secrets.TCB_ENV_ID }}
           TCB_SECRET_ID: ${{ secrets.TCB_SECRET_ID }}
           TCB_SECRET_KEY: ${{ secrets.TCB_SECRET_KEY }}
-          TTS_API_TOKEN: ${{ secrets.TTS_API_TOKEN }}
         run: |
           test -n "$TCB_ENV_ID"
           test -n "$TCB_SECRET_ID"
           test -n "$TCB_SECRET_KEY"
-          test "${#TTS_API_TOKEN}" -ge 32 || { echo "Add a GitHub Actions secret named TTS_API_TOKEN (at least 32 characters)."; exit 1; }
 
       - name: Install CloudBase CLI
         run: npm install --global @cloudbase/cli
@@ -64,7 +62,6 @@ jobs:
           TCB_ENV_ID: ${{ secrets.TCB_ENV_ID }}
           TCB_SECRET_ID: ${{ secrets.TCB_SECRET_ID }}
           TCB_SECRET_KEY: ${{ secrets.TCB_SECRET_KEY }}
-          TTS_API_TOKEN: ${{ secrets.TTS_API_TOKEN }}
         run: |
           node <<'NODE'
           const fs = require('fs');
@@ -73,12 +70,12 @@ jobs:
             functionRoot: 'backend/cloudbase-tts',
             functions: [{
               name: 'sn-agent-cloudbase-tts',
-              timeout: 30,
+              timeout: 60,
               runtime: 'Nodejs20.19',
               envVariables: {
                 TENCENTCLOUD_SECRET_ID: process.env.TCB_SECRET_ID,
                 TENCENTCLOUD_SECRET_KEY: process.env.TCB_SECRET_KEY,
-                TTS_API_TOKEN: process.env.TTS_API_TOKEN,
+                TTS_API_TOKEN: '',
                 TTS_PUBLIC_PREVIEW: 'true',
                 CORS_ORIGIN: 'https://a674341702-sudo.github.io'
               }

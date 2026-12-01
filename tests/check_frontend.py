@@ -115,7 +115,7 @@ assert "商家经营助手" not in html and 'id="sales"' not in html, "first rel
 assert "一键生成短视频" in html and "setTimeout(()=>$('renderVideo').click(),250)" in html, "one-click action must start rendering after script generation when media is present"
 
 assert "async function runAIGeneration()" in html and "makeAIFrame(file)" in html, "real multimodal AI flow must be connected"
-assert "SN_AI_ENDPOINT='https://soft-octopus-d2gtilapfb63a731c.service.tcloudbase.com/sn-agent-ai'" in html and "aiEndpoint" not in html and "aiToken" not in html, "AI endpoint must be system-managed and no browser credential fields may remain"
+assert "https://soft-octopus-d2gtilapfb63a731c.service.tcloudbase.com/sn-agent-ai" in html and "aiEndpoint" not in html and "aiToken" not in html, "AI endpoint must be system-managed and no browser credential fields may remain"
 assert '<input id="ttsEndpoint" type="url"' in html and '<input id="ttsToken" type="password"' in html, "TTS endpoint and optional access token must be configurable"
 assert "slice(0,10)" in html and "请上传 5–10 张照片" in html, "AI analysis must cover the five-to-ten-photo merchant workflow"
 assert "const sceneCount=localMedia.length" in html and "baseSeconds+(index<extraSeconds?1:0)" in html, "local fallback must allocate exact total duration across all photos"

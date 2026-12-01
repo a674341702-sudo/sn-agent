@@ -170,7 +170,7 @@ exports.main = async (event = {}) => {
       model,
       script: normalizeNarration(result.script, duration),
       shots
-    });
+    }, origin);
   } catch (error) {
     return json(502, { error: "ai_provider_error", message: error.name === "AbortError" ? "模型响应超时，请稍后重试" : String(error.message || error).slice(0, 240) }, origin);
   } finally {

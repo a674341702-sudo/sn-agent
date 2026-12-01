@@ -504,7 +504,7 @@ $('renderVideo').addEventListener('click',async()=>{
    if(asset.kind==='image'){
     const image=asset.image,mode=$('motionMode')?.value||'smart',smartModes=['push','pan','pull','orbit'],motion=mode==='smart'?smartModes[sceneIndex%smartModes.length]:mode;
     let scale=1.12,moveX=0,moveY=0,angle=0;
-    if(motion==='push')scale=1.07+local*.16;
+    if(motion==='push'){const pushProgress=local*local*(3-2*local);scale=1.04+pushProgress*.46;}
     else if(motion==='pull')scale=1.23-local*.16;
     else if(motion==='pan'){scale=1.22;moveX=(local-.5)*width*.13*(sceneIndex%2===0?1:-1);moveY=Math.sin(local*Math.PI)*height*.012;}
     else if(motion==='orbit'){scale=1.19;angle=(local-.5)*.026;moveX=Math.sin(local*Math.PI*2)*width*.018;moveY=Math.cos(local*Math.PI*2)*height*.012;}

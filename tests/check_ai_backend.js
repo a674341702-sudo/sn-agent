@@ -64,7 +64,8 @@ const event = (body, extra = {}) => ({
   assert.equal(response.headers["Access-Control-Allow-Origin"], "https://example.github.io", "successful AI responses must retain the allowed browser origin");
   assert.ok([...result.script].length <= 130, "30-second narration must be capped to a speakable length");
   assert.equal(result.script, result.shots.map(shot => shot.narration).join(""), "displayed script must exactly match the per-shot narration sent to TTS");
-  assert.ok(result.shots.every(shot => shot.narration), "all AI-directed shots must carry narration segments");\n  assert.equal(result.shots[1].narration, "这里 环境 舒适。", "per-shot narration whitespace must be normalized before TTS");
+  assert.ok(result.shots.every(shot => shot.narration), "all AI-directed shots must carry narration segments");
+  assert.equal(result.shots[1].narration, "这里 环境 舒适。", "per-shot narration whitespace must be normalized before TTS");
   assert.equal(requestedUrl, "https://qwen3vl.example/v1/chat/completions", "self-hosted OpenAI-compatible endpoint must be used");
   assert.equal(requestedBody.model, "Qwen3-VL-8B-Instruct", "self-hosted vision model selection must be configurable");\n  assert.equal(requestedBody.enable_thinking, false, "Bailian-compatible calls should disable extra reasoning tokens using the supported parameter");
   assert.equal(result.provider, "Self-hosted OpenAI-compatible model");

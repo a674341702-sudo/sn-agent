@@ -1,4 +1,5 @@
 const assert = require("node:assert/strict");
+process.env.CORS_ORIGIN = "https://example.github.io";
 const { main } = require("../backend/cloudbase-ai/index.js");
 
 const event = (body, extra = {}) => ({

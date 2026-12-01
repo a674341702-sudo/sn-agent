@@ -13,5 +13,5 @@ for secret in ("TCB_ENV_ID", "TCB_SECRET_ID", "TCB_SECRET_KEY", "SN_AI_TOKEN", "
 assert "timeout: 60" in workflow
 assert "SN_AI_BASE_URL" in workflow and "SN_AI_MODEL" in workflow
 assert "SN_AI_API_KEY" not in frontend, "Provider API key must remain server-side"
-assert "SN_AI_TOKEN" in frontend, "Frontend must accept only the separate function bearer token"
+assert "SN_AI_TOKEN" not in frontend and "aiToken" not in frontend and "aiEndpoint" not in frontend, "AI credentials and endpoint must not be exposed in the merchant frontend"
 print("AI CloudBase deployment wiring checks passed")

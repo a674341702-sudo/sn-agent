@@ -138,3 +138,15 @@ assert "细节与特色展示" in html and "真实体验与到店指引" in html
 assert "ttsToken?{'Authorization':'Bearer '+ttsToken}" in html, "TTS must send its configured token instead of an undefined variable"
 
 assert html.index("id=\"previewMusic\"") < html.index("id=\"generateTts\""), "music and AI voice preview controls should be grouped in one vertical stack"
+
+# The production AI endpoint must be deployable without placing provider keys in the browser.
+ai_server = Path("backend/cloudbase-ai/server.js")
+ai_bootstrap = Path("backend/cloudbase-ai/scf_bootstrap")
+ai_workflow = Path(".github/workflows/deploy-ai-cloudbase.yml")
+assert ai_server.exists() and ai_bootstrap.exists() and ai_workflow.exists(), "AI HTTP function needs a server entrypoint, bootstrap and deploy workflow"
+assert "MAX_BODY_BYTES = 16 * 1024 * 1024" in ai_server.read_text(encoding="utf-8"), "AI HTTP server must enforce an explicit request body limit"
+workflow_text = ai_workflow.read_text(encoding="utf-8")
+for secret in ["TCB_ENV_ID", "TCB_SECRET_ID", "TCB_SECRET_KEY", "SN_AI_TOKEN", "SN_AI_API_KEY"]:
+    assert "secrets." + secret in workflow_text, f"AI deployment must source {secret} from GitHub Actions secrets"
+assert "timeout: 60" in workflow_text and "SN_AI_BASE_URL" in workflow_text and "SN_AI_MODEL" in workflow_text, "AI function deployment must configure timeout and model endpoint"
+assert "SN_AI_API_KEY" not in Path("index.html").read_text(encoding="utf-8"), "provider API key must never be exposed in the frontend"

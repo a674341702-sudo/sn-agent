@@ -1,0 +1,17 @@
+from pathlib import Path
+
+server = Path("backend/cloudbase-ai/server.js").read_text(encoding="utf-8")
+bootstrap = Path("backend/cloudbase-ai/scf_bootstrap").read_text(encoding="utf-8")
+workflow = Path(".github/workflows/deploy-ai-cloudbase.yml").read_text(encoding="utf-8")
+frontend = Path("index.html").read_text(encoding="utf-8")
+
+assert "MAX_BODY_BYTES = 16 * 1024 * 1024" in server
+assert 'server.listen(9000, "0.0.0.0")' in server
+assert 'exec node server.js' in bootstrap
+for secret in ("TCB_ENV_ID", "TCB_SECRET_ID", "TCB_SECRET_KEY", "SN_AI_TOKEN", "SN_AI_API_KEY"):
+    assert "secrets." + secret in workflow, f"Missing GitHub Actions secret binding: {secret}"
+assert "timeout: 60" in workflow
+assert "SN_AI_BASE_URL" in workflow and "SN_AI_MODEL" in workflow
+assert "SN_AI_API_KEY" not in frontend, "Provider API key must remain server-side"
+assert "SN_AI_TOKEN" in frontend, "Frontend must accept only the separate function bearer token"
+print("AI CloudBase deployment wiring checks passed")

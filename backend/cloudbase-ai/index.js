@@ -45,7 +45,7 @@ function normalizeNarration(input, duration) {
 }
 
 function fitNarrationText(input, limit) {
-  const source = String(input || "").replace(/\\s+/g, " ").trim();
+  const source = String(input || "").replace(/\s+/g, " ").trim();
   if ([...source].length <= limit) return source;
   const sentences = source.match(/[^。！？!?；;]+[。！？!?；;]?/g) || [source];
   let output = "";
@@ -178,7 +178,7 @@ exports.main = async (event = {}) => {
         messages: [{ role: "user", content }],
         temperature: 0.6,
         max_tokens: 2600,
-        thinking: { type: "disabled" }
+        enable_thinking: false
       }),
       signal: controller.signal
     });

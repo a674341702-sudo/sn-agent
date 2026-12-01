@@ -1,45 +1,61 @@
-# SN 智能短视频：真正 AI 脚本与素材理解（CloudBase）
+# CloudBase AI Director Adapter
 
-本函数通过腾讯云 TokenHub 的 OpenAI 兼容接口调用混元 Hy4 Flash。它会把商家文字和最多 6 张图片/视频抽帧发给多模态模型，返回真实模型生成的中文旁白/字幕脚本和逐镜头分镜 JSON。
+This function accepts 5–10 compressed image data URLs from the SN frontend, forwards them to an OpenAI-compatible vision-language model, and returns a Chinese narration script plus one unique shot per image.
 
-## 免费与费用保护
-- TokenHub 新人体验包当前包含多模态理解模型 100 万 Tokens，具体模型、有效期和剩余额度以控制台为准。
-- 官方规则：免费体验额度耗尽后，如果未开启后付费，服务自动停止。**不要开启后付费**。
-- 选择模型 `hy4-flash`；免费体验包需在 TokenHub 控制台手动领取。
-- 模型与免费额度政策可能变化；先在控制台确认显示“免费额度”，再上线使用。
-- 函数不会自动切换到收费模型，也不会把失败伪装成模板生成。
+## Environment variables
 
-## 部署（需用户自己的腾讯云 CloudBase）
-1. 创建 Node.js 20 HTTP 云函数，使用本目录文件。
-2. 不需要第三方 npm 依赖（Node.js 20 内置 fetch）。
-3. 设置环境变量：
-   - `TOKENHUB_API_KEY`：TokenHub API Key（只放云函数环境变量）
-   - `SN_AI_TOKEN`：自定义随机长口令，供 SN 页面调用函数
-   - `TOKENHUB_BASE_URL`：可不填，默认 `https://tokenhub.tencentmaas.com/v1`
-   - `TOKENHUB_MODEL`：可不填，默认 `hy4-flash`
-   - `CORS_ORIGIN`：建议填 `https://a674341702-sudo.github.io`
-4. HTTP 触发器使用 POST，记录 HTTPS 函数地址。
-5. 在 SN「AI 素材理解与脚本」区域填写函数 HTTPS 地址和 SN_AI_TOKEN。
+Set these only in the CloudBase function environment, never in GitHub Pages or browser code:
 
-## 接口
-POST JSON：
-```json
-{
-  "shop":"门店名",
-  "industry":"餐饮美食",
-  "selling":"主推产品与卖点",
-  "audience":"目标客户",
-  "action":"欢迎到店体验",
-  "requirements":"不要虚构价格",
-  "duration":30,
-  "media":[{"name":"门店照片.jpg","dataUrl":"data:image/jpeg;base64,..."}]
-}
+| Variable | Required | Description |
+|---|---|---|
+| `SN_AI_TOKEN` | Yes | Random secret used by the SN frontend to authenticate to this function |
+| `SN_AI_BASE_URL` | Yes for self-hosted model | OpenAI-compatible base URL, e.g. `https://your-model-host.example/v1` |
+| `SN_AI_API_KEY` | Yes for protected model endpoint | API key for the model server |
+| `SN_AI_MODEL` | Yes | Model ID exposed by the serving endpoint |
+| `SN_AI_PROVIDER` | Optional | Friendly provider label in the UI |
+| `CORS_ORIGIN` | Recommended | Exact allowed SN Pages origin |
+
+The code retains legacy `TOKENHUB_API_KEY`, `TOKENHUB_BASE_URL`, and `TOKENHUB_MODEL` environment variables as compatibility fallbacks. The default TokenHub URL is not a free/self-hosted guarantee.
+
+## Recommended vision model setup
+
+Qwen3-VL is the selected open-source vision-language model. The official project recommends vLLM >= 0.11.0 for serving and exposes an OpenAI-style API.
+
+Start with a smaller Instruct checkpoint compatible with the available GPU, for example:
+
+```bash
+pip install -U "vllm>=0.11.0" qwen-vl-utils==0.0.14
+vllm serve Qwen/Qwen3-VL-4B-Instruct --host 0.0.0.0 --port 8000
 ```
-函数限制最多 6 张图片帧，每帧约 1.3MB 以下；图片在请求中临时转发给模型，不写入函数存储。视频由网页在本机抽取少量帧，不上传完整视频。
 
-## 安全
-- TokenHub API Key 只保存在 CloudBase 环境变量，绝不可写进前端或 GitHub。
-- SN_AI_TOKEN 只作为前端到自有函数的访问口令；建议定期更换。
-- 函数只允许图片 data URL，不接收任意 URL，避免 SSRF。
-- 本函数没有数据库，不保存素材或生成记录。
-- 代码已提交不代表云函数已经部署；需要部署并配置密钥后才是真正 AI。
+Then configure CloudBase:
+
+```text
+SN_AI_BASE_URL=https://your-secure-model-host.example/v1
+SN_AI_MODEL=Qwen/Qwen3-VL-4B-Instruct
+SN_AI_API_KEY=<server-side-model-api-key>
+SN_AI_PROVIDER=Qwen3-VL
+SN_AI_TOKEN=<a-separate-long-random-SN-function-token>
+CORS_ORIGIN=https://a674341702-sudo.github.io
+```
+
+The model server must accept multimodal OpenAI Chat Completions content with `text` and `image_url` items. Verify this exact request format against the chosen vLLM version before connecting the production frontend.
+
+## Request/response contract
+
+Request fields: `shop`, `industry`, `selling`, `audience`, `action`, `requirements`, `duration` (30/45/60), and `media[]` where each media item has `name` and a JPEG/PNG/WebP `dataUrl`.
+
+Response fields:
+- `success`, `provider`, `model`
+- `script`: Chinese narration text
+- `shots[]`: `title`, `visual`, `caption`, `seconds`, `assetIndex`
+
+The backend normalizer forces the first uploaded photo to be the opening shot, maps every uploaded image exactly once, and allocates an exact total duration.
+
+## Security
+
+- Do not commit API keys or SN tokens.
+- Put model API credentials only in CloudBase environment variables.
+- Use HTTPS, an exact CORS allowlist, request limits and rate limiting at the public gateway.
+- Keep the SN function token separate from the model API key.
+- Review provider and model license terms before commercial use.

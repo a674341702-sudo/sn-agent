@@ -45,7 +45,7 @@ function normalizeNarration(input, duration) {
 }
 
 function fitNarrationText(input, limit) {
-  const source = String(input || "").replace(/\\s+/g, " ").trim();
+  const source = String(input || "").replace(/\s+/g, " ").trim();
   if ([...source].length <= limit) return source;
   const sentences = source.match(/[^。！？!?；;]+[。！？!?；;]?/g) || [source];
   let output = "";

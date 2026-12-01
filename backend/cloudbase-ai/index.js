@@ -178,7 +178,7 @@ exports.main = async (event = {}) => {
         messages: [{ role: "user", content }],
         temperature: 0.6,
         max_tokens: 2600,
-        thinking: { type: "disabled" }
+        enable_thinking: false
       }),
       signal: controller.signal
     });

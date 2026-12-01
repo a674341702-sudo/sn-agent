@@ -31,7 +31,7 @@ function parseModelJson(content) {
 
 function normalizeNarration(input, duration) {
   const limit = duration === 30 ? 130 : duration === 45 ? 190 : 250;
-  const source = String(input || "").replace(/\\s+/g, " ").trim();
+  const source = String(input || "").replace(/\s+/g, " ").trim();
   if ([...source].length <= limit) return source;
   const sentences = source.match(/[^。！？!?；;]+[。！？!?；;]?/g) || [source];
   let output = "";

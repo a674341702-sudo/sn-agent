@@ -395,6 +395,7 @@ function findMusicHighlightStart(buffer){
  return Math.min(duration-windowSeconds,Math.max(0,best*.25));
 }
 async function previewSelectedMusic(){
+ $('ttsPreview').pause();
  const status=$('musicPreviewStatus'),player=$('musicPreview'),preset=$('musicPreset').value,path=resolveMusicPath(preset,$('industry').value);
  if(!path){status.textContent='已选择不需要音乐。';player.pause();player.removeAttribute('src');player.style.display='none';return}
  player.pause();player.src=path;player.loop=false;player.style.display='block';player.load();
@@ -425,6 +426,7 @@ function encodeWav(audioBuffer){
  return new Blob([buffer],{type:'audio/wav'});
 }
 async function generateTtsAudio(){
+ $('musicPreview').pause();$('musicPreviewStatus').textContent='已暂停背景音乐，正在试听AI人声。';
  const endpoint='https://soft-octopus-d2gtilapfb63a731c.service.tcloudbase.com/sn-agent-tts',text=$('editableCopy').value.trim()||$('copyResult').textContent.replace(/^【[^】]+】\\n?/,'').trim(),status=$('ttsStatus'),button=$('generateTts');
  if(!endpoint.toLowerCase().startsWith('https://')){status.textContent='云函数地址必须使用 HTTPS。';return}
  if(!text){status.textContent='请先生成营销文案。';return}
@@ -446,7 +448,7 @@ async function generateTtsAudio(){
   const pauseFrames=Math.round(sampleRate*.16),totalFrames=decoded.reduce((sum,buffer)=>sum+buffer.length,0)+pauseFrames*Math.max(0,decoded.length-1),merged=audioContext.createBuffer(channels,totalFrames,sampleRate);let cursor=0;
   for(let part=0;part<decoded.length;part++){const buffer=decoded[part];for(let channel=0;channel<channels;channel++){const source=buffer.getChannelData(Math.min(channel,buffer.numberOfChannels-1));merged.getChannelData(channel).set(source,cursor)}cursor+=buffer.length+(part<decoded.length-1?pauseFrames:0)}
   const file=new File([encodeWav(merged)],'SN-中文AI配音.wav',{type:'audio/wav'}),transfer=new DataTransfer();transfer.items.add(file);$('voiceAudio').files=transfer.files;
-  if(window.snTtsPreviewUrl)URL.revokeObjectURL(window.snTtsPreviewUrl);window.snTtsPreviewUrl=URL.createObjectURL(file);$('ttsPreview').src=window.snTtsPreviewUrl;$('ttsPreview').classList.remove('hidden');
+  if(window.snTtsPreviewUrl)URL.revokeObjectURL(window.snTtsPreviewUrl);window.snTtsPreviewUrl=URL.createObjectURL(file);$('ttsPreview').src=window.snTtsPreviewUrl;$('ttsPreview').classList.remove('hidden');await $('ttsPreview').play();
   status.textContent='中文AI配音生成成功：'+parts.length+'段已合并为完整旁白，并自动加入视频人声音轨。请先试听，再导出视频。';
  }catch(error){const reason=String(error.message||'');const friendly=reason==='unauthorized'?'调用口令不正确，请核对 TTS_API_TOKEN。':reason==='origin_not_allowed'?'当前网页域名未加入云函数 CORS_ORIGIN 白名单。':reason==='rate_limited'?'生成请求太频繁，请等一分钟后再试。':reason==='tts_not_configured'||reason==='tts_token_not_configured'?'云函数尚未配置完整，请检查腾讯云密钥和调用口令。':reason==='unsupported_voice'?'当前音色暂不受支持，请换一个音色。':reason;status.textContent='配音失败：'+(friendly||'请检查云函数地址、网络和服务配置');}
  finally{if(audioContext)await audioContext.close().catch(()=>{});button.disabled=false;button.textContent='生成中文AI配音';}

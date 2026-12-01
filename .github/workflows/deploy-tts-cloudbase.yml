@@ -64,5 +64,6 @@ jobs:
             --env "TENCENTCLOUD_SECRET_KEY=$TCB_SECRET_KEY" \
             --env "TTS_API_TOKEN=" \
             --env "TTS_PUBLIC_PREVIEW=true" \
-            --env "CORS_ORIGIN=https://a674341702-sudo.github.io"
+            --env "CORS_ORIGIN=https://a674341702-sudo.github.io" \
+            --env-mode merge --yes
           echo "Configuration command completed."

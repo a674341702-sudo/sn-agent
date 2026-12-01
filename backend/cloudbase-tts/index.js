@@ -110,8 +110,8 @@ exports.main = async (event) => {
   while (recentCalls.length && now - recentCalls[0] > 60000) recentCalls.shift();
   if (recentCalls.length >= 12) return json(429, { error: "rate_limited", retryAfterSeconds: 60 }, origin);
   recentCalls.push(now);
-  if (!process.env.TENCENTCLOUD_SECRET_ID || !process.env.TENCENTCLOUD_SECRET_KEY) {
-    return json(503, { error: "tts_not_configured", message: "请在云函数环境变量中配置腾讯云密钥" }, origin);
+  if (!process.env.COSYVOICE_API_URL && (!process.env.TENCENTCLOUD_SECRET_ID || !process.env.TENCENTCLOUD_SECRET_KEY)) {
+    return json(503, { error: "tts_not_configured", message: "请配置 CosyVoice 服务地址，或配置腾讯云 TTS 密钥" }, origin);
   }
   try {
     if (process.env.COSYVOICE_API_URL) {

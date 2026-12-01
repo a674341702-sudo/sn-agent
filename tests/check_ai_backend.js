@@ -11,6 +11,9 @@ const event = (body, extra = {}) => ({
 (async () => {
   process.env.SN_AI_TOKEN = "test-token";
   process.env.TOKENHUB_API_KEY = "test-api-key";
+  process.env.SN_AI_API_KEY = "self-hosted-test-key";
+  process.env.SN_AI_BASE_URL = "https://qwen3vl.example/v1";
+  process.env.SN_AI_MODEL = "Qwen3-VL-8B-Instruct";
   process.env.CORS_ORIGIN = "https://example.github.io";
 
   let response = await main({ httpMethod: "OPTIONS" });
@@ -29,23 +32,31 @@ const event = (body, extra = {}) => ({
     shop: "测试门店", industry: "餐饮美食", duration: 30,
     media: Array.from({ length: 5 }, (_, index) => ({ name: "shop-" + index + ".jpg", dataUrl: "data:image/jpeg;base64,AAAA" }))
   };
-  global.fetch = async () => ({
-    ok: true, status: 200,
-    json: async () => ({ choices: [{ message: { content: JSON.stringify({
-      script: "欢迎到店体验",
-      shots: [
-        { title: "开场", visual: "门头", caption: "欢迎", seconds: 10, assetIndex: 4 },
-        { title: "环境", visual: "店内", caption: "环境", seconds: 5, assetIndex: 4 },
-        { title: "产品", visual: "菜品", caption: "招牌", seconds: 5, assetIndex: 99 },
-        { title: "细节", visual: "细节", caption: "品质", seconds: 5, assetIndex: 2 },
-        { title: "结尾", visual: "门店", caption: "到店", seconds: 5, assetIndex: 1 }
-      ]
-    }) } }] })
-  });
+  let requestedUrl = "", requestedBody = null;
+  global.fetch = async (url, options) => {
+    requestedUrl = url;
+    requestedBody = JSON.parse(options.body);
+    return {
+      ok: true, status: 200,
+      json: async () => ({ choices: [{ message: { content: JSON.stringify({
+        script: "欢迎到店体验",
+        shots: [
+          { title: "开场", visual: "门头", caption: "欢迎", seconds: 10, assetIndex: 4 },
+          { title: "环境", visual: "店内", caption: "环境", seconds: 5, assetIndex: 4 },
+          { title: "产品", visual: "菜品", caption: "招牌", seconds: 5, assetIndex: 99 },
+          { title: "细节", visual: "细节", caption: "品质", seconds: 5, assetIndex: 2 },
+          { title: "结尾", visual: "门店", caption: "到店", seconds: 5, assetIndex: 1 }
+        ]
+      }) } }] })
+    };
+  };
   response = await main(event(validBody));
   assert.equal(response.statusCode, 200, "valid model response should pass");
   const result = JSON.parse(response.body);
   assert.equal(result.success, true);
+  assert.equal(requestedUrl, "https://qwen3vl.example/v1/chat/completions", "self-hosted OpenAI-compatible endpoint must be used");
+  assert.equal(requestedBody.model, "Qwen3-VL-8B-Instruct", "self-hosted vision model selection must be configurable");
+  assert.equal(result.provider, "Self-hosted OpenAI-compatible model");
   assert.equal(result.shots.length, 5, "all five merchant photos must receive a shot");
   assert.equal(result.shots.reduce((sum, shot) => sum + shot.seconds, 0), 30, "shot durations must exactly match video duration");
   assert.equal(result.shots[0].assetIndex, 0, "the first uploaded storefront photo must be the opening shot");

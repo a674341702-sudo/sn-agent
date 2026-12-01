@@ -26,17 +26,19 @@ const event = (body, extra = {}) => ({
   assert.equal(response.statusCode, 400, "remote image URLs must be rejected");
 
   const validBody = {
-    shop: "测试门店", industry: "餐饮美食", duration: 15,
-    media: [{ name: "shop.jpg", dataUrl: "data:image/jpeg;base64,AAAA" }]
+    shop: "测试门店", industry: "餐饮美食", duration: 30,
+    media: Array.from({ length: 5 }, (_, index) => ({ name: "shop-" + index + ".jpg", dataUrl: "data:image/jpeg;base64,AAAA" }))
   };
   global.fetch = async () => ({
     ok: true, status: 200,
     json: async () => ({ choices: [{ message: { content: JSON.stringify({
       script: "欢迎到店体验",
       shots: [
-        { title: "开场", visual: "门头", caption: "欢迎", seconds: 9, assetIndex: 0 },
-        { title: "细节", visual: "菜品", caption: "现做", seconds: 2, assetIndex: 99 },
-        { title: "结尾", visual: "店内", caption: "到店", seconds: 4, assetIndex: 0 }
+        { title: "开场", visual: "门头", caption: "欢迎", seconds: 10, assetIndex: 4 },
+        { title: "环境", visual: "店内", caption: "环境", seconds: 5, assetIndex: 4 },
+        { title: "产品", visual: "菜品", caption: "招牌", seconds: 5, assetIndex: 99 },
+        { title: "细节", visual: "细节", caption: "品质", seconds: 5, assetIndex: 2 },
+        { title: "结尾", visual: "门店", caption: "到店", seconds: 5, assetIndex: 1 }
       ]
     }) } }] })
   });
@@ -44,10 +46,12 @@ const event = (body, extra = {}) => ({
   assert.equal(response.statusCode, 200, "valid model response should pass");
   const result = JSON.parse(response.body);
   assert.equal(result.success, true);
-  assert.equal(result.shots.reduce((sum, shot) => sum + shot.seconds, 0), 15, "shot durations must exactly match video duration");
+  assert.equal(result.shots.length, 5, "all five merchant photos must receive a shot");
+  assert.equal(result.shots.reduce((sum, shot) => sum + shot.seconds, 0), 30, "shot durations must exactly match video duration");
+  assert.equal(result.shots[0].assetIndex, 0, "the first uploaded storefront photo must be the opening shot");
+  assert.deepEqual([...new Set(result.shots.map(shot => shot.assetIndex))].sort(), [0, 1, 2, 3, 4], "every uploaded photo must be used exactly once");
   assert.ok(result.shots.every(shot => Number.isInteger(shot.seconds) && shot.seconds >= 1), "all shot durations must be positive integers");
-  assert.equal(result.shots[1].assetIndex, null, "out-of-range asset indexes must be discarded");
-  assert.equal(result.shots[0].assetIndex, 0);
+  assert.ok(result.shots.every(shot => Number.isInteger(shot.assetIndex)), "all shots must map to an uploaded asset");
 
   global.fetch = async () => ({ ok: false, status: 429, json: async () => ({ error: { message: "rate limited" } }) });
   response = await main(event(validBody));

@@ -568,6 +568,27 @@ function inferSceneMotion(shot,index){
  if(/客房|房间|卧室|房型|房内/.test(description))return 'pan';
  return ['push','pan','push','pull'][index%4];
 }
+function drawPromoAsset(context,asset,shot,sceneIndex,local,width,height,opacity=1){
+ context.save();context.globalAlpha=Math.max(0,Math.min(1,opacity));
+ if(asset.kind==='image'){
+  const image=asset.image,mode=$('motionMode')?.value||'smart',motion=mode==='smart'?inferSceneMotion(shot||{},sceneIndex):mode;
+  let scale=1.16,moveX=0,moveY=0,angle=0;
+  const t=Math.max(0,Math.min(1,local)),smooth=t*t*t*(t*(t*6-15)+10),drift=Math.sin(t*Math.PI);
+  if(motion==='push'){scale=1.08+smooth*.20;moveY=-smooth*height*.010;}
+  else if(motion==='pull')scale=1.28-smooth*.20;
+  else if(motion==='pan'){scale=1.24;moveX=(t-.5)*width*.16*(sceneIndex%2===0?1:-1);moveY=drift*height*.012;}
+  else if(motion==='orbit'){scale=1.24;angle=(t-.5)*.020;moveX=Math.sin(t*Math.PI*2)*width*.016;moveY=Math.cos(t*Math.PI*2)*height*.012;}
+  else if(motion==='none')scale=1.02;
+  const ratio=Math.max(width/image.width,height/image.height)*scale,drawWidth=image.width*ratio,drawHeight=image.height*ratio;
+  context.translate(width/2+moveX,height/2+moveY);if(angle)context.rotate(angle);
+  context.drawImage(image,-drawWidth/2,-drawHeight/2,drawWidth,drawHeight);
+ }else{
+  const video=asset.video;
+  if(video.readyState>=2){const ratio=Math.max(width/video.videoWidth,height/video.videoHeight),drawWidth=video.videoWidth*ratio,drawHeight=video.videoHeight*ratio;context.drawImage(video,(width-drawWidth)/2,(height-drawHeight)/2,drawWidth,drawHeight)}
+  else{context.fillStyle='#24364c';context.fillRect(0,0,width,height);context.fillStyle='#fff';context.font='24px system-ui';context.fillText('正在读取视频画面…',42,height/2)}
+ }
+ context.restore();
+}
 $('renderVideo').addEventListener('click',async()=>{
  const status=$('renderStatus'),button=$('renderVideo'),files=assetQueues[activeAssetQueue].filter(file=>file.type.startsWith('image/')||file.type.startsWith('video/')).slice(0,10);
  if(!files.length){status.textContent='请先在当前模式上传至少一张照片或视频。';return}
@@ -600,10 +621,10 @@ $('renderVideo').addEventListener('click',async()=>{
    audioTracks=destination.stream.getAudioTracks();if(music)music.start(0,music.startOffset||0);if(voice)voice.start(0);
   }
   mediaStream=new MediaStream([...videoStream.getVideoTracks(),...audioTracks]);
-  const mimeCandidates=['video/webm;codecs=vp8,opus','video/webm;codecs=vp8','video/webm;codecs=vp9,opus','video/webm'];const mimeType=typeof MediaRecorder.isTypeSupported==='function'?mimeCandidates.find(type=>MediaRecorder.isTypeSupported(type)):'';let recorder;try{recorder=new MediaRecorder(mediaStream,mimeType?{mimeType,videoBitsPerSecond:1800000,audioBitsPerSecond:128000}:{videoBitsPerSecond:1800000,audioBitsPerSecond:128000})}catch(firstError){try{recorder=new MediaRecorder(mediaStream)}catch(_){throw new Error('手机浏览器无法启动视频编码器，请更新Chrome后重试')}}const outputMimeType=recorder.mimeType||mimeType||'video/webm',chunks=[];
+  const mimeCandidates=['video/mp4;codecs="avc1.42E01E,mp4a.40.2"','video/mp4','video/webm;codecs=vp8,opus','video/webm;codecs=vp8','video/webm;codecs=vp9,opus','video/webm'];const mimeType=typeof MediaRecorder.isTypeSupported==='function'?mimeCandidates.find(type=>MediaRecorder.isTypeSupported(type)):'';let recorder;try{recorder=new MediaRecorder(mediaStream,mimeType?{mimeType,videoBitsPerSecond:1800000,audioBitsPerSecond:128000}:{videoBitsPerSecond:1800000,audioBitsPerSecond:128000})}catch(firstError){try{recorder=new MediaRecorder(mediaStream)}catch(_){throw new Error('手机浏览器无法启动视频编码器，请更新Chrome后重试')}}const outputMimeType=recorder.mimeType||mimeType||'video/webm',chunks=[];
   const recordingDone=new Promise((resolve,reject)=>{recorder.ondataavailable=event=>{if(event.data&&event.data.size)chunks.push(event.data)};recorder.onerror=()=>reject(new Error('浏览器录制失败'));recorder.onstop=resolve});
   recorder.start(500);const started=performance.now(),frameDuration=1000/25;let lastProgressUpdate=0;
-  await new Promise(resolve=>{let activeIndex=-1;function draw(now){
+  await new Promise(resolve=>{let activeIndex=-1,activeSceneIndex=-1,previousSceneIndex=-1,previousAssetIndex=-1,sceneTransitionStart=0;function draw(now){
    const elapsedMs=Math.max(0,performance.now()-started),progress=Math.max(0,Math.min(1,elapsedMs/Math.max(1000,Number(duration)||30000))),elapsedSeconds=progress*(duration/1000);if(now-lastProgressUpdate>900){status.textContent='正在合成视频：'+Math.floor(progress*100)+'%（请保持页面打开）';lastProgressUpdate=now;}
    let sceneIndex=0,sceneStart=0,sceneDuration=duration/1000;
    if(generatedShotPlan.length){
@@ -611,25 +632,15 @@ $('renderVideo').addEventListener('click',async()=>{
     for(let i=0;i<generatedShotPlan.length;i++){const next=accumulated+generatedShotPlan[i].seconds;if(elapsedSeconds<next||i===generatedShotPlan.length-1){sceneIndex=i;sceneStart=accumulated;sceneDuration=generatedShotPlan[i].seconds;break}accumulated=next}
    }else sceneIndex=Math.min(captions.length-1,Math.floor(progress*captions.length));
    const assetProgress=progress*imageRefs.length,fallbackIndex=Math.min(imageRefs.length-1,Math.floor(assetProgress)),index=generatedShotPlan.length&&generatedShotPlan[sceneIndex].assetIndex!=null?Math.min(imageRefs.length-1,Math.max(0,Number(generatedShotPlan[sceneIndex].assetIndex)||0)):fallbackIndex,local=generatedShotPlan.length&&generatedShotPlan[sceneIndex].assetIndex!=null?Math.min(1,Math.max(0,(elapsedSeconds-sceneStart)/Math.max(1,sceneDuration))):assetProgress-fallbackIndex,asset=imageRefs[index];
+   if(sceneIndex!==activeSceneIndex){previousSceneIndex=activeSceneIndex;previousAssetIndex=activeIndex;activeSceneIndex=sceneIndex;sceneTransitionStart=performance.now();}
    if(index!==activeIndex){if(activeIndex>=0&&imageRefs[activeIndex].kind==='video')imageRefs[activeIndex].video.pause();activeIndex=index;if(asset.kind==='video'){asset.video.currentTime=0;asset.video.play().catch(()=>{});}}
    context.fillStyle='#101827';context.fillRect(0,0,width,height);
-   if(asset.kind==='image'){
-    const image=asset.image,mode=$('motionMode')?.value||'smart',plannedShot=generatedShotPlan[sceneIndex]||{},motion=mode==='smart'?inferSceneMotion(plannedShot,sceneIndex):mode;
-    let scale=1.16,moveX=0,moveY=0,angle=0;
-    const t=Math.max(0,Math.min(1,local)),smooth=t*t*t*(t*(t*6-15)+10),drift=Math.sin(t*Math.PI);
-    if(motion==='push'){scale=1.08+smooth*.20;moveY=-smooth*height*.010;}
-    else if(motion==='pull')scale=1.28-smooth*.20;
-    else if(motion==='pan'){scale=1.24;moveX=(t-.5)*width*.16*(sceneIndex%2===0?1:-1);moveY=drift*height*.012;}
-    else if(motion==='orbit'){scale=1.24;angle=(t-.5)*.020;moveX=Math.sin(t*Math.PI*2)*width*.016;moveY=Math.cos(t*Math.PI*2)*height*.012;}
-    else if(motion==='none')scale=1.02;
-    const ratio=Math.max(width/image.width,height/image.height)*scale,drawWidth=image.width*ratio,drawHeight=image.height*ratio;
-    context.save();context.translate(width/2+moveX,height/2+moveY);if(angle)context.rotate(angle);
-    context.drawImage(image,-drawWidth/2,-drawHeight/2,drawWidth,drawHeight);context.restore();
-   }else{
-    const video=asset.video;
-    if(video.readyState>=2){const ratio=Math.max(width/video.videoWidth,height/video.videoHeight),drawWidth=video.videoWidth*ratio,drawHeight=video.videoHeight*ratio;context.drawImage(video,(width-drawWidth)/2,(height-drawHeight)/2,drawWidth,drawHeight)}
-    else{context.fillStyle='#24364c';context.fillRect(0,0,width,height);context.fillStyle='#fff';context.font='24px system-ui';context.fillText('正在读取视频画面…',42,height/2)}
+   const transitionProgress=previousAssetIndex>=0?Math.min(1,Math.max(0,(performance.now()-sceneTransitionStart)/520)):1;
+   if(transitionProgress<1){
+    const previousAsset=imageRefs[previousAssetIndex],previousShot=generatedShotPlan[previousSceneIndex]||{};
+    drawPromoAsset(context,previousAsset,previousShot,previousSceneIndex,1,width,height,1-transitionProgress);
    }
+   drawPromoAsset(context,asset,generatedShotPlan[sceneIndex]||{},sceneIndex,local,width,height,transitionProgress);
    const gradient=context.createLinearGradient(0,height*.58,0,height);gradient.addColorStop(0,'rgba(0,0,0,0)');gradient.addColorStop(1,'rgba(0,0,0,.84)');context.fillStyle=gradient;context.fillRect(0,0,width,height);
    context.fillStyle='#fff';context.textAlign='left';context.shadowColor='rgba(0,0,0,.5)';context.shadowBlur=7;context.font='bold 34px system-ui,"Microsoft YaHei",sans-serif';context.fillText(brand.slice(0,22),42,height-210);
    const plannedCaption=generatedShotPlan.length?(generatedShotPlan[sceneIndex].caption||generatedShotPlan[sceneIndex].title):(captions[sceneIndex]||'欢迎到店体验'),assetNote=assetDescriptions.get(asset.file),caption=assetNote&&sceneIndex!==generatedShotPlan.length-1?assetNote:plannedCaption;context.font='bold 27px system-ui,"Microsoft YaHei",sans-serif';let line='',y=height-150;
@@ -637,7 +648,7 @@ $('renderVideo').addEventListener('click',async()=>{
    if(progress>=1){resolve();return}setTimeout(()=>requestAnimationFrame(draw),Math.max(0,frameDuration-(performance.now()-now)));
   }requestAnimationFrame(draw)});
   recorder.stop();await recordingDone;if(!chunks.length)throw new Error('浏览器没有输出视频数据，请减少素材或更新Chrome后重试');const blob=new Blob(chunks,{type:outputMimeType});if(!blob.size)throw new Error('导出文件为空，请重试');const url=URL.createObjectURL(blob);
-  $('renderPreview').src=url;$('renderPreview').classList.remove('hidden');$('downloadVideo').href=url;$('downloadVideo').download='SN-'+(brand.replace(/[\\/:*?"<>|]/g,'').slice(0,20)||'商家宣传')+'.webm';$('downloadVideo').classList.remove('hidden');
+  $('renderPreview').src=url;$('renderPreview').classList.remove('hidden');$('downloadVideo').href=url;$('downloadVideo').download='SN-'+(brand.replace(/[\\/:*?"<>|]/g,'').slice(0,20)||'商家宣传')+(outputMimeType.includes('mp4')?'.mp4':'.webm');$('downloadVideo').classList.remove('hidden');
   status.textContent='制作完成：'+outputMimeType+' '+(blob.size/1024/1024).toFixed(1)+' MB；已处理'+files.length+'个素材（视频原声暂不混入）；'+(voiceFile?'已混入旁白':'未配置AI旁白')+'；'+(musicFile?($('musicAudio').files[0]?'已混入上传的背景音乐':'已混入所选授权背景音乐'):'未加载背景音乐')+'。';
  }catch(error){status.textContent='制作失败：'+(error&&error.message?error.message:'未知错误')}
  finally{imageRefs.forEach(item=>{if(item.kind==='video')item.video.pause();URL.revokeObjectURL(item.url)});if(mediaStream)mediaStream.getTracks().forEach(track=>track.stop());if(audioContext)await audioContext.close().catch(()=>{});button.disabled=false;button.textContent='重新生成视频'}

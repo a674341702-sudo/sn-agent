@@ -66,9 +66,11 @@ assert "await generateTtsAudio({required:true})" in html and "中文配音服务
 assert "assetProgress=progress*imageRefs.length" in html, "all selected media assets must be distributed across the timeline"
 assert "activeAssetQueue='remakeAssets'" in html and "id=\"renderRemakeVideo\"" in html, "remake mode must connect its own assets and export action"
 assert "document.querySelector('.tab[data-tab=\"create\"]').click()" in html, "remake export must expose the shared render status and download controls"
-assert "sn-agent-shell-v46" in Path("sw.js").read_text(encoding="utf-8"), "PWA cache must be bumped after UI changes"
+assert "sn-agent-shell-v47" in Path("sw.js").read_text(encoding="utf-8"), "PWA cache must be bumped after UI changes"
 assert "smooth=t*t*t*(t*(t*6-15)+10)" in html, "camera motion must retain smooth easing"
-assert "smooth=t*t*t*(t*(t*6-15)+10)" in html and "function inferSceneMotion(shot,index)" in html and "motion=mode==='smart'?inferSceneMotion(plannedShot,sceneIndex):mode" in html, "smart camera motion must be selected from each AI storyboard scene"
+assert "smooth=t*t*t*(t*(t*6-15)+10)" in html and "function inferSceneMotion(shot,index)" in html and "motion=mode==='smart'?inferSceneMotion(shot||{},sceneIndex):mode" in html, "smart camera motion must be selected from each AI storyboard scene"
+assert "function drawPromoAsset(context,asset,shot,sceneIndex,local,width,height,opacity=1)" in html and "sceneTransitionStart=performance.now()" in html and "/520" in html, "renderer must crossfade between consecutive AI-directed scenes"
+assert "video/mp4;codecs=" in html and "outputMimeType.includes('mp4')?'.mp4':'.webm'" in html, "export must prefer supported MP4 recording and use the matching file extension"
 assert "scale=1.08+smooth*.20" in html and "scale=1.28-smooth*.20" in html and "moveX=(t-.5)*width*.16" in html, "camera motion should be visibly stronger while retaining smooth easing"
 for label in ["配音与背景音乐", "照片/视频合成导出", "文案编辑与导出"]:
     assert label in html, f"missing visible section: {label}"
@@ -121,7 +123,7 @@ result = subprocess.run(["node", "--check", str(ai_backend)], capture_output=Tru
 assert result.returncode == 0, f"CloudBase AI backend syntax error:\n{result.stderr}"
 assert "hy4-flash" in ai_backend.read_text(encoding="utf-8"), "TokenHub Hy4 Flash model adapter must be present"
 
-assert "mimeCandidates=['video/webm;codecs=vp8,opus'" in html and "new MediaRecorder(mediaStream)" in html, "mobile export must include codec fallback"
+assert "mimeCandidates=['video/mp4;codecs=" in html and "video/webm;codecs=vp8,opus" in html and "new MediaRecorder(mediaStream)" in html, "mobile export must prefer supported MP4 and retain WebM codec fallback"
 assert "浏览器没有输出视频数据" in html and "if(!blob.size)" in html, "empty media exports must be rejected clearly"
 
 assert "copyTemplates" in html and "data-copy-industry" in html and "使用这条文案" in html, "industry-specific copy recommendations must be available"

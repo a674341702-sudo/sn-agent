@@ -115,12 +115,12 @@ assert "商家经营助手" not in html and 'id="sales"' not in html, "first rel
 assert "一键生成短视频" in html and "setTimeout(()=>$('renderVideo').click(),250)" in html, "one-click action must start rendering after script generation when media is present"
 
 assert "async function runAIGeneration()" in html and "makeAIFrame(file)" in html, "real multimodal AI flow must be connected"
-assert "https://soft-octopus-d2gtilapfb63a731c.service.tcloudbase.com/sn-agent-ai" in html and "aiEndpoint" not in html and "aiToken" not in html, "AI endpoint must be system-managed and no browser credential fields may remain"
+assert "https://soft-octopus-d2gtilapfb63a731c-1544214278.ap-shanghai.app.tcloudbase.com/sn-agent-ai" in html and "aiEndpoint" not in html and "aiToken" not in html, "AI endpoint must be system-managed and no browser credential fields may remain"
 assert '<input id="ttsEndpoint" type="url"' in html and '<input id="ttsToken" type="password"' in html, "TTS endpoint and optional access token must be configurable"
 assert "slice(0,10)" in html and "请上传 5–10 张照片" in html, "AI analysis must cover the five-to-ten-photo merchant workflow"
 assert "const sceneCount=localMedia.length" in html and "baseSeconds+(index<extraSeconds?1:0)" in html, "local fallback must allocate exact total duration across all photos"
 assert "function fitNarrationText(source,limit)" in html and "duration===30?125:duration===45?180:240" in html, "local narration must fit selected 30/45/60-second output length"
-assert "没有自动回退模板" in html, "AI failure must not silently fall back to a local template"
+assert "正在使用本地模板继续生成" in html and "AI连接失败" in html, "AI failure must continue into local template fallback"
 ai_backend = Path("backend/cloudbase-ai/index.js")
 assert ai_backend.exists(), "TokenHub AI backend must exist"
 result = subprocess.run(["node", "--check", str(ai_backend)], capture_output=True, text=True)

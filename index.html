@@ -77,7 +77,45 @@ button.tab.active{background:linear-gradient(100deg,#75dfd0,#7bb5ff)!important;c
 .case-platform-tab.active{background:linear-gradient(100deg,#75dfd0,#7bb5ff);color:#071626;border:0}
 #industryCaseList .viral-card[hidden]{display:none!important}
 @media(max-width:380px){.industry-case-grid{gap:8px}.industry-case-tile{padding:13px 10px;min-height:126px}.industry-case-tile strong{font-size:14px}.case-platform-tab{font-size:12px}}
-.copy-industry-grid{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:10px;margin-top:14px}.copy-industry-tile{display:flex;flex-direction:column;align-items:flex-start;gap:5px;text-align:left;padding:14px;border:1px solid #344960;border-radius:14px;background:linear-gradient(145deg,#172b43,#203b59);color:#f4f8ff;min-height:78px}.copy-industry-tile small{font-size:13px;color:#b6c9df}.copy-template-list{display:grid;gap:10px;margin-top:14px}.copy-template-item{padding:13px;border:1px solid #344960;border-radius:13px;background:#0d1928}.copy-template-item strong{display:block;color:#eaf3ff}.copy-template-item p{font-size:15px;line-height:1.65;color:#b9c9dc;margin:7px 0}.copy-template-stats{display:block;color:#83ded5;font-size:13px;margin:4px 0 10px}.copy-template-item button{width:100%;min-height:46px;padding:10px;border:0;background:linear-gradient(100deg,#75dfd0,#7bb5ff);color:#071626}@media(max-width:560px){.copy-industry-grid{grid-template-columns:1fr}}.audio-preview-stack{display:flex;flex-direction:column;gap:9px;margin-top:10px}.audio-preview-stack .row{display:flex;flex-direction:column;gap:9px;margin:0!important}.audio-preview-stack .btn{width:100%;min-height:48px}.audio-preview-stack #stopMusicPreview{opacity:.88}</style><link rel="manifest" href="./manifest.webmanifest"></head>
+.copy-industry-grid{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:10px;margin-top:14px}.copy-industry-tile{display:flex;flex-direction:column;align-items:flex-start;gap:5px;text-align:left;padding:14px;border:1px solid #344960;border-radius:14px;background:linear-gradient(145deg,#172b43,#203b59);color:#f4f8ff;min-height:78px}.copy-industry-tile small{font-size:13px;color:#b6c9df}.copy-template-list{display:grid;gap:10px;margin-top:14px}.copy-template-item{padding:13px;border:1px solid #344960;border-radius:13px;background:#0d1928}.copy-template-item strong{display:block;color:#eaf3ff}.copy-template-item p{font-size:15px;line-height:1.65;color:#b9c9dc;margin:7px 0}.copy-template-stats{display:block;color:#83ded5;font-size:13px;margin:4px 0 10px}.copy-template-item button{width:100%;min-height:46px;padding:10px;border:0;background:linear-gradient(100deg,#75dfd0,#7bb5ff);color:#071626}@media(max-width:560px){.copy-industry-grid{grid-template-columns:1fr}}.audio-preview-stack{display:flex;flex-direction:column;gap:9px;margin-top:10px}.audio-preview-stack .row{display:flex;flex-direction:column;gap:9px;margin:0!important}.audio-preview-stack .btn{width:100%;min-height:48px}.audio-preview-stack #stopMusicPreview{opacity:.88}
+/* SN C版：短视频工作室风（仅调整视觉，不改动生成逻辑） */
+:root{color-scheme:dark;--bg:#080d19;--panel:#111827;--panel2:#192338;--line:#30384a;--text:#f7f4ed;--muted:#a5a9b4;--blue:#5b8cff;--cyan:#5bd7ed;--gold:#ffc84a}
+body{background:radial-gradient(ellipse at 50% -18%,#27375d 0,transparent 44%),linear-gradient(180deg,#080d19,#0b1020 55%,#080d19);color:#f7f4ed}
+header{padding:22px 16px 15px}
+.logo{background:linear-gradient(135deg,#17d9f5,#1858ed 72%);color:#fff;box-shadow:0 0 26px #1768dd55;border-radius:18px}
+.brand h1{letter-spacing:1px}.sub{color:#b4b8c4}
+.hero{position:relative;overflow:hidden;border:1px solid #8c682b;border-radius:24px;background:radial-gradient(circle at 88% 22%,#69451d77,transparent 38%),linear-gradient(135deg,#182033,#101522 72%);padding:25px 21px;box-shadow:0 14px 36px #0006}
+.hero h2{font-size:clamp(27px,7vw,36px);line-height:1.35;color:#fff8e8;letter-spacing:1px}
+.hero h2 strong,.hero h2 em{color:#ffd04f}
+.hero p{color:#d1c8b5}
+.chips .chip{border-color:#69552f;color:#e9d7aa;background:#171b25}
+.card{background:linear-gradient(155deg,#171f30,#101724);border:1px solid #30394c;box-shadow:0 8px 22px #0003}
+.card h3{color:#fff4d8}
+.hint{color:#aeb6c5}
+button.btn,#make{background:linear-gradient(100deg,#ffdc71,#f7ad28)!important;color:#17120a!important;box-shadow:0 7px 22px #d28a2638!important;border:1px solid #ffe39a!important;font-weight:900!important}
+button.btn.secondary{background:linear-gradient(100deg,#29364d,#1b2639)!important;color:#f3e5c1!important;border:1px solid #5e5137!important;box-shadow:none!important}
+.upload{background:#141d2d;border:1.5px dashed #a17b3b;color:#ffe3a0}
+input,textarea,select{background:#0b1220;border-color:#39445a;color:#f8f3e8}
+input:focus,textarea:focus,select:focus{border-color:#e9b84d;box-shadow:0 0 0 3px #e9b84d20}
+details.advanced{background:#101725;border-color:#30394c}
+details.advanced summary{color:#e7c77e}
+.industry-case-tile,.copy-industry-tile{background:linear-gradient(145deg,#1b2639,#111a29);border-color:#57472d}
+.industry-case-tile em,.copy-template-stats{color:#f2c45c}
+.viral-card,.copy-template-item{background:#111a29;border-color:#384258}
+.viral-card strong,.copy-template-item strong{color:#fff1d0}
+.case-platform-tab{background:#202b3d;border-color:#4b5362;color:#f3e6c8}
+.case-platform-tab.active{background:linear-gradient(100deg,#ffdc71,#f7ad28);color:#17120a}
+.status{color:#f3c96c}
+.result{background:#0b1220;border-color:#384258;color:#f0e8d8}
+.footer{color:#777f91}
+@media(max-width:560px){
+ header{padding-top:18px}
+ .hero{padding:23px 18px}
+ .hero h2{font-size:29px}
+ .card{border-radius:20px}
+ button.btn{min-height:62px;font-size:19px!important}
+}
+</style><link rel="manifest" href="./manifest.webmanifest"></head>
 <body>
 <header><div class="brand"><div class="logo">SN</div><div><h1>SN智能体</h1><div class="sub">一键短视频生成智能体 · 手机优先</div></div></div></header>
 <main>

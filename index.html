@@ -50,7 +50,7 @@ details.advanced{padding:13px 15px;margin:12px 0}details.advanced summary{font-s
 .viral-card p{font-size:15px;line-height:1.55;color:#b9c9dc;min-height:66px;margin:8px 0}
 .viral-card .btn{font-size:16px;min-height:52px;padding:12px;margin-top:4px}
 @media(max-width:560px){.viral-grid{grid-template-columns:1fr}.viral-card p{min-height:0}}
-#create>details.advanced:nth-of-type(3)>summary{display:none!important}
+
 /* Unified button system: same rounded, bold style as the re-render action */
 button{border-radius:14px!important;font-weight:800!important;cursor:pointer;transition:filter .15s ease,transform .15s ease}
 button:active{transform:scale(.985)}
@@ -159,7 +159,7 @@ details.advanced summary{color:#e7c77e}
  <button class="back-home" type="button" data-home-action="home">‹ 返回首页</button>
 <details class="advanced" id="merchantRequirements"><summary>商家资料与制作要求（可选）</summary><div class="card"><h3>① 视频基础要求</h3><div class="row"><div><label>商家/店铺名称</label><input id="shop" placeholder="例如：云间花园咖啡"></div><div><label>所属行业</label><select id="industry"><option>餐饮美食</option><option>酒店民宿</option><option>美容美发</option><option>服装零售</option><option>家居建材</option><option>健身运动</option><option>教育培训</option><option>其他门店</option></select></div></div><label>核心卖点 / 主推产品</label><textarea id="selling" placeholder="例如：现磨咖啡、露台景观、手作甜点，适合拍照打卡"></textarea><div class="row"><div><label>目标客户</label><input id="audience" placeholder="例如：附近上班族、情侣"></div><div><label>视频时长</label><select id="duration"><option value="30" selected>30 秒</option><option value="45">45 秒</option><option value="60">60 秒</option></select></div></div><label>希望顾客采取什么行动</label><input id="action" placeholder="例如：到店体验 / 预约 / 私信咨询"><label>商家需求与必须遵守的要求</label><textarea id="requirements" placeholder="例如：主推新品；不要出现具体价格；不拍顾客正脸；只使用本店真实素材"></textarea><div id="requirementSummary" class="status" aria-live="polite">可填写商家要求、禁用表达、价格/地址等需要核实的信息。</div></details></div>
 <div class="card"><h3>① 上传照片或视频</h3><p class="hint">选择店铺照片或视频，建议上传 5–10 张照片：第一张门头，后续上传环境、产品、菜品或客房。</p><label class="upload">＋ 选择照片或视频<input id="assets" type="file" accept="image/*,video/*" multiple></label><div id="previews" class="preview"></div><div id="assetStatus" class="status" aria-live="polite"></div><div class="card" style="margin-top:12px;background:#0d1928"><h3>商品动态镜头</h3><p class="hint">让照片不再只是固定展示：智能连续运镜采用缓入缓出的平滑曲线，控制轻微推进、横移和拉远，避免突然变速与过度放大。只改变镜头运动，不会声称生成了照片里不存在的动作。</p><label for="motionMode">镜头运动方式</label><select id="motionMode"><option value="smart" selected>智能动态（自动切换镜头）</option><option value="push">平滑推进（自然靠近细节）</option><option value="pull">拉远展示</option><option value="pan">横向扫镜</option><option value="orbit">轻微环绕</option><option value="none">保持静态</option></select></div><div class="row"><div><label>② 选择中文 AI 人声</label><select id="voiceType"><option value="101027" selected>温柔女声 · 智梅</option><option value="101026">清新女声 · 智希</option><option value="101055">自然女声 · 智付</option><option value="101030">沉稳男声 · 智柯</option><option value="101054">亲切男声 · 智友</option><option value="101004">成熟男声 · 智云</option></select></div><div><label>选择背景音乐</label><select id="musicPreset"><option value="auto" selected>智能推荐</option><option value="calm">舒缓氛围</option><option value="bright">明亮活力</option><option value="keynata-piano">轻柔钢琴（CC0）</option><option value="keynata-strings">优雅弦乐（CC0）</option><option value="keynata-pop">活力流行（CC0）</option><option value="keynata-rock">动感节奏（CC0）</option><optgroup label="轻松氛围 · Lo-fi（CC0）"><option value="fma-doodles">轻快手作 · Doodles</option><option value="fma-going-home">温暖日常 · Going Home</option><option value="fma-infinite-echoes">梦幻氛围 · Infinite Echoes</option><option value="fma-saturation">舒缓放松 · Saturation</option><option value="fma-tranquil">明亮治愈 · Tranquil Mindscape</option><option value="fma-walking">温柔励志 · Walking Away</option><option value="freepd-aquarium">清透空间 · Aquarium</option><option value="freepd-meditating">冥想静心 · Meditating Beat</option></optgroup><optgroup label="活力宣传 · 节奏（CC0）"><option value="freepd-energizing">活力节奏 · Energizing</option><option value="freepd-inspiration">积极向上 · Inspiration</option></optgroup><option value="none">不需要音乐</option></select></div></div><div class="audio-preview-stack"><div class="row" style="margin-top:10px"><button class="btn secondary" id="previewMusic" type="button">试听当前配乐</button><button class="btn secondary" id="stopMusicPreview" type="button">停止试听</button></div><button class="btn secondary" id="generateTts" type="button">试听 AI 人声</button></div><div id="ttsStatus" class="status" aria-live="polite">选择人声并输入文案后，可在这里试听 AI 配音。</div><audio id="ttsPreview" class="hidden" controls style="width:100%;margin-top:10px"></audio><audio id="musicPreview" controls preload="none" style="display:none;width:100%;margin-top:10px"></audio><div id="musicPreviewStatus" class="status" aria-live="polite">选择配乐后可先试听，导出时会使用同一首曲目。</div><p class="hint">选好喜欢的声音和音乐即可，其他音量、混音参数由系统自动处理。</p></div>
-<details class="advanced"><summary>高级设置：连接真正的 AI 脚本服务（通常无需操作）</summary><div class="card"><h3>AI 素材理解与脚本生成（可选云端模型）</h3><p class="hint">配置自有 CloudBase AI 函数后，点击下方“一键生成宣传视频”会先把 5–10 张照片压缩后交给已配置的视觉语言模型（推荐 Qwen3-VL）分析，再生成真实 AI 脚本和分镜。完整视频不会上传；最多上传 10 张压缩帧。未配置时只会使用本地草稿，并明确提示。</p><label>CloudBase AI 函数 HTTPS 地址</label><input id="aiEndpoint" type="url" inputmode="url" placeholder="https://你的CloudBase AI函数地址"><label>函数访问口令（SN_AI_TOKEN）</label><input id="aiToken" type="password" autocomplete="off" placeholder="只保存在本次页面会话"><div id="aiStatus" class="status" aria-live="polite">未连接 AI。需先部署 backend/cloudbase-ai，并在云函数环境变量配置模型服务地址、模型名称和 API Key；不要把模型 API Key 填在这里。</div></details>
+
 <div class="card"><h3>③ 一键生成视频</h3><p class="hint">确认素材和声音后，点击下方按钮。系统会自动生成文案、安排镜头并开始合成。</p><button class="btn" id="make">一键生成宣传视频</button>
 <div class="card copy-editor-card"><h3>文案编辑与导出</h3><p class="hint">生成后文案会自动显示在这里，你可以直接修改，再复制或下载。</p><label for="editableCopy">视频旁白 / 字幕文案</label><textarea id="editableCopy" placeholder="点击上方“一键生成宣传视频”后，文案会显示在这里；也可以直接输入自己的文案。"></textarea><div class="row"><button class="btn secondary" id="copyText" type="button">复制文案</button><button class="btn secondary" id="downloadText" type="button">下载文案与分镜</button></div></div>
 <section class="card copy-recommendations"><h3>✍️ 行业文案推荐</h3><p class="hint">先选行业，再挑不同宣传方向。每条显示字数和预计口播时长；30秒视频建议约90—130字，按实际语速调整。</p><div id="copyIndustryHome" class="copy-industry-grid"><button type="button" class="copy-industry-tile" data-copy-industry="餐饮美食"><strong>🍜 餐饮美食</strong><small>5条可选文案</small></button><button type="button" class="copy-industry-tile" data-copy-industry="酒店民宿"><strong>🏨 酒店民宿</strong><small>5条可选文案</small></button><button type="button" class="copy-industry-tile" data-copy-industry="美容美发"><strong>💇 美容美发</strong><small>5条可选文案</small></button><button type="button" class="copy-industry-tile" data-copy-industry="服装零售"><strong>👗 服装零售</strong><small>5条可选文案</small></button><button type="button" class="copy-industry-tile" data-copy-industry="家居建材"><strong>🛋️ 家居建材</strong><small>5条可选文案</small></button><button type="button" class="copy-industry-tile" data-copy-industry="健身运动"><strong>🏋️ 健身运动</strong><small>5条可选文案</small></button><button type="button" class="copy-industry-tile" data-copy-industry="教育培训"><strong>📚 教育培训</strong><small>5条可选文案</small></button><button type="button" class="copy-industry-tile" data-copy-industry="其他门店"><strong>🏪 其他门店</strong><small>5条可选文案</small></button></div><div id="copyTemplateDetail" class="hidden"><div class="industry-case-detail-head"><button id="copyTemplateBack" class="btn secondary case-back" type="button">‹ 返回行业</button><h4 id="copyTemplateTitle">行业文案</h4></div><div id="copyTemplateList" class="copy-template-list"></div></div><div id="copyTemplateStatus" class="status">每个行业都有不同表达方式，避免所有门店使用同一套文案。</div></section><section class="card viral-recommendations" aria-labelledby="viralTitle">
@@ -346,40 +346,42 @@ setupAssetQueue('assets','previews');setupAssetQueue('remakeAssets','remakePrevi
 $('refFile').addEventListener('change',event=>$('refName').textContent=event.target.files[0]?.name||'');
 function showSalesResult(id,value){$(id).textContent=value;$(id).classList.remove('hidden')}
 async function makeAIFrame(file){
- const url=URL.createObjectURL(file);
+ const url=URL.createObjectURL(file);let bitmap=null;
  try{
   let source;
   if(file.type.startsWith('image/')){
-   source=await new Promise((resolve,reject)=>{const image=new Image();image.onload=()=>resolve(image);image.onerror=()=>reject(new Error('图片读取失败：'+file.name));image.src=url});
+   if(typeof createImageBitmap==='function'){try{bitmap=await createImageBitmap(file);source=bitmap}catch(_){}}
+   if(!source){
+    const dataUrl=await new Promise((resolve,reject)=>{const reader=new FileReader();reader.onload=()=>resolve(String(reader.result||''));reader.onerror=()=>reject(new Error('手机无法读取图片文件：'+file.name+'，请重新选择 JPG 或 PNG 图片'));reader.readAsDataURL(file)});
+    source=await new Promise((resolve,reject)=>{const image=new Image();image.onload=()=>resolve(image);image.onerror=()=>reject(new Error('图片格式暂不支持：'+file.name+'，请将图片另存为 JPG 后重试'));image.src=dataUrl});
+   }
   }else{
    source=await new Promise((resolve,reject)=>{const video=document.createElement('video');video.muted=true;video.playsInline=true;video.preload='auto';const timeout=setTimeout(()=>reject(new Error('视频抽帧超时：'+file.name)),12000);video.onloadedmetadata=()=>{const target=Math.min(Math.max(.1,video.duration*.15),2);video.currentTime=target};video.onseeked=()=>{clearTimeout(timeout);resolve(video)};video.onerror=()=>{clearTimeout(timeout);reject(new Error('视频无法解码：'+file.name))};video.src=url;video.load()});
   }
-  const scale=Math.min(1,900/Math.max(source.videoWidth||source.naturalWidth||source.width,source.videoHeight||source.naturalHeight||source.height));
-  const canvas=document.createElement('canvas');canvas.width=Math.max(1,Math.round((source.videoWidth||source.naturalWidth||source.width)*scale));canvas.height=Math.max(1,Math.round((source.videoHeight||source.naturalHeight||source.height)*scale));
+  const w=source.videoWidth||source.naturalWidth||source.width,h=source.videoHeight||source.naturalHeight||source.height,scale=Math.min(1,900/Math.max(w,h));
+  const canvas=document.createElement('canvas');canvas.width=Math.max(1,Math.round(w*scale));canvas.height=Math.max(1,Math.round(h*scale));
   const context=canvas.getContext('2d');if(!context)throw new Error('无法创建素材抽帧画布');context.drawImage(source,0,0,canvas.width,canvas.height);
   return {name:file.name,dataUrl:canvas.toDataURL('image/jpeg',.68)};
- }finally{URL.revokeObjectURL(url)}
+ }finally{if(bitmap&&typeof bitmap.close==='function')bitmap.close();URL.revokeObjectURL(url)}
 }
 async function runAIGeneration(){
- const endpoint=$('aiEndpoint').value.trim(),token=$('aiToken').value.trim(),status=$('aiStatus'),button=$('make');
- if(!endpoint||!token)throw new Error('请填写 CloudBase AI 函数地址和访问口令，才能调用真正的 AI 模型');
- if(!endpoint.toLowerCase().startsWith('https://'))throw new Error('AI 函数地址必须使用 HTTPS');
+ const endpoint='https://soft-octopus-d2gtilapfb63a731c.service.tcloudbase.com/sn-agent-ai',status=$('renderStatus'),button=$('make');
  const files=assetQueues.assets.filter(file=>file.type.startsWith('image/')||file.type.startsWith('video/')).slice(0,10);
  if(files.length<5)throw new Error('请上传 5–10 张照片，第一张建议为门头，后续为环境、产品、菜品或客房。');
- status.textContent='正在本机抽取并压缩素材帧…';button.disabled=true;button.textContent='AI 正在分析素材…';
+ status.textContent='正在读取并压缩商家素材…';button.disabled=true;button.textContent='AI 正在分析素材…';
  try{
   const media=[];for(const file of files)media.push(await makeAIFrame(file));
-  status.textContent='正在调用已配置的视觉语言模型，分析素材并生成脚本/分镜…';
-  const response=await fetch(endpoint,{method:'POST',headers:{'Content-Type':'application/json','Authorization':'Bearer '+token},body:JSON.stringify({shop:$('shop').value.trim(),industry:$('industry').value,selling:$('selling').value.trim(),audience:$('audience').value.trim(),action:$('action').value.trim(),requirements:$('requirements').value,duration:Number($('duration').value)||30,media})});
+  status.textContent='正在分析照片内容并编排宣传故事…';
+  const response=await fetch(endpoint,{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify({shop:$('shop').value.trim(),industry:$('industry').value,selling:$('selling').value.trim(),audience:$('audience').value.trim(),action:$('action').value.trim(),requirements:$('requirements').value,duration:Number($('duration').value)||30,media})});
   const data=await response.json().catch(()=>({}));if(!response.ok||!data.success||!Array.isArray(data.shots))throw new Error(data.message||data.error||('HTTP '+response.status));
   generatedShotPlan=data.shots.map(shot=>({title:shot.title,visual:shot.visual,caption:shot.caption,narration:shot.narration||'',seconds:shot.seconds,assetIndex:shot.assetIndex}));window.snUseShotNarration=generatedShotPlan.every(shot=>String(shot.narration||'').trim());
   shotEditorQueue='assets';activeAssetQueue='assets';renderShotEditor();renderPublishPack();
   $('copyResult').textContent='【AI导演生成｜'+(data.model||'视觉语言模型')+'】'+String.fromCharCode(10)+data.script;$('copyResult').classList.remove('hidden');
   $('shotsResult').textContent='【AI素材理解与自动分镜｜9:16竖屏】'+String.fromCharCode(10)+generatedShotPlan.map((shot,index)=>(index+1)+'. '+shot.title+'（'+shot.seconds+'秒）'+String.fromCharCode(10)+'画面：'+shot.visual+String.fromCharCode(10)+'字幕：'+shot.caption+String.fromCharCode(10)+'素材：'+(shot.assetIndex==null?'自动匹配':files[shot.assetIndex]?.name||'上传素材')).join(String.fromCharCode(10)+String.fromCharCode(10));$('shotsResult').classList.remove('hidden');
   $('editableCopy').value=data.script;
-  status.textContent='真正 AI 已完成：已分析 '+media.length+' 个素材帧，生成 '+generatedShotPlan.length+' 个镜头。正在开始本机视频合成…';
+  status.textContent='AI导演已完成素材分析：识别 '+media.length+' 张素材，生成 '+generatedShotPlan.length+' 个镜头。正在合成视频…';
   $('renderStatus').textContent='AI脚本与分镜已生成，正在启动视频合成…';
-  {status.textContent='AI脚本已完成，正在自动生成中文旁白…';await generateTtsAudio({required:true});}
+  await generateTtsAudio({required:true});
   setTimeout(()=>$('renderVideo').click(),300);
  }finally{button.disabled=false;button.textContent='一键生成宣传视频'}
 }
@@ -390,8 +392,7 @@ function fitNarrationText(source,limit){
  return output.trim();
 }
 $('make').addEventListener('click',async()=>{
- if($('aiEndpoint').value.trim()){try{await runAIGeneration()}catch(error){$('aiStatus').textContent='AI生成失败：'+(error.message||'未知错误')+'。没有自动冒充AI或回退模板。';$('renderStatus').textContent='AI生成失败，请检查函数配置后重试。'}return}
- $('aiStatus').textContent='未配置 AI 服务，本次仅生成本地规则草稿（不是AI）。';
+ try{await runAIGeneration()}catch(error){$('renderStatus').textContent='AI生成失败：'+(error.message||'未知错误')+'。没有自动回退模板。'}return;
  const shop=$('shop').value.trim()||'这家宝藏门店',industry=$('industry').value,selling=$('selling').value.trim()||'优质产品与贴心服务',audience=$('audience').value.trim()||'附近有消费需求的顾客',action=$('action').value.trim()||'欢迎到店体验',duration=Number($('duration').value);
  const hooks={'餐饮美食':'附近吃货注意了！这家店的招牌值得你专程来尝一尝。','酒店民宿':'来这里旅行，住得舒服能让整个行程加分。','美容美发':'想让自己状态更好？先看看这家店的细节。','服装零售':'不知道怎么搭配？来看看这家店的精选好物。','家居建材':'装修别只看价格，品质和细节同样重要。','健身运动':'想动起来、找回好状态？从一次体验开始。','教育培训':'选择课程，先看适不适合自己和孩子。','其他门店':'附近想找一家靠谱的店？可以了解一下这里。'};
  const requirementLines=getRequirementLines($('requirements').value),mustFollow=requirementLines.filter(line=>!isRestrictedRequirement(line)),restrictions=requirementLines.filter(isRestrictedRequirement);$('requirementSummary').textContent='已提取 '+requirementLines.length+' 条要求，其中限制项 '+restrictions.length+' 条。请核对店名、价格、地址等事实。';const detailLines={'餐饮美食':'镜头可以从门店环境开始，接着展示主推菜品的外观、制作过程和上桌细节。想了解口味、分量或适合几人用餐，可以先向店里咨询，再根据自己的喜好安排。','酒店民宿':'镜头可以先展示房间整体，再带到床品、卫浴、采光和公共区域等细节。出行前可以结合入住日期、人数和房型需求，提前确认房态、价格及周边交通信息。','美容美发':'镜头可以先展示门店环境，再介绍服务前沟通、操作流程和使用产品等细节。每个人的需求和实际情况不同，建议先到店沟通适合的项目、注意事项和预约时间。','服装零售':'镜头可以从整体穿搭切入，再展示面料、版型、做工和不同场景的搭配方式。尺码、颜色和库存可能不同，建议到店试穿或先咨询具体款式信息。','家居建材':'镜头可以先展示空间整体效果，再带到材质、工艺、收边和实际使用细节。不同户型和使用需求适合的方案不同，建议结合尺寸、预算和产品规格进一步沟通。','健身运动':'镜头可以先展示场馆环境，再呈现器械、课程片段和教练指导等真实场景。刚开始运动可以先了解课程内容、适合人群和体验安排，按照自己的身体情况选择训练节奏。','教育培训':'镜头可以从课堂环境开始，再展示课程内容、教学过程、练习反馈和学习支持。选择课程前，可以先了解教学安排、适合年龄或基础、试听方式及具体服务内容。','其他门店':'镜头可以先展示门店环境，再介绍主要产品或服务、办理流程和需要注意的细节。不同顾客的需求不一样，欢迎先说明自己的情况，了解具体服务内容和安排。'};const rawScript=[hooks[industry]||'如果你正在寻找一家值得体验的店，看看这里！',shop+'，主要提供'+selling+'。',detailLines[industry]||detailLines['其他门店'],'这里比较适合'+audience+'。'+mustFollow.slice(0,3).join('。')+'。',action+'。欢迎先咨询具体情况，再根据自己的需要到店了解。'].filter(Boolean).join(' '),script=fitNarrationText(rawScript,duration===30?125:duration===45?180:240);

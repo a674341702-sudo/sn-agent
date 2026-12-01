@@ -1,4 +1,4 @@
-const allowedOrigin = String(process.env.CORS_ORIGIN || "https://a674341702-sudo.github.io").replace(/\\/$/, "");
+const allowedOrigin = String(process.env.CORS_ORIGIN || "https://a674341702-sudo.github.io").replace(/\/$/, "");
 const json = (statusCode, body, origin) => {
   const headers = {
     "Content-Type": "application/json; charset=utf-8",

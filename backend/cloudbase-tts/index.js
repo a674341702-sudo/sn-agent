@@ -15,6 +15,69 @@ const json = (statusCode, body, origin) => {
   return { statusCode, headers, body: JSON.stringify(body) };
 };
 
+
+function pcm16ToWav(pcm, sampleRate) {
+  if (!Buffer.isBuffer(pcm) || pcm.length < 2 || pcm.length % 2 !== 0) {
+    throw new Error("CosyVoice returned invalid PCM audio");
+  }
+  const header = Buffer.alloc(44);
+  header.write("RIFF", 0);
+  header.writeUInt32LE(36 + pcm.length, 4);
+  header.write("WAVE", 8);
+  header.write("fmt ", 12);
+  header.writeUInt32LE(16, 16);
+  header.writeUInt16LE(1, 20);
+  header.writeUInt16LE(1, 22);
+  header.writeUInt32LE(sampleRate, 24);
+  header.writeUInt32LE(sampleRate * 2, 28);
+  header.writeUInt16LE(2, 32);
+  header.writeUInt16LE(16, 34);
+  header.write("data", 36);
+  header.writeUInt32LE(pcm.length, 40);
+  return Buffer.concat([header, pcm]);
+}
+
+async function synthesizeWithCosyVoice(text, voiceType) {
+  const baseUrl = String(process.env.COSYVOICE_API_URL || "").replace(/\\/$/, "");
+  if (!baseUrl) return null;
+  const timeoutMs = Math.max(5000, Math.min(55000, Number(process.env.COSYVOICE_TIMEOUT_MS) || 45000));
+  const sampleRate = Math.max(8000, Math.min(48000, Number(process.env.COSYVOICE_SAMPLE_RATE) || 22050));
+  let speakerMap = {};
+  try { speakerMap = JSON.parse(process.env.COSYVOICE_SPEAKER_MAP || "{}"); } catch (_) {}
+  const speaker = String(speakerMap[String(voiceType)] || process.env.COSYVOICE_SPEAKER_ID || "中文女").slice(0, 80);
+  const controller = new AbortController();
+  const timer = setTimeout(() => controller.abort(), timeoutMs);
+  try {
+    const form = new URLSearchParams({ tts_text: text, spk_id: speaker });
+    const headers = { "Content-Type": "application/x-www-form-urlencoded" };
+    if (process.env.COSYVOICE_API_TOKEN) headers.Authorization = "Bearer " + process.env.COSYVOICE_API_TOKEN;
+    const response = await fetch(baseUrl + "/inference_sft", {
+      method: "POST",
+      headers,
+      body: form.toString(),
+      signal: controller.signal
+    });
+    if (!response.ok) {
+      const message = await response.text().catch(() => "");
+      throw new Error("CosyVoice HTTP " + response.status + (message ? ": " + message.slice(0, 160) : ""));
+    }
+    const pcm = Buffer.from(await response.arrayBuffer());
+    if (pcm.length > 12 * 1024 * 1024) throw new Error("CosyVoice audio exceeds the 12 MB response limit");
+    const wav = pcm16ToWav(pcm, sampleRate);
+    return {
+      audioBase64: wav.toString("base64"),
+      mimeType: "audio/wav",
+      provider: "CosyVoice",
+      sampleRate
+    };
+  } catch (error) {
+    if (error.name === "AbortError") throw new Error("CosyVoice synthesis timed out; increase the CloudBase function timeout and check the GPU service");
+    throw error;
+  } finally {
+    clearTimeout(timer);
+  }
+}
+
 exports.main = async (event) => {
   const method = String(event.httpMethod || event.requestContext?.http?.method || "POST").toUpperCase();
   const headers = event.headers || {};
@@ -51,6 +114,10 @@ exports.main = async (event) => {
     return json(503, { error: "tts_not_configured", message: "请在云函数环境变量中配置腾讯云密钥" }, origin);
   }
   try {
+    if (process.env.COSYVOICE_API_URL) {
+      const result = await synthesizeWithCosyVoice(text, voiceType);
+      return json(200, { ...result, requestId: "cosyvoice-" + Date.now() }, origin);
+    }
     const client = new TtsClient({
       credential: { secretId: process.env.TENCENTCLOUD_SECRET_ID, secretKey: process.env.TENCENTCLOUD_SECRET_KEY },
       region: process.env.TENCENTCLOUD_REGION || "ap-guangzhou",

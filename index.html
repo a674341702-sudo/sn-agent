@@ -492,7 +492,7 @@ $('renderVideo').addEventListener('click',async()=>{
   const recordingDone=new Promise((resolve,reject)=>{recorder.ondataavailable=event=>{if(event.data&&event.data.size)chunks.push(event.data)};recorder.onerror=()=>reject(new Error('浏览器录制失败'));recorder.onstop=resolve});
   recorder.start(500);const started=performance.now(),frameDuration=1000/25;let lastProgressUpdate=0;
   await new Promise(resolve=>{let activeIndex=-1;function draw(now){
-   const progress=Math.min(1,(now-started)/duration),elapsedSeconds=progress*(duration/1000);if(now-lastProgressUpdate>900){status.textContent='正在合成视频：'+Math.floor(progress*100)+'%（请保持页面打开）';lastProgressUpdate=now;}
+   const elapsedMs=Math.max(0,performance.now()-started),progress=Math.max(0,Math.min(1,elapsedMs/Math.max(1000,Number(duration)||30000))),elapsedSeconds=progress*(duration/1000);if(now-lastProgressUpdate>900){status.textContent='正在合成视频：'+Math.floor(progress*100)+'%（请保持页面打开）';lastProgressUpdate=now;}
    let sceneIndex=0,sceneStart=0,sceneDuration=duration/1000;
    if(generatedShotPlan.length){
     let accumulated=0;

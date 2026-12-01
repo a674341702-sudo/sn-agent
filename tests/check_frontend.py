@@ -112,6 +112,7 @@ assert "'Authorization':'Bearer '+token" in html, "AI requests must send the bac
 assert '<input id="ttsEndpoint" type="url"' in html and '<input id="ttsToken" type="password"' in html, "TTS endpoint and optional access token must be configurable"
 assert "slice(0,10)" in html and "请上传 5–10 张照片" in html, "AI analysis must cover the five-to-ten-photo merchant workflow"
 assert "const sceneCount=localMedia.length" in html and "baseSeconds+(index<extraSeconds?1:0)" in html, "local fallback must allocate exact total duration across all photos"
+assert "function fitNarrationText(source,limit)" in html and "duration===30?125:duration===45?180:240" in html, "local narration must fit selected 30/45/60-second output length"
 assert "未配置 AI 服务，本次仅生成本地规则草稿（不是AI）" in html, "local fallback must not be labeled AI"
 ai_backend = Path("backend/cloudbase-ai/index.js")
 assert ai_backend.exists(), "TokenHub AI backend must exist"

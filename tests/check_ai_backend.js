@@ -57,6 +57,8 @@ const event = (body, extra = {}) => ({
   assert.equal(requestedUrl, "https://qwen3vl.example/v1/chat/completions", "self-hosted OpenAI-compatible endpoint must be used");
   assert.equal(requestedBody.model, "Qwen3-VL-8B-Instruct", "self-hosted vision model selection must be configurable");
   assert.equal(result.provider, "Self-hosted OpenAI-compatible model");
+  assert.match(requestedBody.messages[0].content[0].text, /shots数量必须为5个/ , "director prompt must plan exactly one shot per uploaded photo");
+  assert.match(requestedBody.messages[0].content[0].text, /30秒约90至130个汉字/, "narration length must match a 30-second ad");
   assert.equal(result.shots.length, 5, "all five merchant photos must receive a shot");
   assert.equal(result.shots.reduce((sum, shot) => sum + shot.seconds, 0), 30, "shot durations must exactly match video duration");
   assert.equal(result.shots[0].assetIndex, 0, "the first uploaded storefront photo must be the opening shot");

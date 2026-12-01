@@ -412,7 +412,7 @@ $('make').addEventListener('click',async()=>{
  activeAssetQueue='assets';
  $('copyResult').textContent='【本地规则文案草稿｜非AI模型输出】\n'+script;$('copyResult').classList.remove('hidden');
  $('shotsResult').textContent='【行业化镜头编排｜9:16竖屏】\n'+shots+'\n\n拍摄/选材提示：按镜头主题选择对应素材；没有对应素材时优先使用真实产品、空间和服务细节。';$('shotsResult').classList.remove('hidden');$('editableCopy').value=script;
- if(assetQueues.assets.length){if(!$('ttsEndpoint').value.trim()){$('renderStatus').textContent='分镜和文案已生成，但尚未配置中文配音服务。请先配置配音服务，生成旁白后再导出。';return} $('renderStatus').textContent='脚本已生成，正在自动生成中文旁白…'; await generateTtsAudio({required:true}); $('renderStatus').textContent='中文旁白已生成，正在自动开始合成视频…';setTimeout(()=>$('renderVideo').click(),250)}else{$('renderStatus').textContent='脚本已生成。请先上传至少一张照片或一个视频，再点“一键生成短视频”。'};
+ if(assetQueues.assets.length){if(!$('ttsEndpoint').value.trim()){$('renderStatus').textContent='分镜和文案已生成，但尚未配置中文配音服务。请先配置配音服务，生成旁白后再导出。';return} $('renderStatus').textContent='脚本已生成，正在自动生成中文旁白…';try{await generateTtsAudio({required:true})}catch(error){$('renderStatus').textContent='配音未成功，已暂停导出：'+(error.message||'请检查配音服务配置');return} $('renderStatus').textContent='中文旁白已生成，正在自动开始合成视频…';setTimeout(()=>$('renderVideo').click(),250)}else{$('renderStatus').textContent='脚本已生成。请先上传至少一张照片或一个视频，再点“一键生成短视频”。'};
 });
 $('analyze').addEventListener('click',async()=>{
  const result=$('remakeResult'),analysis=$('refAnalysis'),file=$('refFile').files[0],notes=$('refNotes').value.trim(),info=$('remakeInfo').value.trim()||'商家信息待补充';

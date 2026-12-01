@@ -49,7 +49,7 @@ const event = (body, extra = {}) => ({
         script: "欢迎到店体验".repeat(30),
         shots: [
           { title: "开场", visual: "门头", caption: "欢迎", narration: "欢迎来到我们的门店。", seconds: 10, assetIndex: 4 },
-          { title: "环境", visual: "店内", caption: "环境", narration: "这里  环境\\n舒适。", seconds: 5, assetIndex: 4 },
+          { title: "环境", visual: "店内", caption: "环境", narration: "这里  环境 舒适。", seconds: 5, assetIndex: 4 },
           { title: "产品", visual: "菜品", caption: "招牌", narration: "招牌菜品值得一试。", seconds: 5, assetIndex: 99 },
           { title: "细节", visual: "细节", caption: "品质", narration: "每处细节都认真准备。", seconds: 5, assetIndex: 2 },
           { title: "结尾", visual: "门店", caption: "到店", narration: "欢迎到店体验。", seconds: 5, assetIndex: 1 }

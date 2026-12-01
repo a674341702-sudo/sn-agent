@@ -46,7 +46,7 @@ assert "function splitTtsText(source,limit=145)" in html and "if([...text].lengt
 assert "function encodeWav(audioBuffer)" in html and "中文AI配音.wav" in html, "multiple TTS clips must be merged into one continuous voice track"
 assert "const sampleRate=decoded[0].sampleRate" in html and "buffer.sampleRate!==sampleRate" in html, "TTS merge must preserve decoded audio sample rate"
 assert "createDynamicsCompressor()" in html and "masterGain.gain.setValueAtTime(.88" in html and "connect(limiter)" in html, "audio mix must use a master limiter and headroom"
-assert "async function generateTtsAudio()" in html and "await generateTtsAudio()" in html, "configured TTS must run automatically before export"
+assert "async function generateTtsAudio(options={})" in html and "await generateTtsAudio({required:true})" in html, "configured TTS must complete successfully before automatic export"
 tts_backend = Path("backend/cloudbase-tts/index.js").read_text(encoding="utf-8")
 assert "origin_not_allowed" in tts_backend and "Access-Control-Allow-Origin" in tts_backend and '|| "*"' not in tts_backend, "TTS endpoint must not allow wildcard CORS"
 assert "recentCalls.length >= 12" in tts_backend and "TTS_PUBLIC_PREVIEW" in tts_backend, "TTS endpoint must enforce preview mode and burst limits"
@@ -62,6 +62,7 @@ assert "Math.floor(progress*100)" in html, "video export must expose progress fe
 assert "renderRemakeVideo" in html and "assetQueues[activeAssetQueue]" in html, "same-style mode must export its own uploaded media"
 
 assert "const localMedia=assetQueues.assets.filter" in html and "assetIndex:index" in html and "opening?'门头亮相'" in html, "local fallback must map every photo once and open with the storefront"
+assert "await generateTtsAudio({required:true})" in html and "中文配音服务" in html, "local storyboard must complete TTS before automatic export"
 assert "assetProgress=progress*imageRefs.length" in html, "all selected media assets must be distributed across the timeline"
 assert "activeAssetQueue='remakeAssets'" in html and "id=\"renderRemakeVideo\"" in html, "remake mode must connect its own assets and export action"
 assert "document.querySelector('.tab[data-tab=\"create\"]').click()" in html, "remake export must expose the shared render status and download controls"
@@ -93,9 +94,10 @@ if backend.exists():
 
 assert '<details class="advanced" id="audioAdvanced"><summary>更多声音设置（可选）' in html, "advanced audio controls should be collapsed under an optional section"
 assert "调用口令不正确" in html and "生成请求太频繁" in html, "TTS errors should be explained in Chinese"
-assert "soft-octopus-d2gtilapfb63a731c.service.tcloudbase.com/sn-agent-tts" in html, "TTS endpoint should be preconfigured"
+assert 'value="https://soft-octopus-d2gtilapfb63a731c.service.tcloudbase.com/sn-agent-tts"' in html and "const endpoint=$('ttsEndpoint').value.trim()" in html, "TTS endpoint should be preconfigured and the editable setting must be used"
 assert "function resolveMusicPath(preset,industry)" in html and "function previewSelectedMusic()" in html, "music preview and export must share one track resolver"
 assert "await $('ttsPreview').play()" in html and "$('musicPreview').pause()" in html, "AI voice preview must play its own audio and pause background music"
+assert "尚未生成可用的中文人声音轨" in html, "renderer must not export a music-only video as a completed promo"
 assert "function findMusicHighlightStart(buffer)" in html and "music.start(0,music.startOffset||0)" in html and "source.loopEnd=Math.min(buffer.duration,musicStart+12)" in html, "preview and exported music must loop the selected energetic excerpt"
 assert "背景音乐未能加载，已停止导出" in html, "selected music load failure must stop export instead of silently creating a silent video"
 assert "pauseFrames=Math.round(sampleRate*.16)" in html, "TTS segments must include a short natural pause when merged"

@@ -82,9 +82,9 @@ jobs:
               envVariables: {
                 SN_AI_TOKEN: process.env.SN_AI_TOKEN,
                 SN_AI_API_KEY: process.env.SN_AI_API_KEY,
-                SN_AI_BASE_URL: process.env.SN_AI_BASE_URL || 'https://dashscope.aliyuncs.com/compatible-mode/v1',
-                SN_AI_MODEL: process.env.SN_AI_MODEL || 'qwen3-vl-plus',
-                SN_AI_PROVIDER: process.env.SN_AI_PROVIDER || '阿里云百炼 Qwen-VL',
+                SN_AI_BASE_URL: process.env.SN_AI_BASE_URL || 'https://tokenhub.tencentmaas.com/v1',
+                SN_AI_MODEL: process.env.SN_AI_MODEL || 'hy4-flash',
+                SN_AI_PROVIDER: process.env.SN_AI_PROVIDER || '腾讯云 TokenHub Hy4 flash',
                 CORS_ORIGIN: 'https://a674341702-sudo.github.io'
               }
             }]

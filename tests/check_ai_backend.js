@@ -17,7 +17,13 @@ const event = (body, extra = {}) => ({
   process.env.CORS_ORIGIN = "https://example.github.io";
 
   let response = await main({ httpMethod: "OPTIONS" });
-  assert.equal(response.statusCode, 204, "CORS preflight should pass");
+  assert.equal(response.statusCode, 204, "CORS preflight without browser origin should pass");
+  response = await main({ httpMethod: "OPTIONS", headers: { origin: "https://a674341702-sudo.github.io" } });
+  assert.equal(response.statusCode, 204, "the configured SN origin should pass CORS preflight");
+  assert.equal(response.headers["Access-Control-Allow-Origin"], "https://a674341702-sudo.github.io");
+  response = await main({ httpMethod: "OPTIONS", headers: { origin: "https://evil.example" } });
+  assert.equal(response.statusCode, 403, "untrusted browser origins must be rejected");
+  assert.equal(response.headers["Access-Control-Allow-Origin"], undefined, "untrusted origins must never receive CORS permission");
 
   response = await main({ httpMethod: "POST", headers: {}, body: "{}" });
   assert.equal(response.statusCode, 401, "unauthorized requests must be rejected");

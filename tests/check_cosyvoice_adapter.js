@@ -38,7 +38,7 @@ const { main } = require("../backend/cloudbase-tts/index.js");
   assert.equal(result.statusCode, 200, "CosyVoice should work without Tencent credentials");
   assert.equal(requestedUrl, "https://cosyvoice.example/inference_sft");
   assert.equal(requestedOptions.method, "POST");
-  assert.match(requestedOptions.headers["Content-Type"], /application\\/x-www-form-urlencoded/);
+  assert.match(requestedOptions.headers["Content-Type"], /application\/x-www-form-urlencoded/);
   const form = new URLSearchParams(requestedOptions.body);
   assert.equal(form.get("tts_text"), "欢迎光临这家酒店。");
   assert.equal(form.get("spk_id"), "中文女");

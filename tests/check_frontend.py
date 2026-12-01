@@ -93,6 +93,7 @@ assert '<details class="advanced" open><summary>④ AI配音与音轨设置' in 
 assert "调用口令不正确" in html and "生成请求太频繁" in html, "TTS errors should be explained in Chinese"
 assert "soft-octopus-d2gtilapfb63a731c.service.tcloudbase.com/sn-agent-tts" in html, "TTS endpoint should be preconfigured"
 assert "function resolveMusicPath(preset,industry)" in html and "function previewSelectedMusic()" in html, "music preview and export must share one track resolver"
+assert "await $('ttsPreview').play()" in html and "$('musicPreview').pause()" in html, "AI voice preview must play its own audio and pause background music"
 assert "function findMusicHighlightStart(buffer)" in html and "music.start(0,music.startOffset||0)" in html and "source.loopEnd=Math.min(buffer.duration,musicStart+12)" in html, "preview and exported music must loop the selected energetic excerpt"
 assert "背景音乐未能加载，已停止导出" in html, "selected music load failure must stop export instead of silently creating a silent video"
 assert "pauseFrames=Math.round(sampleRate*.16)" in html, "TTS segments must include a short natural pause when merged"

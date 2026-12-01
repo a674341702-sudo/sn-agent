@@ -107,6 +107,7 @@ assert "一键生成短视频" in html and "setTimeout(()=>$('renderVideo').clic
 
 assert "async function runAIGeneration()" in html and "makeAIFrame(file)" in html, "real multimodal AI flow must be connected"
 assert "'Authorization':'Bearer '+token" in html, "AI requests must send the backend bearer token"
+assert '<input id="ttsEndpoint" type="url"'> in html and '<input id="ttsToken" type="password"'> in html, "TTS endpoint and optional access token must be configurable"
 assert "slice(0,10)" in html and "请上传 5–10 张照片" in html, "AI analysis must cover the five-to-ten-photo merchant workflow"
 assert "未配置 AI 服务，本次仅生成本地规则草稿（不是AI）" in html, "local fallback must not be labeled AI"
 ai_backend = Path("backend/cloudbase-ai/index.js")

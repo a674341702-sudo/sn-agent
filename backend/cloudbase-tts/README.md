@@ -22,5 +22,40 @@
 - 此代码已加入仓库，但尚未部署到用户的 CloudBase 环境；没有部署和真实凭证就不能称为已接通。
 
 
+## 可选：接入开源 CosyVoice 服务（优先于腾讯云 TTS）
+
+本适配器支持在不配置腾讯云 TTS 密钥的情况下，将中文旁白转发到自托管的 CosyVoice FastAPI 服务。若未设置 `COSYVOICE_API_URL`，原有腾讯云 TTS 路径保持不变。
+
+### CosyVoice 服务端要求
+
+- 官方项目：https://github.com/QwenAudio/CosyVoice
+- 官方 FastAPI SFT 路由为 `POST /inference_sft`，表单字段是 `tts_text` 和 `spk_id`。
+- 官方服务返回 22.05 kHz、单声道、16-bit PCM 字节流；SN 适配器会补 WAV 文件头，再按现有 `audioBase64` / `mimeType` 契约返回给网页。
+- 推荐先用官方 SFT 预训练音色，不要一开始启用参考音频克隆；确保所选音色允许商业使用。
+
+### CloudBase 环境变量
+
+只在 CloudBase 函数环境变量中配置：
+
+| 变量 | 示例/说明 |
+|---|---|
+| `COSYVOICE_API_URL` | `https://你的受保护语音主机`，填写服务根地址，不要带 `/inference_sft` |
+| `COSYVOICE_API_TOKEN` | 可选；仅在前置反向代理配置了 Bearer 鉴权时使用 |
+| `COSYVOICE_SPEAKER_ID` | 默认音色 ID，例如官方服务实际提供的 `中文女` |
+| `COSYVOICE_SPEAKER_MAP` | 可选 JSON 映射，例如 `{"101027":"中文女","101026":"中文男"}`；值必须是模型真实列出的 speaker ID |
+| `COSYVOICE_SAMPLE_RATE` | 默认 22050；必须与当前 CosyVoice 模型实际输出采样率一致 |
+| `COSYVOICE_TIMEOUT_MS` | 默认 45000，最大 55000 |
+
+**重要部署要求：** CosyVoice 推理通常远超 3 秒。CloudBase 函数超时必须设置为至少 60 秒，并确认 HTTP 网关也允许相应等待时间；若当前函数/网关不能延长超时，应在 GPU 主机旁部署有鉴权的轻量代理，不要把模型服务直接暴露给公网。
+
+官方 FastAPI 示例默认开放宽泛 CORS，且不包含访问鉴权。生产环境必须在反向代理层加 HTTPS、Bearer 鉴权、请求限流和上传/文本大小限制；不要直接把未保护的 CosyVoice 服务地址写进前端。
+
+### 回退行为
+
+- 配置 `COSYVOICE_API_URL` 后，SN 使用 CosyVoice，不再调用腾讯云 TTS。
+- 未配置时，SN 保持原腾讯云 TTS 逻辑。
+- CosyVoice 连接失败、超时或返回无效 PCM 时，后端明确报错，不会伪造音轨。
+- 该适配器只是代码接入点；只有在 GPU 服务部署、CloudBase 环境变量配置并完成真机试听后，才能算真正上线。
+
 ## 可选音色
 前端只展示经过后端白名单校验的普通话音色：101027 智梅（女声）、101026 智希（女声）、101055 智付（女声）、101030 智柯（男声）、101054 智友（男声）、101004 智云（男声）。前端将 voiceType 随文本请求发送，后端只接受上述 ID。免费资源包及商用规则以腾讯云控制台为准；必须在腾讯云账户关闭后付费或设置消费限制，免费额度用尽时不得继续调用。

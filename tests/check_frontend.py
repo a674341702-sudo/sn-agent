@@ -73,6 +73,8 @@ assert "function drawPromoAsset(context,asset,shot,sceneIndex,local,width,height
 assert "video/mp4;codecs=" in html and "outputMimeType.includes('mp4')?'.mp4':'.webm'" in html, "export must prefer supported MP4 recording and use the matching file extension"
 assert "narration:shot.narration||''" in html and "field('本镜头旁白',shot.narration,'narration','textarea')" in html, "AI director must expose a narration line for every scene"
 assert "shotSegments=generatedShotPlan.length" in html and "new Offline(channels,totalFrames,sampleRate)" in html and "source.start(cursorSeconds)" in html, "voice segments must be placed on their matching scene timeline"
+assert "window.snUseShotNarration!==false" in html and "$('editableCopy').addEventListener('input',()=>{window.snUseShotNarration=false;})" in html, "editing the full narration must switch TTS to the edited script instead of stale shot text"
+assert "window.snUseShotNarration=true" in html and "$('editableCopy').value=generatedShotPlan.map" in html, "editing a shot narration must update the master script used for preview and export"
 assert "scale=1.08+smooth*.20" in html and "scale=1.28-smooth*.20" in html and "moveX=(t-.5)*width*.16" in html, "camera motion should be visibly stronger while retaining smooth easing"
 for label in ["配音与背景音乐", "照片/视频合成导出", "文案编辑与导出"]:
     assert label in html, f"missing visible section: {label}"

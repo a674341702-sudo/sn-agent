@@ -69,6 +69,8 @@ const event = (body, extra = {}) => ({
   assert.match(requestedBody.messages[0].content[0].text, /shots数量必须为5个/ , "director prompt must plan exactly one shot per uploaded photo");
   assert.match(requestedBody.messages[0].content[0].text, /门头\/外观→大堂或公共环境→客房整体→床品\/卫浴\/设施细节→预订引导/, "hotel storyboard must reveal the hotel in a coherent storefront-to-room sequence");
   assert.match(requestedBody.messages[0].content[0].text, /门头→用餐环境→招牌菜→食材或制作细节→到店引导/, "restaurant storyboard must reveal the store before its signature dishes");
+  assert.ok(requestedBody.messages[0].content[0].text.includes("本镜头单独朗读的中文旁白"), "each shot must include its own narration segment");
+  assert.ok(requestedBody.messages[0].content[0].text.includes("所有镜头 narration 按顺序拼接后应与 script 内容一致"), "shot narrations must form the complete voiceover in scene order");
   assert.match(requestedBody.messages[0].content[0].text, /30秒约90至130个汉字/, "narration length must match a 30-second ad");
   assert.equal(result.shots.length, 5, "all five merchant photos must receive a shot");
   assert.equal(result.shots.reduce((sum, shot) => sum + shot.seconds, 0), 30, "shot durations must exactly match video duration");

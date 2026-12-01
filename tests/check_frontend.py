@@ -16,7 +16,7 @@ parser = Checker()
 parser.feed(html)
 duplicates = sorted({item for item in parser.ids if parser.ids.count(item) > 1})
 assert not duplicates, f"duplicate ids: {duplicates}"
-required = ["previewMusic", "stopMusicPreview", "musicPreview", "musicPreviewStatus", "shop", "assets", "make", "voiceType", "musicPreset", "editableCopy", "voiceAudio", "musicAudio", "renderVideo", "renderPreview", "downloadVideo", "analyze", "ttsEndpoint", "ttsToken", "generateTts", "ttsStatus", "ttsPreview", "requirements", "requirementSummary", "shotEditor", "publishPack", "exportSrt", "subtitleStatus", "aiEndpoint", "aiToken", "aiStatus"]
+required = ["previewMusic", "stopMusicPreview", "musicPreview", "musicPreviewStatus", "shop", "assets", "make", "voiceType", "musicPreset", "editableCopy", "voiceAudio", "musicAudio", "renderVideo", "renderPreview", "downloadVideo", "analyze", "ttsEndpoint", "ttsToken", "generateTts", "ttsStatus", "ttsPreview", "requirements", "requirementSummary", "shotEditor", "publishPack", "exportSrt", "subtitleStatus"]
 missing = [item for item in required if item not in parser.ids]
 assert not missing, f"missing required UI ids: {missing}"
 assert html.count("renderVideo').addEventListener") == 1, "renderer must have exactly one click handler"
@@ -66,7 +66,7 @@ assert "await generateTtsAudio({required:true})" in html and "中文配音服务
 assert "assetProgress=progress*imageRefs.length" in html, "all selected media assets must be distributed across the timeline"
 assert "activeAssetQueue='remakeAssets'" in html and "id=\"renderRemakeVideo\"" in html, "remake mode must connect its own assets and export action"
 assert "document.querySelector('.tab[data-tab=\"create\"]').click()" in html, "remake export must expose the shared render status and download controls"
-assert "sn-agent-shell-v49" in Path("sw.js").read_text(encoding="utf-8"), "PWA cache must be bumped after UI changes"
+assert "sn-agent-shell-v50" in Path("sw.js").read_text(encoding="utf-8"), "PWA cache must be bumped after UI changes"
 assert "smooth=t*t*t*(t*(t*6-15)+10)" in html, "camera motion must retain smooth easing"
 assert "smooth=t*t*t*(t*(t*6-15)+10)" in html and "function inferSceneMotion(shot,index)" in html and "motion=mode==='smart'?inferSceneMotion(shot||{},sceneIndex):mode" in html, "smart camera motion must be selected from each AI storyboard scene"
 assert "function drawPromoAsset(context,asset,shot,sceneIndex,local,width,height,opacity=1)" in html and "sceneTransitionStart=performance.now()" in html and "/520" in html, "renderer must crossfade between consecutive AI-directed scenes"
@@ -115,12 +115,12 @@ assert "商家经营助手" not in html and 'id="sales"' not in html, "first rel
 assert "一键生成短视频" in html and "setTimeout(()=>$('renderVideo').click(),250)" in html, "one-click action must start rendering after script generation when media is present"
 
 assert "async function runAIGeneration()" in html and "makeAIFrame(file)" in html, "real multimodal AI flow must be connected"
-assert "'Authorization':'Bearer '+token" in html, "AI requests must send the backend bearer token"
+assert "SN_AI_ENDPOINT='https://soft-octopus-d2gtilapfb63a731c.service.tcloudbase.com/sn-agent-ai'" in html and "aiEndpoint" not in html and "aiToken" not in html, "AI endpoint must be system-managed and no browser credential fields may remain"
 assert '<input id="ttsEndpoint" type="url"' in html and '<input id="ttsToken" type="password"' in html, "TTS endpoint and optional access token must be configurable"
 assert "slice(0,10)" in html and "请上传 5–10 张照片" in html, "AI analysis must cover the five-to-ten-photo merchant workflow"
 assert "const sceneCount=localMedia.length" in html and "baseSeconds+(index<extraSeconds?1:0)" in html, "local fallback must allocate exact total duration across all photos"
 assert "function fitNarrationText(source,limit)" in html and "duration===30?125:duration===45?180:240" in html, "local narration must fit selected 30/45/60-second output length"
-assert "未配置 AI 服务，本次仅生成本地规则草稿（不是AI）" in html, "local fallback must not be labeled AI"
+assert "没有自动回退模板" in html, "AI failure must not silently fall back to a local template"
 ai_backend = Path("backend/cloudbase-ai/index.js")
 assert ai_backend.exists(), "TokenHub AI backend must exist"
 result = subprocess.run(["node", "--check", str(ai_backend)], capture_output=True, text=True)

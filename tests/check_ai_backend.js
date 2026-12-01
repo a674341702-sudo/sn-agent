@@ -67,7 +67,8 @@ const event = (body, extra = {}) => ({
   assert.ok(result.shots.every(shot => shot.narration), "all AI-directed shots must carry narration segments");
   assert.equal(result.shots[1].narration, "这里 环境 舒适。", "per-shot narration whitespace must be normalized before TTS");
   assert.equal(requestedUrl, "https://qwen3vl.example/v1/chat/completions", "self-hosted OpenAI-compatible endpoint must be used");
-  assert.equal(requestedBody.model, "Qwen3-VL-8B-Instruct", "self-hosted vision model selection must be configurable");\n  assert.equal(requestedBody.enable_thinking, false, "Bailian-compatible calls should disable extra reasoning tokens using the supported parameter");
+  assert.equal(requestedBody.model, "Qwen3-VL-8B-Instruct", "self-hosted vision model selection must be configurable");
+  assert.equal(requestedBody.enable_thinking, false, "Bailian-compatible calls should disable extra reasoning tokens using the supported parameter");
   assert.equal(result.provider, "Self-hosted OpenAI-compatible model");
   assert.match(requestedBody.messages[0].content[0].text, /shots数量必须为5个/ , "director prompt must plan exactly one shot per uploaded photo");
   assert.match(requestedBody.messages[0].content[0].text, /门头\/外观→大堂或公共环境→客房整体→床品\/卫浴\/设施细节→预订引导/, "hotel storyboard must reveal the hotel in a coherent storefront-to-room sequence");

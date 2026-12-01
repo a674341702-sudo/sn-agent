@@ -1,14 +1,15 @@
-const json = (statusCode, body) => ({
-  statusCode,
-  headers: {
+const allowedOrigin = String(process.env.CORS_ORIGIN || "https://a674341702-sudo.github.io").replace(/\/$/, "");
+const json = (statusCode, body, origin) => {
+  const headers = {
     "Content-Type": "application/json; charset=utf-8",
-    "Access-Control-Allow-Origin": process.env.CORS_ORIGIN || "*",
+    "Cache-Control": "no-store",
+    "Vary": "Origin",
     "Access-Control-Allow-Methods": "POST, OPTIONS",
-    "Access-Control-Allow-Headers": "Content-Type, Authorization",
-    "Vary": "Origin"
-  },
-  body: JSON.stringify(body)
-});
+    "Access-Control-Allow-Headers": "Content-Type, Authorization"
+  };
+  if (origin && origin === allowedOrigin) headers["Access-Control-Allow-Origin"] = allowedOrigin;
+  return { statusCode, headers, body: JSON.stringify(body) };
+};
 
 function readBody(event) {
   let body = event.body || {};
@@ -88,16 +89,19 @@ function normalizeShots(input, duration, mediaCount) {
 
 exports.main = async (event = {}) => {
   const method = String(event.httpMethod || event.requestContext?.http?.method || event.method || "POST").toUpperCase();
-  if (method === "OPTIONS") return json(204, {});
-  if (method !== "POST") return json(405, { error: "method_not_allowed" });
   const headers = event.headers || {};
+  const originKey = Object.keys(headers).find(key => key.toLowerCase() === "origin");
+  const origin = originKey ? String(headers[originKey]) : "";
+  if (origin && origin !== allowedOrigin) return json(403, { error: "origin_not_allowed" });
+  if (method === "OPTIONS") return json(204, {}, origin);
+  if (method !== "POST") return json(405, { error: "method_not_allowed" }, origin);
   const authKey = Object.keys(headers).find(key => key.toLowerCase() === "authorization");
   const auth = authKey ? headers[authKey] : "";
   if (!process.env.SN_AI_TOKEN || auth !== "Bearer " + process.env.SN_AI_TOKEN) {
-    return json(401, { error: "unauthorized", message: "AI函数访问口令不正确" });
+    return json(401, { error: "unauthorized", message: "AI函数访问口令不正确" }, origin);
   }
   const body = readBody(event);
-  if (!body) return json(400, { error: "invalid_json", message: "请求内容不是有效 JSON" });
+  if (!body) return json(400, { error: "invalid_json", message: "请求内容不是有效 JSON" }, origin);
   const shop = String(body.shop || "").slice(0, 80);
   const industry = String(body.industry || "其他门店").slice(0, 40);
   const selling = String(body.selling || "").slice(0, 500);
@@ -106,19 +110,19 @@ exports.main = async (event = {}) => {
   const requirements = String(body.requirements || "").slice(0, 1500);
   const duration = [30, 45, 60].includes(Number(body.duration)) ? Number(body.duration) : 30;
   const media = Array.isArray(body.media) ? body.media.slice(0, 10) : [];
-  if (media.length < 5 || media.length > 10) return json(400, { error: "media_count_invalid", message: "请上传 5–10 张商家照片或素材" });
+  if (media.length < 5 || media.length > 10) return json(400, { error: "media_count_invalid", message: "请上传 5–10 张商家照片或素材" }, origin);
   let totalMediaSize = 0;
   for (let i = 0; i < media.length; i++) {
     const dataUrl = String((media[i] || {}).dataUrl || "");
     if (!/^data:image\/(jpeg|png|webp);base64,/i.test(dataUrl) || dataUrl.length > 1800000) {
-      return json(400, { error: "invalid_media", index: i, message: "图片帧格式不支持或超过大小限制" });
+      return json(400, { error: "invalid_media", index: i, message: "图片帧格式不支持或超过大小限制" }, origin);
     }
     totalMediaSize += dataUrl.length;
   }
-  if (totalMediaSize > 14000000) return json(413, { error: "payload_too_large", message: "素材总量过大，请减少上传素材数量" });
+  if (totalMediaSize > 14000000) return json(413, { error: "payload_too_large", message: "素材总量过大，请减少上传素材数量" }, origin);
 
   const apiKey = process.env.SN_AI_API_KEY || process.env.TOKENHUB_API_KEY;
-  if (!apiKey) return json(503, { error: "ai_not_configured", message: "尚未配置模型服务 API Key；自托管模型可设置 SN_AI_BASE_URL 与 SN_AI_API_KEY" });
+  if (!apiKey) return json(503, { error: "ai_not_configured", message: "尚未配置模型服务 API Key；自托管模型可设置 SN_AI_BASE_URL 与 SN_AI_API_KEY" }, origin);
   const baseUrl = process.env.SN_AI_BASE_URL || process.env.TOKENHUB_BASE_URL || "https://tokenhub.tencentmaas.com/v1";
   const model = process.env.SN_AI_MODEL || process.env.TOKENHUB_MODEL || "hy4-flash";
   const provider = process.env.SN_AI_PROVIDER || (process.env.SN_AI_BASE_URL ? "Self-hosted OpenAI-compatible model" : "Tencent Cloud TokenHub");
@@ -150,25 +154,25 @@ exports.main = async (event = {}) => {
     const data = await response.json().catch(() => ({}));
     if (!response.ok) {
       const message = data.error?.message || data.message || "AI 模型服务请求失败";
-      return json(response.status === 429 ? 429 : 502, { error: "model_request_failed", message: String(message).slice(0, 240) });
+      return json(response.status === 429 ? 429 : 502, { error: "model_request_failed", message: String(message).slice(0, 240) }, origin);
     }
     const modelContent = data.choices?.[0]?.message?.content;
     const result = parseModelJson(typeof modelContent === "string" ? modelContent :
       Array.isArray(modelContent) ? modelContent.map(item => item.text || "").join("\n") : "");
     if (!result || typeof result.script !== "string" || !result.script.trim() || !Array.isArray(result.shots)) {
-      return json(502, { error: "invalid_model_result", message: "模型输出缺少脚本或分镜" });
+      return json(502, { error: "invalid_model_result", message: "模型输出缺少脚本或分镜" }, origin);
     }
     const shots = normalizeShots(result.shots, duration, media.length);
-    if (!shots.length) return json(502, { error: "invalid_model_result", message: "模型没有返回可用镜头" });
+    if (!shots.length) return json(502, { error: "invalid_model_result", message: "模型没有返回可用镜头" }, origin);
     return json(200, {
       success: true,
       provider,
       model,
       script: normalizeNarration(result.script, duration),
       shots
-    });
+    }, origin);
   } catch (error) {
-    return json(502, { error: "ai_provider_error", message: error.name === "AbortError" ? "模型响应超时，请稍后重试" : String(error.message || error).slice(0, 240) });
+    return json(502, { error: "ai_provider_error", message: error.name === "AbortError" ? "模型响应超时，请稍后重试" : String(error.message || error).slice(0, 240) }, origin);
   } finally {
     clearTimeout(timer);
   }

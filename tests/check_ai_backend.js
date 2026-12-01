@@ -1,4 +1,5 @@
 const assert = require("node:assert/strict");
+process.env.CORS_ORIGIN = "https://example.github.io";
 const { main } = require("../backend/cloudbase-ai/index.js");
 
 const event = (body, extra = {}) => ({
@@ -17,7 +18,13 @@ const event = (body, extra = {}) => ({
   process.env.CORS_ORIGIN = "https://example.github.io";
 
   let response = await main({ httpMethod: "OPTIONS" });
-  assert.equal(response.statusCode, 204, "CORS preflight should pass");
+  assert.equal(response.statusCode, 204, "CORS preflight without browser origin should pass");
+  response = await main({ httpMethod: "OPTIONS", headers: { origin: "https://example.github.io" } });
+  assert.equal(response.statusCode, 204, "the configured SN origin should pass CORS preflight");
+  assert.equal(response.headers["Access-Control-Allow-Origin"], "https://example.github.io");
+  response = await main({ httpMethod: "OPTIONS", headers: { origin: "https://evil.example" } });
+  assert.equal(response.statusCode, 403, "untrusted browser origins must be rejected");
+  assert.equal(response.headers["Access-Control-Allow-Origin"], undefined, "untrusted origins must never receive CORS permission");
 
   response = await main({ httpMethod: "POST", headers: {}, body: "{}" });
   assert.equal(response.statusCode, 401, "unauthorized requests must be rejected");
@@ -50,10 +57,11 @@ const event = (body, extra = {}) => ({
       }) } }] })
     };
   };
-  response = await main(event(validBody));
+  response = await main(event(validBody, { headers: { authorization: "Bearer test-token", origin: "https://example.github.io" } }));
   assert.equal(response.statusCode, 200, "valid model response should pass");
   const result = JSON.parse(response.body);
   assert.equal(result.success, true);
+  assert.equal(response.headers["Access-Control-Allow-Origin"], "https://example.github.io", "successful AI responses must retain the allowed browser origin");
   assert.ok([...result.script].length <= 130, "30-second narration must be capped to a speakable length");
   assert.equal(requestedUrl, "https://qwen3vl.example/v1/chat/completions", "self-hosted OpenAI-compatible endpoint must be used");
   assert.equal(requestedBody.model, "Qwen3-VL-8B-Instruct", "self-hosted vision model selection must be configurable");

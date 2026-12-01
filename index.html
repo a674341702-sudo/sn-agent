@@ -559,6 +559,15 @@ async function generateTtsAudio(options={}){
 $('generateTts').addEventListener('click',generateTtsAudio);
 $('speakCopy').addEventListener('click',()=>{if(!('speechSynthesis'in window)){alert('当前浏览器不支持语音朗读');return}const text=$('editableCopy').value||$('copyResult').textContent;if(!text.trim()){alert('请先生成文案');return}speechSynthesis.cancel();const utterance=new SpeechSynthesisUtterance(text);utterance.lang='zh-CN';utterance.rate=1;const voice=speechSynthesis.getVoices().find(item=>item.lang.toLowerCase().startsWith('zh'));if(voice)utterance.voice=voice;speechSynthesis.speak(utterance)});
 $('renderRemakeVideo').addEventListener('click',()=>{if(!generatedShotPlan.length){$('remakeResult').textContent='请先点击“拆解同款结构”生成分镜方案。';$('remakeResult').classList.remove('hidden');return}if(!assetQueues.remakeAssets.length){$('remakeResult').textContent='请先上传自己的商家照片或视频。';$('remakeResult').classList.remove('hidden');return}activeAssetQueue='remakeAssets';document.querySelector('.tab[data-tab="create"]').click();$('renderVideo').click();});
+function inferSceneMotion(shot,index){
+ const description=[shot?.title,shot?.visual,shot?.caption].filter(Boolean).join(' ');
+ if(/结尾|收尾|邀请|到店|咨询|预约|行动引导|关注|联系方式/.test(description))return 'pull';
+ if(/环境|大厅|大堂|走廊|餐厅|用餐区|公共区域|空间|客厅|整体布局|全景/.test(description))return 'pan';
+ if(/细节|特写|纹理|材质|招牌菜|菜品|美食|产品|商品|甜点|饮品|设施|床品|卫浴|装饰/.test(description))return 'push';
+ if(/门头|门店|店铺|外观|招牌|入口|亮相|开场/.test(description))return 'push';
+ if(/客房|房间|卧室|房型|房内/.test(description))return 'pan';
+ return ['push','pan','push','pull'][index%4];
+}
 $('renderVideo').addEventListener('click',async()=>{
  const status=$('renderStatus'),button=$('renderVideo'),files=assetQueues[activeAssetQueue].filter(file=>file.type.startsWith('image/')||file.type.startsWith('video/')).slice(0,10);
  if(!files.length){status.textContent='请先在当前模式上传至少一张照片或视频。';return}
@@ -605,13 +614,13 @@ $('renderVideo').addEventListener('click',async()=>{
    if(index!==activeIndex){if(activeIndex>=0&&imageRefs[activeIndex].kind==='video')imageRefs[activeIndex].video.pause();activeIndex=index;if(asset.kind==='video'){asset.video.currentTime=0;asset.video.play().catch(()=>{});}}
    context.fillStyle='#101827';context.fillRect(0,0,width,height);
    if(asset.kind==='image'){
-    const image=asset.image,mode=$('motionMode')?.value||'smart',smartModes=['push','pan','push','pull'],motion=mode==='smart'?smartModes[sceneIndex%smartModes.length]:mode;
+    const image=asset.image,mode=$('motionMode')?.value||'smart',plannedShot=generatedShotPlan[sceneIndex]||{},motion=mode==='smart'?inferSceneMotion(plannedShot,sceneIndex):mode;
     let scale=1.16,moveX=0,moveY=0,angle=0;
     const t=Math.max(0,Math.min(1,local)),smooth=t*t*t*(t*(t*6-15)+10),drift=Math.sin(t*Math.PI);
-    if(motion==='push'){scale=1.10+smooth*.16;moveY=-smooth*height*.006;}
-    else if(motion==='pull')scale=1.26-smooth*.16;
-    else if(motion==='pan'){scale=1.20;moveX=(t-.5)*width*.10*(sceneIndex%2===0?1:-1);moveY=drift*height*.008;}
-    else if(motion==='orbit'){scale=1.20;angle=(t-.5)*.012;moveX=Math.sin(t*Math.PI*2)*width*.010;moveY=Math.cos(t*Math.PI*2)*height*.008;}
+    if(motion==='push'){scale=1.08+smooth*.20;moveY=-smooth*height*.010;}
+    else if(motion==='pull')scale=1.28-smooth*.20;
+    else if(motion==='pan'){scale=1.24;moveX=(t-.5)*width*.16*(sceneIndex%2===0?1:-1);moveY=drift*height*.012;}
+    else if(motion==='orbit'){scale=1.24;angle=(t-.5)*.020;moveX=Math.sin(t*Math.PI*2)*width*.016;moveY=Math.cos(t*Math.PI*2)*height*.012;}
     else if(motion==='none')scale=1.02;
     const ratio=Math.max(width/image.width,height/image.height)*scale,drawWidth=image.width*ratio,drawHeight=image.height*ratio;
     context.save();context.translate(width/2+moveX,height/2+moveY);if(angle)context.rotate(angle);

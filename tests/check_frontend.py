@@ -107,7 +107,7 @@ assert "一键生成短视频" in html and "setTimeout(()=>$('renderVideo').clic
 
 assert "async function runAIGeneration()" in html and "makeAIFrame(file)" in html, "real multimodal AI flow must be connected"
 assert "'Authorization':'Bearer '+token" in html, "AI requests must send the backend bearer token"
-assert '<input id="ttsEndpoint" type="url"'> in html and '<input id="ttsToken" type="password"'> in html, "TTS endpoint and optional access token must be configurable"
+assert '<input id="ttsEndpoint" type="url"' in html and '<input id="ttsToken" type="password"' in html, "TTS endpoint and optional access token must be configurable"
 assert "slice(0,10)" in html and "请上传 5–10 张照片" in html, "AI analysis must cover the five-to-ten-photo merchant workflow"
 assert "未配置 AI 服务，本次仅生成本地规则草稿（不是AI）" in html, "local fallback must not be labeled AI"
 ai_backend = Path("backend/cloudbase-ai/index.js")
@@ -124,6 +124,6 @@ assert "items.push(" in html and "5条可选文案" in html, "each industry shou
 assert "detailLines" in html and "口播约" in html and "90—130字" in html, "30-second scripts should include longer industry narration and estimated speaking duration"
 assert "细节与特色展示" in html and "真实体验与到店指引" in html, "long-form templates should include additional usable directions"
 
-assert "Authorization':'Bearer '+token" not in html, "TTS public preview must not reference an undefined client token"
+assert "ttsToken?{'Authorization':'Bearer '+ttsToken}" in html, "TTS must send its configured token instead of an undefined variable"
 
 assert html.index("id=\"previewMusic\"") < html.index("id=\"generateTts\""), "music and AI voice preview controls should be grouped in one vertical stack"

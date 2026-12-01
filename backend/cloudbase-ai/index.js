@@ -92,7 +92,7 @@ exports.main = async (event = {}) => {
   const requirements = String(body.requirements || "").slice(0, 1500);
   const duration = [30, 45, 60].includes(Number(body.duration)) ? Number(body.duration) : 30;
   const media = Array.isArray(body.media) ? body.media.slice(0, 10) : [];
-  if (!media.length) return json(400, { error: "media_required", message: "请至少上传一张照片或一个视频片段" });
+  if (media.length < 5 || media.length > 10) return json(400, { error: "media_count_invalid", message: "请上传 5–10 张商家照片或素材" });
   let totalMediaSize = 0;
   for (let i = 0; i < media.length; i++) {
     const dataUrl = String((media[i] || {}).dataUrl || "");
@@ -109,7 +109,7 @@ exports.main = async (event = {}) => {
     type: "text",
     text: "你是专业的中国本地商家短视频导演。只根据商家文字和真实素材生成可执行的竖屏短视频脚本。不得臆造价格、销量、资质、效果、地址、顾客评价或不存在的商品。素材无法确认的内容写“需商家确认”。\n" +
       "商家名称：" + shop + "\n行业：" + industry + "\n主推产品/卖点：" + selling + "\n目标客户：" + audience + "\n行动引导：" + action + "\n时长：" + duration + "秒\n必须遵守：" + requirements + "\n" +
-      "请逐张观察随后的图片/视频抽帧，描述看得见的主体、场景、构图和可用于短视频的镜头。按视频节奏安排开场钩子、主体展示、细节证明、结尾引导。不要为素材编造内容。输出严格 JSON，不要 Markdown，结构：{ \"script\":\"完整中文旁白/字幕文案\", \"shots\":[{\"title\":\"镜头标题\",\"visual\":\"对应素材画面与运镜\",\"caption\":\"短字幕\",\"seconds\":整数秒,\"assetIndex\":0}] }。shots总时长必须等于" + duration + "秒；15秒视频3镜头，其他时长4至6镜头；assetIndex必须是0到" + (media.length - 1) + "之间不重复的整数。字幕短而自然，旁白口语化，禁止营销夸张词。"
+      "请逐张观察全部图片/视频抽帧，识别门头、环境、产品、菜品、客房、服务等真实内容。第一张素材固定作为开场门头/店铺亮相，第一镜头 assetIndex 必须为 0；其余素材根据场景逻辑安排，形成开场介绍、环境展示、核心产品或空间、特色细节、结尾引导的连贯宣传故事。每张素材恰好使用一次，不得遗漏或重复；不得把酒店客房放在门头开场之前。不要为素材编造内容。输出严格 JSON，不要 Markdown，结构：{ \"script\":\"完整中文旁白/字幕文案\", \"shots\":[{\"title\":\"镜头标题\",\"visual\":\"对应素材画面与运镜\",\"caption\":\"短字幕\",\"seconds\":整数秒,\"assetIndex\":0}] }。shots总时长必须等于" + duration + "秒；15秒视频3镜头，其他时长4至6镜头；assetIndex必须是0到" + (media.length - 1) + "之间不重复的整数。字幕短而自然，旁白口语化，禁止营销夸张词。"
   }];
   for (let i = 0; i < media.length; i++) {
     content.push({ type: "text", text: "素材 " + i + "（" + String(media[i].name || "上传素材").slice(0, 80) + "）：" });

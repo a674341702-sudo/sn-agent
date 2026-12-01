@@ -384,11 +384,29 @@ function resolveMusicPath(preset,industry){
  }
  return paths[preset]?'./assets/music/'+paths[preset]+'.mp3':'./assets/music/horizon-monolith.mp3';
 }
-function previewSelectedMusic(){
+function findMusicHighlightStart(buffer){
+ const duration=buffer.duration;if(!Number.isFinite(duration)||duration<12)return 0;
+ const data=buffer.getChannelData(0),sampleRate=buffer.sampleRate,hop=Math.max(1,Math.floor(sampleRate*.25)),levels=[];
+ for(let start=0;start<data.length;start+=hop){let sum=0,count=Math.min(hop,data.length-start);for(let i=0;i<count;i+=4){const value=data[start+i];sum+=value*value}levels.push(Math.sqrt(sum/Math.max(1,Math.ceil(count/4))))}
+ const windowSeconds=Math.min(8,Math.max(5,duration*.18)),windowCount=Math.max(1,Math.floor(windowSeconds/.25)),first=Math.floor(levels.length*.10),last=Math.min(levels.length-windowCount,Math.floor(levels.length*.72));
+ if(last<=first)return Math.min(5,duration*.1);
+ let best=first,bestScore=-1;
+ for(let i=first;i<=last;i+=4){let energy=0,changes=0;for(let j=0;j<windowCount;j++){const current=levels[i+j]||0,previous=j?levels[i+j-1]:levels[i];energy+=current;changes+=Math.max(0,current-previous)}const score=energy/windowCount+.45*changes/windowCount;if(score>bestScore){bestScore=score;best=i}}
+ return Math.min(duration-windowSeconds,Math.max(0,best*.25));
+}
+async function previewSelectedMusic(){
  const status=$('musicPreviewStatus'),player=$('musicPreview'),preset=$('musicPreset').value,path=resolveMusicPath(preset,$('industry').value);
  if(!path){status.textContent='已选择不需要音乐。';player.pause();player.removeAttribute('src');player.style.display='none';return}
- player.pause();player.src=path;player.style.display='block';player.load();
- player.play().then(()=>{status.textContent='正在试听：'+$('musicPreset').selectedOptions[0].textContent;}).catch(()=>{status.textContent='试听未能启动。请再点一次播放，或检查当前网络是否能加载音乐文件。'});
+ player.pause();player.src=path;player.loop=true;player.style.display='block';player.load();
+ try{
+  const response=await fetch(path);if(!response.ok)throw new Error('music load failed');
+  const bytes=await response.arrayBuffer(),AC=window.AudioContext||window.webkitAudioContext;
+  if(!AC)throw new Error('audio decode unavailable');
+  const context=new AC();const buffer=await context.decodeAudioData(bytes.slice(0));const offset=findMusicHighlightStart(buffer);await context.close();
+  await new Promise((resolve,reject)=>{if(player.readyState>=1){resolve();return}player.addEventListener('loadedmetadata',resolve,{once:true});player.addEventListener('error',reject,{once:true})});
+  player.currentTime=Math.min(offset,Math.max(0,(player.duration||offset)-.5));
+  await player.play();status.textContent='正在试听高潮片段（已跳过较平缓的前奏）：'+$('musicPreset').selectedOptions[0].textContent;
+ }catch(_){status.textContent='高潮片段分析暂不可用，试听已按原曲播放。';player.play().catch(()=>{});}
 }
 $('previewMusic').addEventListener('click',previewSelectedMusic);
 $('stopMusicPreview').addEventListener('click',()=>{$('musicPreview').pause();$('musicPreviewStatus').textContent='已停止试听。'});
@@ -459,13 +477,13 @@ $('renderVideo').addEventListener('click',async()=>{
    const AC=window.AudioContext||window.webkitAudioContext;if(!AC)throw new Error('此浏览器不支持音频混音');
    audioContext=new AC();await audioContext.resume();const destination=audioContext.createMediaStreamDestination(),masterGain=audioContext.createGain(),limiter=audioContext.createDynamicsCompressor();
    limiter.threshold.setValueAtTime(-18,audioContext.currentTime);limiter.knee.setValueAtTime(8,audioContext.currentTime);limiter.ratio.setValueAtTime(8,audioContext.currentTime);limiter.attack.setValueAtTime(.004,audioContext.currentTime);limiter.release.setValueAtTime(.22,audioContext.currentTime);masterGain.gain.setValueAtTime(.88,audioContext.currentTime);limiter.connect(masterGain).connect(destination);
-   async function addTrack(file,volume,loop){if(!file)return null;const buffer=await audioContext.decodeAudioData(await file.arrayBuffer());let peak=0,sumSquares=0,samples=0;for(let channel=0;channel<buffer.numberOfChannels;channel++){const data=buffer.getChannelData(channel),step=Math.max(1,Math.floor(data.length/12000));for(let i=0;i<data.length;i+=step){const sample=data[i];if(!Number.isFinite(sample))throw new Error('音频包含无效采样：'+file.name);peak=Math.max(peak,Math.abs(sample));sumSquares+=sample*sample;samples++}}const rms=Math.sqrt(sumSquares/Math.max(1,samples));if(!Number.isFinite(rms)||rms<0.00001||peak<0.0001)throw new Error('音频几乎没有声音：'+file.name+'。请换一个可正常播放的音频文件。');const source=audioContext.createBufferSource(),gain=audioContext.createGain(),now=audioContext.currentTime,fadeIn=Math.min(.2,buffer.duration/3),fadeOut=Math.min(.35,buffer.duration/3),trackEnd=loop?duration/1000:buffer.duration;source.buffer=buffer;source.loop=loop;gain.gain.setValueAtTime(0,now);gain.gain.linearRampToValueAtTime(Math.max(0,Math.min(1,volume)),now+fadeIn);gain.gain.setValueAtTime(Math.max(0,Math.min(1.5,volume)),now+Math.max(fadeIn,trackEnd-fadeOut));gain.gain.linearRampToValueAtTime(0,now+trackEnd);source.connect(gain).connect(limiter);return source}
+   async function addTrack(file,volume,loop){if(!file)return null;const buffer=await audioContext.decodeAudioData(await file.arrayBuffer());let peak=0,sumSquares=0,samples=0;for(let channel=0;channel<buffer.numberOfChannels;channel++){const data=buffer.getChannelData(channel),step=Math.max(1,Math.floor(data.length/12000));for(let i=0;i<data.length;i+=step){const sample=data[i];if(!Number.isFinite(sample))throw new Error('音频包含无效采样：'+file.name);peak=Math.max(peak,Math.abs(sample));sumSquares+=sample*sample;samples++}}const rms=Math.sqrt(sumSquares/Math.max(1,samples));if(!Number.isFinite(rms)||rms<0.00001||peak<0.0001)throw new Error('音频几乎没有声音：'+file.name+'。请换一个可正常播放的音频文件。');const source=audioContext.createBufferSource(),gain=audioContext.createGain(),now=audioContext.currentTime,fadeIn=Math.min(.2,buffer.duration/3),fadeOut=Math.min(.35,buffer.duration/3),trackEnd=loop?duration/1000:buffer.duration,musicStart=loop?findMusicHighlightStart(buffer):0;source.buffer=buffer;source.loop=loop;if(loop&&musicStart>0)source.loopStart=musicStart;gain.gain.setValueAtTime(0,now);gain.gain.linearRampToValueAtTime(Math.max(0,Math.min(1,volume)),now+fadeIn);gain.gain.setValueAtTime(Math.max(0,Math.min(1.5,volume)),now+Math.max(fadeIn,trackEnd-fadeOut));gain.gain.linearRampToValueAtTime(0,now+trackEnd);source.connect(gain).connect(limiter);source.startOffset=musicStart;return source}
    if(!musicFile){
     const trackPath=resolveMusicPath($('musicPreset').value,$('industry').value);
     try{if(trackPath){const response=await fetch(trackPath,{cache:'no-cache'});if(!response.ok)throw new Error('音乐文件加载失败：HTTP '+response.status);const audioBlob=await response.blob();if(audioBlob.size<=10000)throw new Error('音乐文件为空或不完整');musicFile=new File([audioBlob],trackPath.split('/').pop(),{type:'audio/mpeg'});}}catch(error){throw new Error('背景音乐未能加载，已停止导出以免生成无配乐视频。'+(error.message||''))}
    }
    const voice=await addTrack(voiceFile,Number($('voiceVol').value),false),music=await addTrack(musicFile,Math.min(.28,Number($('musicVol').value)),true);
-   audioTracks=destination.stream.getAudioTracks();if(music)music.start(0);if(voice)voice.start(0);
+   audioTracks=destination.stream.getAudioTracks();if(music)music.start(0,music.startOffset||0);if(voice)voice.start(0);
   }
   mediaStream=new MediaStream([...videoStream.getVideoTracks(),...audioTracks]);
   const mimeCandidates=['video/webm;codecs=vp8,opus','video/webm;codecs=vp8','video/webm;codecs=vp9,opus','video/webm'];const mimeType=typeof MediaRecorder.isTypeSupported==='function'?mimeCandidates.find(type=>MediaRecorder.isTypeSupported(type)):'';let recorder;try{recorder=new MediaRecorder(mediaStream,mimeType?{mimeType,videoBitsPerSecond:1800000,audioBitsPerSecond:128000}:{videoBitsPerSecond:1800000,audioBitsPerSecond:128000})}catch(firstError){try{recorder=new MediaRecorder(mediaStream)}catch(_){throw new Error('手机浏览器无法启动视频编码器，请更新Chrome后重试')}}const outputMimeType=recorder.mimeType||mimeType||'video/webm',chunks=[];

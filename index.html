@@ -437,7 +437,7 @@ async function generateTtsAudio(){
   const decoded=[];
   for(let i=0;i<parts.length;i++){
    status.textContent='正在生成中文配音：第 '+(i+1)+' / '+parts.length+' 段…';
-   const response=await fetch(endpoint,{method:'POST',headers:{'Content-Type':'application/json','Authorization':'Bearer '+token},body:JSON.stringify({text:parts[i],voiceType:Number($('voiceType').value)||101027})});
+   const response=await fetch(endpoint,{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify({text:parts[i],voiceType:Number($('voiceType').value)||101027})});
    const data=await response.json().catch(()=>({}));if(!response.ok||!data.audioBase64)throw new Error(data.message||data.error||('HTTP '+response.status));
    const binary=atob(data.audioBase64),bytes=new Uint8Array(binary.length);for(let j=0;j<binary.length;j++)bytes[j]=binary.charCodeAt(j);
    if(!audioContext){const AC=window.AudioContext||window.webkitAudioContext;if(!AC)throw new Error('手机浏览器不支持音频解码');audioContext=new AC();await audioContext.resume()}

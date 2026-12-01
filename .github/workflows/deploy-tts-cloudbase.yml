@@ -70,6 +70,8 @@ jobs:
             functionRoot: 'backend/cloudbase-tts',
             functions: [{
               name: 'sn-agent-cloudbase-tts',
+              type: 'HTTP',
+              handler: 'index.main',
               timeout: 60,
               runtime: 'Nodejs20.19',
               envVariables: {

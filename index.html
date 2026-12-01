@@ -304,7 +304,7 @@ function renderShotEditor(){
  });
  const total=generatedShotPlan.reduce((sum,shot)=>sum+Math.max(1,Number(shot.seconds)||1),0),summary=document.createElement('div');summary.className='status';summary.id='shotTotal';summary.textContent='分镜总时长：'+total+'秒。导出会按每个镜头指定的时长和素材制作。';box.append(summary);box.classList.remove('hidden');
 }
-$('shotEditor').addEventListener('input',event=>{const el=event.target,index=Number(el.dataset.shotIndex),key=el.dataset.shotKey;if(!Number.isInteger(index)||!key||!generatedShotPlan[index])return;generatedShotPlan[index][key]=key==='seconds'?Math.max(1,Math.min(60,Number(el.value)||1)):el.value;if(key==='seconds'){$('shotTotal').textContent='分镜总时长：'+generatedShotPlan.reduce((sum,shot)=>sum+Math.max(1,Number(shot.seconds)||1),0)+'秒。导出会按每个镜头指定的时长和素材制作。'}});
+$('shotEditor').addEventListener('input',event=>{const el=event.target,index=Number(el.dataset.shotIndex),key=el.dataset.shotKey;if(!Number.isInteger(index)||!key||!generatedShotPlan[index])return;generatedShotPlan[index][key]=key==='seconds'?Math.max(1,Math.min(60,Number(el.value)||1)):el.value;if(key==='narration'){window.snUseShotNarration=true;$('editableCopy').value=generatedShotPlan.map(shot=>String(shot.narration||'').trim()).filter(Boolean).join('');$('copyResult').textContent='【AI导演生成｜逐镜头旁白】'+String.fromCharCode(10)+$('editableCopy').value;}if(key==='seconds'){$('shotTotal').textContent='分镜总时长：'+generatedShotPlan.reduce((sum,shot)=>sum+Math.max(1,Number(shot.seconds)||1),0)+'秒。导出会按每个镜头指定的时长和素材制作。'}});
 $('shotEditor').addEventListener('change',event=>{const el=event.target,index=Number(el.dataset.shotIndex),key=el.dataset.shotKey;if(key==='assetIndex'&&generatedShotPlan[index])generatedShotPlan[index].assetIndex=Number(el.value)||0});
 function normalizeAssetFile(file){
  const ext=String(file.name||'').split('.').pop().toLowerCase(),type=String(file.type||'').toLowerCase(),generic=!type||type==='application/octet-stream'||type==='binary/octet-stream';
@@ -372,7 +372,7 @@ async function runAIGeneration(){
   status.textContent='正在调用已配置的视觉语言模型，分析素材并生成脚本/分镜…';
   const response=await fetch(endpoint,{method:'POST',headers:{'Content-Type':'application/json','Authorization':'Bearer '+token},body:JSON.stringify({shop:$('shop').value.trim(),industry:$('industry').value,selling:$('selling').value.trim(),audience:$('audience').value.trim(),action:$('action').value.trim(),requirements:$('requirements').value,duration:Number($('duration').value)||30,media})});
   const data=await response.json().catch(()=>({}));if(!response.ok||!data.success||!Array.isArray(data.shots))throw new Error(data.message||data.error||('HTTP '+response.status));
-  generatedShotPlan=data.shots.map(shot=>({title:shot.title,visual:shot.visual,caption:shot.caption,narration:shot.narration||'',seconds:shot.seconds,assetIndex:shot.assetIndex}));
+  generatedShotPlan=data.shots.map(shot=>({title:shot.title,visual:shot.visual,caption:shot.caption,narration:shot.narration||'',seconds:shot.seconds,assetIndex:shot.assetIndex}));window.snUseShotNarration=generatedShotPlan.every(shot=>String(shot.narration||'').trim());
   shotEditorQueue='assets';activeAssetQueue='assets';renderShotEditor();renderPublishPack();
   $('copyResult').textContent='【AI导演生成｜'+(data.model||'视觉语言模型')+'】'+String.fromCharCode(10)+data.script;$('copyResult').classList.remove('hidden');
   $('shotsResult').textContent='【AI素材理解与自动分镜｜9:16竖屏】'+String.fromCharCode(10)+generatedShotPlan.map((shot,index)=>(index+1)+'. '+shot.title+'（'+shot.seconds+'秒）'+String.fromCharCode(10)+'画面：'+shot.visual+String.fromCharCode(10)+'字幕：'+shot.caption+String.fromCharCode(10)+'素材：'+(shot.assetIndex==null?'自动匹配':files[shot.assetIndex]?.name||'上传素材')).join(String.fromCharCode(10)+String.fromCharCode(10));$('shotsResult').classList.remove('hidden');
@@ -383,6 +383,7 @@ async function runAIGeneration(){
   setTimeout(()=>$('renderVideo').click(),300);
  }finally{button.disabled=false;button.textContent='一键生成宣传视频'}
 }
+$('editableCopy').addEventListener('input',()=>{window.snUseShotNarration=false;});
 function fitNarrationText(source,limit){
  const clean=String(source||'').replace(/\s+/g,' ').trim(),sentences=clean.match(/[^。！？!?；;]+[。！？!?；;]?/g)||[clean];let output='';
  for(const sentence of sentences){if([...output+sentence].length<=limit){output+=sentence;continue}if(!output)output=[...sentence].slice(0,Math.max(1,limit-1)).join('')+'。';break}
@@ -530,7 +531,7 @@ function encodeWav(audioBuffer){
 }
 async function generateTtsAudio(options={}){
  $('musicPreview').pause();$('musicPreviewStatus').textContent='已暂停背景音乐，正在试听AI人声。';
- const endpoint=$('ttsEndpoint').value.trim(),shotSegments=generatedShotPlan.length&&generatedShotPlan.every(shot=>String(shot.narration||'').trim())?generatedShotPlan.map(shot=>({text:String(shot.narration).trim(),seconds:Math.max(1,Number(shot.seconds)||1)})):null,text=shotSegments?shotSegments.map(shot=>shot.text).join(''):($('editableCopy').value.trim()||$('copyResult').textContent.replace(/^【[^】]+】\\n?/,'').trim()),status=$('ttsStatus'),button=$('generateTts');
+ const endpoint=$('ttsEndpoint').value.trim(),shotSegments=window.snUseShotNarration!==false&&generatedShotPlan.length&&generatedShotPlan.every(shot=>String(shot.narration||'').trim())?generatedShotPlan.map(shot=>({text:String(shot.narration).trim(),seconds:Math.max(1,Number(shot.seconds)||1)})):null,text=shotSegments?shotSegments.map(shot=>shot.text).join(''):($('editableCopy').value.trim()||$('copyResult').textContent.replace(/^【[^】]+】\\n?/,'').trim()),status=$('ttsStatus'),button=$('generateTts');
  if(!endpoint.toLowerCase().startsWith('https://')){const error=new Error('请配置 HTTPS 中文配音服务地址');status.textContent=error.message;if(options.required)throw error;return}
  if(!text){const error=new Error('请先生成营销文案。');status.textContent=error.message;if(options.required)throw error;return}
  if([...text].length>600){const error=new Error('旁白最多600个字符，请精简文案后生成，避免手机内存压力。');status.textContent=error.message;if(options.required)throw error;return}

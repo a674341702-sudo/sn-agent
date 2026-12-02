@@ -73,8 +73,8 @@ jobs:
             memorySize: 256,
             runtime: "Nodejs20.19",
             envVariables: {
-              TENCENTCLOUD_SECRET_ID: process.env.TCB_SECRET_ID,
-              TENCENTCLOUD_SECRET_KEY: process.env.TCB_SECRET_KEY,
+              TTS_SECRET_ID: process.env.TCB_SECRET_ID,
+              TTS_SECRET_KEY: process.env.TCB_SECRET_KEY,
               TTS_PUBLIC_PREVIEW: "true",
               CORS_ORIGIN: "https://a674341702-sudo.github.io"
             }

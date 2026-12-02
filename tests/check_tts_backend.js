@@ -2,6 +2,12 @@ const assert = require("node:assert/strict");
 process.env.CORS_ORIGIN = "https://a674341702-sudo.github.io";
 process.env.TTS_API_TOKEN = "t".repeat(40);
 process.env.TTS_PUBLIC_PREVIEW = "true";
+delete process.env.TTS_SECRET_ID;
+delete process.env.TTS_SECRET_KEY;
+delete process.env.TENCENTCLOUD_SECRET_ID;
+delete process.env.TENCENTCLOUD_SECRET_KEY;
+delete process.env.TENCENT_SECRET_ID;
+delete process.env.TENCENT_SECRET_KEY;
 const { main } = require("../backend/cloudbase-tts/index.js");
 const origin = process.env.CORS_ORIGIN;
 
@@ -20,21 +26,14 @@ const origin = process.env.CORS_ORIGIN;
   result = await main({ httpMethod: "POST", headers: { origin }, body: JSON.stringify({ text: "" }) });
   assert.equal(result.statusCode, 400);
 
-  result = await main({ httpMethod: "POST", headers: { origin }, body: JSON.stringify({ text: "字".repeat(1201) }) });
+  result = await main({ httpMethod: "POST", headers: { origin }, body: JSON.stringify({ text: "字".repeat(146) }) });
   assert.equal(result.statusCode, 400);
 
-  // The Edge TTS provider is an external online service and must not be mocked as the
-  // retired Tencent SDK. Accept either a real audio response or a clearly reported
-  // upstream failure so an external outage cannot block unrelated SN Director releases.
   result = await main({ httpMethod: "POST", headers: { origin }, body: JSON.stringify({ text: "你好，欢迎光临。" }) });
-  if (result.statusCode === 200) {
-    const body = JSON.parse(result.body);
-    assert.ok(body.audioBase64);
-    assert.equal(body.provider, "EdgeTTS");
-  } else {
-    assert.equal(result.statusCode, 502);
-    assert.equal(JSON.parse(result.body).error, "edge_tts_failed");
-  }
+  assert.equal(result.statusCode, 502);
+  const error = JSON.parse(result.body);
+  assert.equal(error.error, "tencent_tts_failed");
+  assert.match(error.message, /SecretId/);
 
-  console.log("PASS: TTS CORS, input validation and Edge TTS success/error response contract.");
+  console.log("PASS: Tencent TTS CORS, input validation and missing-credentials handling.");
 })().catch(error => { console.error(error); process.exitCode = 1; });

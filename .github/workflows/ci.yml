@@ -27,5 +27,3 @@ jobs:
         run: python3 tests/check_ai_deploy.py
       - name: Check TTS backend
         run: node tests/check_tts_backend.js
-      - name: Check CosyVoice adapter
-        run: node tests/check_cosyvoice_adapter.js

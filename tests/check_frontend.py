@@ -66,7 +66,7 @@ assert "await generateTtsAudio({required:true})" in html and "中文配音服务
 assert "assetProgress=progress*imageRefs.length" in html, "all selected media assets must be distributed across the timeline"
 assert "activeAssetQueue='remakeAssets'" in html and "id=\"renderRemakeVideo\"" in html, "remake mode must connect its own assets and export action"
 assert "document.querySelector('.tab[data-tab=\"create\"]').click()" in html, "remake export must expose the shared render status and download controls"
-assert "sn-agent-shell-v53" in Path("sw.js").read_text(encoding="utf-8"), "PWA cache must be bumped after UI changes"
+assert "sn-agent-shell-v54" in Path("sw.js").read_text(encoding="utf-8"), "PWA cache must be bumped after UI changes"
 assert "text/plain;charset=UTF-8" in html, "TTS should use a CORS-safelisted content type to avoid preflight failures"
 assert "smooth=t*t*t*(t*(t*6-15)+10)" in html, "camera motion must retain smooth easing"
 assert "smooth=t*t*t*(t*(t*6-15)+10)" in html and "function inferSceneMotion(shot,index)" in html and "motion=mode==='smart'?inferSceneMotion(shot||{},sceneIndex):mode" in html, "smart camera motion must be selected from each AI storyboard scene"
@@ -102,7 +102,7 @@ if backend.exists():
 
 assert '<details class="advanced" id="audioAdvanced"><summary>更多声音设置（可选）' in html, "advanced audio controls should be collapsed under an optional section"
 assert "调用口令不正确" in html and "生成请求太频繁" in html, "TTS errors should be explained in Chinese"
-assert 'value="https://soft-octopus-d2gtilapfb63a731c-1544214278.ap-shanghai.app.tcloudbase.com/sn-agent-tts"' in html and "const endpoint=$('ttsEndpoint').value.trim()" in html, "TTS endpoint should be preconfigured and the editable setting must be used"
+assert 'value="https://soft-octopus-d2gtilapfb63a731c-1544214278.ap-shanghai.app.tcloudbase.com/sn-tts-v2"' in html and "const endpoint=$('ttsEndpoint').value.trim()" in html, "TTS endpoint should be preconfigured and the editable setting must be used"
 assert "function resolveMusicPath(preset,industry)" in html and "function previewSelectedMusic()" in html, "music preview and export must share one track resolver"
 assert "await $('ttsPreview').play()" in html and "$('musicPreview').pause()" in html, "AI voice preview must play its own audio and pause background music"
 assert "尚未生成可用的中文人声音轨" in html, "renderer must not export a music-only video as a completed promo"

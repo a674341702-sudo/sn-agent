@@ -137,7 +137,7 @@ exports.main = async (event) => {
       ModelType: 1,
       VoiceType: voiceType,
       PrimaryLanguage: 1,
-      SampleRate: 24000,
+      SampleRate: 16000,
       Codec: "mp3",
       Speed: 0,
       Volume: 0

@@ -49,15 +49,24 @@ async function synthesize(text, requestedVoice) {
     Volume: 0,
     Speed: 0
   });
-  const audioBase64 = result?.Response?.Audio;
+  const response = result?.Response || result?.response || result;
+  const audioBase64 = response?.Audio || response?.audio;
   if (!audioBase64 || typeof audioBase64 !== "string") {
-    const detail = result?.Response?.Error?.Message || "腾讯云没有返回音频数据";
-    throw new Error(detail);
+    const apiError = response?.Error || response?.error || result?.Error || result?.error;
+    const detail = apiError?.Message || apiError?.message || apiError?.Code || apiError?.code;
+    const requestId = response?.RequestId || response?.requestId || result?.RequestId || "";
+    const shape = {
+      topLevelKeys: Object.keys(result || {}),
+      responseKeys: Object.keys(response || {}),
+      requestId,
+      apiError: detail || null
+    };
+    throw new Error("TTS_RESPONSE_DIAGNOSTIC:" + JSON.stringify(shape));
   }
   const audio = Buffer.from(audioBase64, "base64");
   if (audio.length < 1024) throw new Error("腾讯云返回的音频为空或不完整");
   if (audio.length > 12 * 1024 * 1024) throw new Error("生成的语音超过 12MB 限制");
-  return { audio, voiceType, requestId: result?.Response?.RequestId || "" };
+  return { audio, voiceType, requestId: response?.RequestId || response?.requestId || result?.RequestId || "" };
 }
 
 exports.main = async (event) => {

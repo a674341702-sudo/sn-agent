@@ -110,7 +110,7 @@ assert "function resolveMusicPath(preset,industry)" in html and "function previe
 assert "await $('ttsPreview').play()" in html and "$('musicPreview').pause()" in html, "AI voice preview must play its own audio and pause background music"
 assert "const voiceFile=$('voiceAudio').files[0]" in html, "renderer must allow a promo export without a voice track"
 assert "function findMusicHighlightStart(buffer)" in html and "music.start(0,music.startOffset||0)" in html and "source.loopEnd=Math.min(buffer.duration,musicStart+12)" in html, "preview and exported music must loop the selected energetic excerpt"
-assert "背景音乐加载失败，继续导出无配乐视频" in html, "music load failure must not block video export"
+assert "背景音乐暂不可用，将继续制作无配乐视频" in html, "music load failure must not block video export"
 assert "pauseFrames=Math.round(sampleRate*.16)" in html, "TTS segments must include a short natural pause when merged"
 
 print(f"PASS: {len(parser.ids)} IDs; unique renderer/TTS handlers; frontend and backend JavaScript syntax valid.")

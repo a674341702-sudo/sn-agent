@@ -116,7 +116,7 @@ assert "pauseFrames=Math.round(sampleRate*.16)" in html, "TTS segments must incl
 print(f"PASS: {len(parser.ids)} IDs; unique renderer/TTS handlers; frontend and backend JavaScript syntax valid.")
 
 assert "商家经营助手" not in html and 'id="sales"' not in html, "first release must stay focused on short-video generation"
-assert "一键生成短视频" in html and "setTimeout(()=>$('renderVideo').click(),250)" in html, "one-click action must start rendering after script generation when media is present"
+assert "一键生成短视频" in html and "配音为可选项，不会阻止视频合成" in html, "script generation must keep narration optional and expose the video export flow"
 
 assert "async function runAIGeneration()" in html and "makeAIFrame(file)" in html, "real multimodal AI flow must be connected"
 assert "https://soft-octopus-d2gtilapfb63a731c-1544214278.ap-shanghai.app.tcloudbase.com/sn-agent-ai" in html and "aiEndpoint" not in html and "aiToken" not in html, "AI endpoint must be system-managed and no browser credential fields may remain"

@@ -124,7 +124,7 @@ assert '<input id="ttsEndpoint" type="url"' in html and '<input id="ttsToken" ty
 assert "slice(0,10)" in html and "请上传 5–10 张照片" in html, "AI analysis must cover the five-to-ten-photo merchant workflow"
 assert "const sceneCount=localMedia.length" in html and "baseSeconds+(index<extraSeconds?1:0)" in html, "local fallback must allocate exact total duration across all photos"
 assert "function fitNarrationText(source,limit)" in html and "duration===30?125:duration===45?180:240" in html, "local narration must fit selected 30/45/60-second output length"
-assert "正在使用本地模板继续生成" in html and "AI连接失败" in html, "AI failure must continue into local template fallback"
+assert "正在使用本地规则模板继续生成" in html and "AI导演连接失败" in html, "AI failure must continue into local template fallback"
 ai_backend = Path("backend/cloudbase-ai/index.js")
 assert ai_backend.exists(), "TokenHub AI backend must exist"
 result = subprocess.run(["node", "--check", str(ai_backend)], capture_output=True, text=True)

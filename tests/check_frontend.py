@@ -102,7 +102,7 @@ if backend.exists():
 
 assert '<details class="advanced" id="audioAdvanced"><summary>更多声音设置（可选）' in html, "advanced audio controls should be collapsed under an optional section"
 assert "调用口令不正确" in html and "生成请求太频繁" in html, "TTS errors should be explained in Chinese"
-assert 'value="https://soft-octopus-d2gtilapfb63a731c.service.tcloudbase.com/sn-agent-tts"' in html and "const endpoint=$('ttsEndpoint').value.trim()" in html, "TTS endpoint should be preconfigured and the editable setting must be used"
+assert 'value="https://soft-octopus-d2gtilapfb63a731c-1544214278.ap-shanghai.app.tcloudbase.com/sn-agent-tts"' in html and "const endpoint=$('ttsEndpoint').value.trim()" in html, "TTS endpoint should be preconfigured and the editable setting must be used"
 assert "function resolveMusicPath(preset,industry)" in html and "function previewSelectedMusic()" in html, "music preview and export must share one track resolver"
 assert "await $('ttsPreview').play()" in html and "$('musicPreview').pause()" in html, "AI voice preview must play its own audio and pause background music"
 assert "尚未生成可用的中文人声音轨" in html, "renderer must not export a music-only video as a completed promo"

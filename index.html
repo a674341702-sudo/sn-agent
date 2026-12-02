@@ -379,10 +379,9 @@ async function runAIGeneration(){
   $('copyResult').textContent='【AI导演生成｜'+(data.model||'视觉语言模型')+'】'+String.fromCharCode(10)+data.script;$('copyResult').classList.remove('hidden');
   $('shotsResult').textContent='【AI素材理解与自动分镜｜9:16竖屏】'+String.fromCharCode(10)+generatedShotPlan.map((shot,index)=>(index+1)+'. '+shot.title+'（'+shot.seconds+'秒）'+String.fromCharCode(10)+'画面：'+shot.visual+String.fromCharCode(10)+'字幕：'+shot.caption+String.fromCharCode(10)+'素材：'+(shot.assetIndex==null?'自动匹配':files[shot.assetIndex]?.name||'上传素材')).join(String.fromCharCode(10)+String.fromCharCode(10));$('shotsResult').classList.remove('hidden');
   $('editableCopy').value=data.script;
-  status.textContent='AI导演已完成素材分析：识别 '+media.length+' 张素材，生成 '+generatedShotPlan.length+' 个镜头。正在合成视频…';
-  $('renderStatus').textContent='AI脚本与分镜已生成，正在启动视频合成…';
-  await generateTtsAudio({required:true});
-  setTimeout(()=>$('renderVideo').click(),300);
+  status.textContent='AI导演已完成素材分析：识别 '+media.length+' 张素材，生成 '+generatedShotPlan.length+' 个镜头。';
+  $('renderStatus').textContent='AI导演已完成：请先检查分镜与素材匹配。配音和视频导出已独立，不会因配音服务失败而影响导演结果。确认后可单独试听配音或点击“重新合成视频”。';
+  return true;
  }finally{button.disabled=false;button.textContent='一键生成宣传视频'}
 }
 $('editableCopy').addEventListener('input',()=>{window.snUseShotNarration=false;});
@@ -392,7 +391,7 @@ function fitNarrationText(source,limit){
  return output.trim();
 }
 $('make').addEventListener('click',async()=>{
- try{await runAIGeneration()}catch(error){$('renderStatus').textContent='AI连接失败：'+(error.message||'未知错误')+'。正在使用本地模板继续生成…'}
+ try{const aiCompleted=await runAIGeneration();if(aiCompleted)return}catch(error){$('renderStatus').textContent='AI导演连接失败：'+(error.message||'未知错误')+'。正在使用本地规则模板继续生成…'}
  const shop=$('shop').value.trim()||'这家宝藏门店',industry=$('industry').value,selling=$('selling').value.trim()||'优质产品与贴心服务',audience=$('audience').value.trim()||'附近有消费需求的顾客',action=$('action').value.trim()||'欢迎到店体验',duration=Number($('duration').value);
  const hooks={'餐饮美食':'附近吃货注意了！这家店的招牌值得你专程来尝一尝。','酒店民宿':'来这里旅行，住得舒服能让整个行程加分。','美容美发':'想让自己状态更好？先看看这家店的细节。','服装零售':'不知道怎么搭配？来看看这家店的精选好物。','家居建材':'装修别只看价格，品质和细节同样重要。','健身运动':'想动起来、找回好状态？从一次体验开始。','教育培训':'选择课程，先看适不适合自己和孩子。','其他门店':'附近想找一家靠谱的店？可以了解一下这里。'};
  const requirementLines=getRequirementLines($('requirements').value),mustFollow=requirementLines.filter(line=>!isRestrictedRequirement(line)),restrictions=requirementLines.filter(isRestrictedRequirement);$('requirementSummary').textContent='已提取 '+requirementLines.length+' 条要求，其中限制项 '+restrictions.length+' 条。请核对店名、价格、地址等事实。';const detailLines={'餐饮美食':'镜头可以从门店环境开始，接着展示主推菜品的外观、制作过程和上桌细节。想了解口味、分量或适合几人用餐，可以先向店里咨询，再根据自己的喜好安排。','酒店民宿':'镜头可以先展示房间整体，再带到床品、卫浴、采光和公共区域等细节。出行前可以结合入住日期、人数和房型需求，提前确认房态、价格及周边交通信息。','美容美发':'镜头可以先展示门店环境，再介绍服务前沟通、操作流程和使用产品等细节。每个人的需求和实际情况不同，建议先到店沟通适合的项目、注意事项和预约时间。','服装零售':'镜头可以从整体穿搭切入，再展示面料、版型、做工和不同场景的搭配方式。尺码、颜色和库存可能不同，建议到店试穿或先咨询具体款式信息。','家居建材':'镜头可以先展示空间整体效果，再带到材质、工艺、收边和实际使用细节。不同户型和使用需求适合的方案不同，建议结合尺寸、预算和产品规格进一步沟通。','健身运动':'镜头可以先展示场馆环境，再呈现器械、课程片段和教练指导等真实场景。刚开始运动可以先了解课程内容、适合人群和体验安排，按照自己的身体情况选择训练节奏。','教育培训':'镜头可以从课堂环境开始，再展示课程内容、教学过程、练习反馈和学习支持。选择课程前，可以先了解教学安排、适合年龄或基础、试听方式及具体服务内容。','其他门店':'镜头可以先展示门店环境，再介绍主要产品或服务、办理流程和需要注意的细节。不同顾客的需求不一样，欢迎先说明自己的情况，了解具体服务内容和安排。'};const rawScript=[hooks[industry]||'如果你正在寻找一家值得体验的店，看看这里！',shop+'，主要提供'+selling+'。',detailLines[industry]||detailLines['其他门店'],'这里比较适合'+audience+'。'+mustFollow.slice(0,3).join('。')+'。',action+'。欢迎先咨询具体情况，再根据自己的需要到店了解。'].filter(Boolean).join(' '),script=fitNarrationText(rawScript,duration===30?125:duration===45?180:240);

@@ -53,17 +53,35 @@ jobs:
           node --check backend/cloudbase-tts/index.js
           node --check backend/cloudbase-tts/server.js
           tcb fn deploy sn-agent-cloudbase-tts --dir backend/cloudbase-tts --httpFn --path /sn-agent-tts --yes -e "$TCB_ENV_ID"
-      - name: Apply TTS function configuration non-interactively
+      - name: Apply TTS function configuration through CloudBase SDK
         env:
           TCB_ENV_ID: ${{ secrets.TCB_ENV_ID }}
           TCB_SECRET_ID: ${{ secrets.TCB_SECRET_ID }}
           TCB_SECRET_KEY: ${{ secrets.TCB_SECRET_KEY }}
         run: |
-          tcb config update fn sn-agent-cloudbase-tts -e "$TCB_ENV_ID" --timeout 60 --memory 256 --runtime Nodejs20.19 \
-            --env "TENCENTCLOUD_SECRET_ID=$TCB_SECRET_ID" \
-            --env "TENCENTCLOUD_SECRET_KEY=$TCB_SECRET_KEY" \
-            --env "TTS_API_TOKEN=" \
-            --env "TTS_PUBLIC_PREVIEW=true" \
-            --env "CORS_ORIGIN=https://a674341702-sudo.github.io" \
-            --env-mode merge --yes
-          echo "Configuration command completed."
+          npm install --no-save @cloudbase/manager-node
+          node <<'NODE'
+          const CloudBase = require("@cloudbase/manager-node");
+          const client = new CloudBase({
+            secretId: process.env.TCB_SECRET_ID,
+            secretKey: process.env.TCB_SECRET_KEY,
+            envId: process.env.TCB_ENV_ID
+          });
+          client.functions.updateFunctionConfig({
+            name: "sn-agent-cloudbase-tts",
+            timeout: 60,
+            memorySize: 256,
+            runtime: "Nodejs20.19",
+            envVariables: {
+              TENCENTCLOUD_SECRET_ID: process.env.TCB_SECRET_ID,
+              TENCENTCLOUD_SECRET_KEY: process.env.TCB_SECRET_KEY,
+              TTS_PUBLIC_PREVIEW: "true",
+              CORS_ORIGIN: "https://a674341702-sudo.github.io"
+            }
+          }).then((result) => {
+            console.log("TTS function configuration updated:", JSON.stringify(result));
+          }).catch((error) => {
+            console.error("TTS function configuration update failed:", error);
+            process.exit(1);
+          });
+          NODE

@@ -50,7 +50,7 @@ assert "async function generateTtsAudio(options={})" in html and "await generate
 tts_backend = Path("backend/cloudbase-tts/index.js").read_text(encoding="utf-8")
 assert "origin_not_allowed" in tts_backend and "Access-Control-Allow-Origin" in tts_backend and '|| "*"' not in tts_backend, "TTS endpoint must not allow wildcard CORS"
 assert "recentCalls.length >= 12" in tts_backend and "TTS_PUBLIC_PREVIEW" in tts_backend, "TTS endpoint must enforce preview mode and burst limits"
-assert "voiceType:Number($('voiceType').value)" in html and "VoiceType: voiceType" in tts_backend, "merchant must be able to choose a supported TTS voice"
+assert "voiceType:Number($('voiceType').value)" in html and "voice:'xiaozhi_zh_f_warm'" in html, "SN must retain legacy voice selection and use the fixed Xiaozhi female voice adapter"
 assert "musicPreset" in html and "preset==='none'" in html, "merchant must be able to choose background music"
 assert "quiet-room" in html and "horizon-monolith" in html and "./assets/music/" in html, "shared music resolver must map licensed CC0 backing tracks"
 assert "oscillator.type='sine'" not in html and "不会伪造音轨" not in html, "export must not synthesize fake fallback music"

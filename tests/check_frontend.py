@@ -51,7 +51,7 @@ director_flow = html.split("async function runAIGeneration(){", 1)[1].split("$('
 assert "generateTtsAudio" not in director_flow and "AI导演已完成素材分析" in director_flow, "AI Director must finish independently without waiting for TTS"
 assert "if(aiCompleted)return" in html, "successful AI Director output must not be overwritten by local fallback"
 tts_backend = Path("backend/cloudbase-tts/index.js").read_text(encoding="utf-8")
-assert "origin_not_allowed" in tts_backend and "Access-Control-Allow-Origin" not in tts_backend, "CloudBase HTTP gateway must be the sole owner of CORS response headers"
+assert "origin_not_allowed" in tts_backend and "Access-Control-Allow-Origin" in tts_backend, "TTS function must handle CORS when route-level validation is disabled"
 assert "recentCalls.length >= 12" in tts_backend and "TTS_PUBLIC_PREVIEW" in tts_backend, "TTS endpoint must enforce preview mode and burst limits"
 assert "voiceType:Number($('voiceType').value)" in html and "voice:'xiaozhi_zh_f_warm'" in html, "SN must retain legacy voice selection and use the fixed Xiaozhi female voice adapter"
 assert "musicPreset" in html and "preset==='none'" in html, "merchant must be able to choose background music"

@@ -47,6 +47,9 @@ assert "function encodeWav(audioBuffer)" in html and "中文AI配音.wav" in htm
 assert "const sampleRate=decoded[0].sampleRate" in html and "buffer.sampleRate!==sampleRate" in html, "TTS merge must preserve decoded audio sample rate"
 assert "createDynamicsCompressor()" in html and "masterGain.gain.setValueAtTime(.88" in html and "connect(limiter)" in html, "audio mix must use a master limiter and headroom"
 assert "async function generateTtsAudio(options={})" in html and "await generateTtsAudio({required:true})" in html, "configured TTS must complete successfully before automatic export"
+director_flow = html.split("async function runAIGeneration(){", 1)[1].split("$('editableCopy').addEventListener", 1)[0]
+assert "generateTtsAudio" not in director_flow and "AI导演已完成素材分析" in director_flow, "AI Director must finish independently without waiting for TTS"
+assert "if(aiCompleted)return" in html, "successful AI Director output must not be overwritten by local fallback"
 tts_backend = Path("backend/cloudbase-tts/index.js").read_text(encoding="utf-8")
 assert "origin_not_allowed" in tts_backend and "Access-Control-Allow-Origin" in tts_backend and '|| "*"' not in tts_backend, "TTS endpoint must not allow wildcard CORS"
 assert "recentCalls.length >= 12" in tts_backend and "TTS_PUBLIC_PREVIEW" in tts_backend, "TTS endpoint must enforce preview mode and burst limits"

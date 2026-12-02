@@ -17,8 +17,8 @@ const json = (statusCode, body, origin) => {
 };
 
 function getTtsClient() {
-  const secretId = process.env.TENCENTCLOUD_SECRET_ID || process.env.TENCENT_SECRET_ID;
-  const secretKey = process.env.TENCENTCLOUD_SECRET_KEY || process.env.TENCENT_SECRET_KEY;
+  const secretId = process.env.TENCENTCLOUD_SECRET_ID || process.env.TENCENT_SECRET_ID || process.env.TTS_SECRET_ID;
+  const secretKey = process.env.TENCENTCLOUD_SECRET_KEY || process.env.TENCENT_SECRET_KEY || process.env.TTS_SECRET_KEY;
   if (!secretId || !secretKey) throw new Error("腾讯云 TTS 尚未配置 SecretId / SecretKey");
   if (!ttsClient) {
     const tencentcloud = require("tencentcloud-sdk-nodejs-tts");

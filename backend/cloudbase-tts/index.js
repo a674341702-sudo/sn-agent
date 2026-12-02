@@ -118,8 +118,15 @@ exports.main = async (event) => {
       const result = await synthesizeWithCosyVoice(text, voiceType);
       return json(200, { ...result, requestId: "cosyvoice-" + Date.now() }, origin);
     }
+    // Tencent credentials are tokens; strip accidental pasted whitespace/newlines
+    // so they cannot introduce control characters into the TC3 Authorization header.
+    const secretId = String(process.env.TTS_SECRET_ID || "").replace(/\s+/g, "");
+    const secretKey = String(process.env.TTS_SECRET_KEY || "").replace(/\s+/g, "");
+    if (!secretId || !secretKey) {
+      return json(503, { error: "tts_not_configured", message: "腾讯云 TTS 密钥未配置完整" }, origin);
+    }
     const client = new TtsClient({
-      credential: { secretId: process.env.TTS_SECRET_ID, secretKey: process.env.TTS_SECRET_KEY },
+      credential: { secretId, secretKey },
       region: process.env.TENCENTCLOUD_REGION || "ap-guangzhou",
       profile: { httpProfile: { reqMethod: "POST", reqTimeout: 25000 } }
     });
@@ -139,6 +146,11 @@ exports.main = async (event) => {
     if (!audio) return json(502, { error: "empty_audio", requestId: result.Response?.RequestId }, origin);
     return json(200, { audioBase64: audio, mimeType: "audio/mpeg", requestId: result.Response?.RequestId }, origin);
   } catch (error) {
-    return json(502, { error: "tts_provider_error", message: String(error.message || error).slice(0, 240) }, origin);
+    const rawMessage = String(error.message || error);
+    // Never return TC3 Authorization values or signatures to the browser.
+    const safeMessage = /not a legal HTTP header value/i.test(rawMessage)
+      ? "腾讯云请求头格式异常，已隐藏签名信息；请检查密钥配置中的不可见字符"
+      : rawMessage.slice(0, 180);
+    return json(502, { error: "tts_provider_error", message: safeMessage }, origin);
   }
 };

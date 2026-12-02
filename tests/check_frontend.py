@@ -108,9 +108,9 @@ assert "调用口令不正确" in html and "生成请求太频繁" in html, "TTS
 assert 'value="https://a674341702-xiaozhi-tts.ms.show"' in html and "const endpoint=$('ttsEndpoint').value.trim()" in html, "TTS endpoint should reuse the existing Xiaozhi voice service and editable setting"
 assert "function resolveMusicPath(preset,industry)" in html and "function previewSelectedMusic()" in html, "music preview and export must share one track resolver"
 assert "await $('ttsPreview').play()" in html and "$('musicPreview').pause()" in html, "AI voice preview must play its own audio and pause background music"
-assert "尚未生成可用的中文人声音轨" in html, "renderer must not export a music-only video as a completed promo"
+assert "const voiceFile=$('voiceAudio').files[0]" in html, "renderer must allow a promo export without a voice track"
 assert "function findMusicHighlightStart(buffer)" in html and "music.start(0,music.startOffset||0)" in html and "source.loopEnd=Math.min(buffer.duration,musicStart+12)" in html, "preview and exported music must loop the selected energetic excerpt"
-assert "背景音乐未能加载，已停止导出" in html, "selected music load failure must stop export instead of silently creating a silent video"
+assert "背景音乐加载失败，继续导出无配乐视频" in html, "music load failure must not block video export"
 assert "pauseFrames=Math.round(sampleRate*.16)" in html, "TTS segments must include a short natural pause when merged"
 
 print(f"PASS: {len(parser.ids)} IDs; unique renderer/TTS handlers; frontend and backend JavaScript syntax valid.")

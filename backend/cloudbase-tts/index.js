@@ -110,7 +110,7 @@ exports.main = async (event) => {
   while (recentCalls.length && now - recentCalls[0] > 60000) recentCalls.shift();
   if (recentCalls.length >= 12) return json(429, { error: "rate_limited", retryAfterSeconds: 60 }, origin);
   recentCalls.push(now);
-  if (!process.env.COSYVOICE_API_URL && (!process.env.TENCENTCLOUD_SECRET_ID || !process.env.TENCENTCLOUD_SECRET_KEY)) {
+  if (!process.env.COSYVOICE_API_URL && (!process.env.TTS_SECRET_ID || !process.env.TTS_SECRET_KEY)) {
     return json(503, { error: "tts_not_configured", message: "请配置 CosyVoice 服务地址，或配置腾讯云 TTS 密钥" }, origin);
   }
   try {
@@ -119,7 +119,7 @@ exports.main = async (event) => {
       return json(200, { ...result, requestId: "cosyvoice-" + Date.now() }, origin);
     }
     const client = new TtsClient({
-      credential: { secretId: process.env.TENCENTCLOUD_SECRET_ID, secretKey: process.env.TENCENTCLOUD_SECRET_KEY },
+      credential: { secretId: process.env.TTS_SECRET_ID, secretKey: process.env.TTS_SECRET_KEY },
       region: process.env.TENCENTCLOUD_REGION || "ap-guangzhou",
       profile: { httpProfile: { reqMethod: "POST", reqTimeout: 25000 } }
     });

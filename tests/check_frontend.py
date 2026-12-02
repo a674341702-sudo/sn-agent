@@ -105,7 +105,7 @@ if backend.exists():
 
 assert '<details class="advanced" id="audioAdvanced"><summary>更多声音设置（可选）' in html, "advanced audio controls should be collapsed under an optional section"
 assert "调用口令不正确" in html and "生成请求太频繁" in html, "TTS errors should be explained in Chinese"
-assert 'value="https://a674341702-xiaozhi-tts.ms.show"' in html and "const endpoint=$('ttsEndpoint').value.trim()" in html, "TTS endpoint should reuse the existing Xiaozhi voice service and editable setting"
+assert 'value="https://soft-octopus-d2gtilapfb63a731c-1544214278.ap-shanghai.app.tcloudbase.com/sn-agent-tts"' in html and "const endpoint=$('ttsEndpoint').value.trim()" in html, "TTS endpoint should use the CloudBase Tencent TTS function and remain editable"
 assert "function resolveMusicPath(preset,industry)" in html and "function previewSelectedMusic()" in html, "music preview and export must share one track resolver"
 assert "await $('ttsPreview').play()" in html and "$('musicPreview').pause()" in html, "AI voice preview must play its own audio and pause background music"
 assert "const voiceFile=$('voiceAudio').files[0]" in html, "renderer must allow a promo export without a voice track"

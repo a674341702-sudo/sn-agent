@@ -1,8 +1,10 @@
 {
   "name": "sn-agent-cloudbase-tts",
-  "version": "1.0.0",
+  "version": "2.0.0",
   "private": true,
   "main": "index.js",
-  "engines": { "node": ">=18" },
-  "dependencies": { "tencentcloud-sdk-nodejs-tts": "4.1.237" }
+  "engines": { "node": ">=20.9" },
+  "dependencies": {
+    "edge-tts-universal": "1.3.3"
+  }
 }

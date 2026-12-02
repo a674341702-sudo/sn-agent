@@ -98,7 +98,7 @@ if backend.exists():
     result = subprocess.run(["node", "--check", str(backend)], capture_output=True, text=True)
     assert result.returncode == 0, f"CloudBase TTS backend syntax error:\n{result.stderr}"
     package = json.loads(Path("backend/cloudbase-tts/package.json").read_text(encoding="utf-8"))
-    assert "tencentcloud-sdk-nodejs-tts" in package["dependencies"]
+    assert "edge-tts-universal" in package["dependencies"], "CloudBase TTS backend must use the installed Edge TTS provider"
 
 assert '<details class="advanced" id="audioAdvanced"><summary>更多声音设置（可选）' in html, "advanced audio controls should be collapsed under an optional section"
 assert "调用口令不正确" in html and "生成请求太频繁" in html, "TTS errors should be explained in Chinese"

@@ -14,7 +14,7 @@ const origin = process.env.CORS_ORIGIN;
 (async () => {
   let result = await main({ httpMethod: "OPTIONS", headers: { origin } });
   assert.equal(result.statusCode, 204);
-  assert.equal(result.headers["Access-Control-Allow-Origin"], undefined, "CloudBase HTTP gateway supplies CORS headers; function must not duplicate them");
+  assert.equal(result.headers["Access-Control-Allow-Origin"], origin, "function supplies CORS headers when route-level validation is disabled");
 
   result = await main({ httpMethod: "POST", headers: { origin: "https://evil.example" }, body: "{}" });
   assert.equal(result.statusCode, 403);

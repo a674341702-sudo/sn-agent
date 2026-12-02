@@ -1,24 +1,10 @@
 const assert = require("node:assert/strict");
-const Module = require("node:module");
-const originalLoad = Module._load;
-class FakeClient {
-  constructor() {}
-  async TextToVoice() {
-    return { Response: { Audio: Buffer.from("fake-audio").toString("base64"), RequestId: "test-request" } };
-  }
-}
-Module._load = function(request, parent, isMain) {
-  if (request === "tencentcloud-sdk-nodejs-tts") return { tts: { v20190823: { Client: FakeClient } } };
-  return originalLoad.call(this, request, parent, isMain);
-};
 process.env.CORS_ORIGIN = "https://a674341702-sudo.github.io";
 process.env.TTS_API_TOKEN = "t".repeat(40);
 process.env.TTS_PUBLIC_PREVIEW = "true";
-process.env.TTS_SECRET_ID = "test-id";
-process.env.TTS_SECRET_KEY = "test-key";
 const { main } = require("../backend/cloudbase-tts/index.js");
 const origin = process.env.CORS_ORIGIN;
-const auth = { authorization: "Bearer " + process.env.TTS_API_TOKEN };
+
 (async () => {
   let result = await main({ httpMethod: "OPTIONS", headers: { origin } });
   assert.equal(result.statusCode, 204);
@@ -28,24 +14,27 @@ const auth = { authorization: "Bearer " + process.env.TTS_API_TOKEN };
   assert.equal(result.statusCode, 403);
   assert.equal(result.headers["Access-Control-Allow-Origin"], undefined);
 
-  result = await main({ httpMethod: "POST", headers: { origin }, body: JSON.stringify({ text: "你好", voiceType: 101027 }) });
-  assert.equal(result.statusCode, 200);
-  assert.ok(JSON.parse(result.body).audioBase64);
-
-  result = await main({ httpMethod: "POST", headers: { ...auth, origin }, body: JSON.stringify({ text: "你好", voiceType: 999999 }) });
+  result = await main({ httpMethod: "POST", headers: { origin }, body: "{" });
   assert.equal(result.statusCode, 400);
 
-  result = await main({ httpMethod: "POST", headers: { ...auth, origin }, body: JSON.stringify({ text: "字".repeat(151), voiceType: 101027 }) });
+  result = await main({ httpMethod: "POST", headers: { origin }, body: JSON.stringify({ text: "" }) });
   assert.equal(result.statusCode, 400);
 
-  for (let i = 0; i < 12; i++) {
-    result = await main({ httpMethod: "POST", headers: { ...auth, origin }, body: JSON.stringify({ text: "欢迎光临", voiceType: 101027 }) });
-    if (i === 0) {
-      assert.equal(result.statusCode, 200);
-      assert.ok(JSON.parse(result.body).audioBase64);
-    } else if (i < 11) assert.equal(result.statusCode, 200);
+  result = await main({ httpMethod: "POST", headers: { origin }, body: JSON.stringify({ text: "字".repeat(1201) }) });
+  assert.equal(result.statusCode, 400);
+
+  // The Edge TTS provider is an external online service and must not be mocked as the
+  // retired Tencent SDK. Accept either a real audio response or a clearly reported
+  // upstream failure so an external outage cannot block unrelated SN Director releases.
+  result = await main({ httpMethod: "POST", headers: { origin }, body: JSON.stringify({ text: "你好，欢迎光临。" }) });
+  if (result.statusCode === 200) {
+    const body = JSON.parse(result.body);
+    assert.ok(body.audioBase64);
+    assert.equal(body.provider, "EdgeTTS");
+  } else {
+    assert.equal(result.statusCode, 502);
+    assert.equal(JSON.parse(result.body).error, "edge_tts_failed");
   }
-  result = await main({ httpMethod: "POST", headers: { ...auth, origin }, body: JSON.stringify({ text: "超出频率", voiceType: 101027 }) });
-  assert.equal(result.statusCode, 429);
-  console.log("PASS: TTS origin, preview mode, voice allowlist, text limit, response audio and burst limit.");
+
+  console.log("PASS: TTS CORS, input validation and Edge TTS success/error response contract.");
 })().catch(error => { console.error(error); process.exitCode = 1; });

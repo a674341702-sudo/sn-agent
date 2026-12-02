@@ -8,7 +8,12 @@ const json = (statusCode, body, origin) => {
   const headers = {
     "Content-Type": "application/json; charset=utf-8",
     "Cache-Control": "no-store",
-    "Vary": "Origin"
+    "Vary": "Origin",
+    ...(origin === allowedOrigin ? {
+      "Access-Control-Allow-Origin": allowedOrigin,
+      "Access-Control-Allow-Methods": "POST, OPTIONS",
+      "Access-Control-Allow-Headers": "Content-Type, Authorization"
+    } : {})
   };
   return { statusCode, headers, body: JSON.stringify(body) };
 };
@@ -60,7 +65,16 @@ exports.main = async (event) => {
   const headers = event.headers || {};
   const origin = headers.origin || headers.Origin || "";
   if (origin && origin !== allowedOrigin) return json(403, { error: "origin_not_allowed" }, origin);
-  if (method === "OPTIONS") return json(204, {}, origin);
+  if (method === "OPTIONS") return { statusCode: 204, headers: {
+    "Cache-Control": "no-store",
+    "Vary": "Origin",
+    ...(origin === allowedOrigin ? {
+      "Access-Control-Allow-Origin": allowedOrigin,
+      "Access-Control-Allow-Methods": "POST, OPTIONS",
+      "Access-Control-Allow-Headers": "Content-Type, Authorization",
+      "Access-Control-Max-Age": "600"
+    } : {})
+  }, body: "" };
   if (method !== "POST") return json(405, { error: "method_not_allowed" }, origin);
 
   let body = event.body || {};

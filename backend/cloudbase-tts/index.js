@@ -19,8 +19,8 @@ const json = (statusCode, body, origin) => {
 };
 
 function getTtsClient() {
-  const secretId = process.env.TENCENTCLOUD_SECRET_ID || process.env.TENCENT_SECRET_ID || process.env.TTS_SECRET_ID;
-  const secretKey = process.env.TENCENTCLOUD_SECRET_KEY || process.env.TENCENT_SECRET_KEY || process.env.TTS_SECRET_KEY;
+  const secretId = String(process.env.TENCENTCLOUD_SECRET_ID || process.env.TENCENT_SECRET_ID || process.env.TTS_SECRET_ID || "").trim();
+  const secretKey = String(process.env.TENCENTCLOUD_SECRET_KEY || process.env.TENCENT_SECRET_KEY || process.env.TTS_SECRET_KEY || "").trim();
   if (!secretId || !secretKey) throw new Error("腾讯云 TTS 尚未配置 SecretId / SecretKey");
   if (!ttsClient) {
     const tencentcloud = require("tencentcloud-sdk-nodejs-tts");
@@ -109,7 +109,10 @@ exports.main = async (event) => {
       requestId
     }, origin);
   } catch (error) {
-    const message = String(error?.message || error).replace(/[\r\n]+/g, " ").slice(0, 220);
+    const rawMessage = String(error?.message || error).replace(/[\r\n]+/g, " ").slice(0, 500);
+    const message = rawMessage
+      .replace(/TC3-HMAC-SHA256[^\s]*/g, "[腾讯云签名已隐藏]")
+      .replace(/AKID[0-9A-Za-z]+/g, "[SecretId已隐藏]");
     return json(502, { error: "tencent_tts_failed", message: message || "腾讯云语音合成失败" }, origin);
   }
 };

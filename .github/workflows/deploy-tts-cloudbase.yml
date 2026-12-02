@@ -52,7 +52,7 @@ jobs:
           chmod +x backend/cloudbase-tts/scf_bootstrap
           node --check backend/cloudbase-tts/index.js
           node --check backend/cloudbase-tts/server.js
-          tcb fn deploy sn-agent-cloudbase-tts --dir backend/cloudbase-tts --httpFn --path /sn-agent-tts --yes -e "$TCB_ENV_ID"
+          tcb fn deploy sn-agent-cloudbase-tts --dir backend/cloudbase-tts --yes -e "$TCB_ENV_ID"
       - name: Apply TTS function configuration through CloudBase SDK
         env:
           TCB_ENV_ID: ${{ secrets.TCB_ENV_ID }}

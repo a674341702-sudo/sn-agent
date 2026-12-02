@@ -65,7 +65,7 @@ assert "Math.floor(progress*100)" in html, "video export must expose progress fe
 assert "renderRemakeVideo" in html and "assetQueues[activeAssetQueue]" in html, "same-style mode must export its own uploaded media"
 
 assert "const localMedia=assetQueues.assets.filter" in html and "assetIndex:index" in html and "opening?'门头亮相'" in html, "local fallback must map every photo once and open with the storefront"
-assert "await generateTtsAudio({required:true})" in html and "中文配音服务" in html, "local storyboard must complete TTS before automatic export"
+assert "中文配音服务" in html and "const voiceFile=$('voiceAudio').files[0];const videoStream=canvas.captureStream(25);" in html, "local storyboard export must continue when narration is unavailable"
 assert "assetProgress=progress*imageRefs.length" in html, "all selected media assets must be distributed across the timeline"
 assert "activeAssetQueue='remakeAssets'" in html and "id=\"renderRemakeVideo\"" in html, "remake mode must connect its own assets and export action"
 assert "document.querySelector('.tab[data-tab=\"create\"]').click()" in html, "remake export must expose the shared render status and download controls"

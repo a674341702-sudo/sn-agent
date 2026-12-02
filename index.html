@@ -541,7 +541,7 @@ async function generateTtsAudio(options={}){
   const decoded=[];
   for(let i=0;i<parts.length;i++){
    status.textContent='正在生成中文配音：第 '+(i+1)+' / '+parts.length+' 段…';
-   const ttsToken=$('ttsToken').value.trim();const useXiaozhi=/\.ms\.show$/i.test(new URL(endpoint).hostname);const ttsUrl=useXiaozhi?endpoint.replace(/\/+$/,'')+'/v1/tts':endpoint;const response=await fetch(ttsUrl,{method:'POST',headers:{'Content-Type':useXiaozhi?'application/json':'text/plain;charset=UTF-8','Accept':'audio/wav,audio/mpeg,application/json',...(ttsToken?{'Authorization':'Bearer '+ttsToken}:{})},body:JSON.stringify(useXiaozhi?{text:parts[i],voice:'xiaozhi_zh_f_warm'}:{text:parts[i],voiceType:Number($('voiceType').value)||101027})});
+   const ttsToken=$('ttsToken').value.trim();const useXiaozhi=/\.ms\.show$/i.test(new URL(endpoint).hostname);const ttsUrl=useXiaozhi?endpoint.replace(/\/+$/,'')+'/v1/tts':endpoint;const response=await fetch(ttsUrl,{method:'POST',headers:{'Content-Type':'text/plain;charset=UTF-8','Accept':'audio/wav,audio/mpeg,application/json',...(ttsToken?{'Authorization':'Bearer '+ttsToken}:{})},body:JSON.stringify(useXiaozhi?{text:parts[i],voice:'xiaozhi_zh_f_warm'}:{text:parts[i],voiceType:Number($('voiceType').value)||101027})});
    if(!response.ok){const errorBody=await response.clone().json().catch(()=>({}));throw new Error(errorBody.detail||errorBody.message||errorBody.error||('HTTP '+response.status))}
    const contentType=(response.headers.get('content-type')||'').toLowerCase();let bytes;
    if(contentType.includes('audio/')){bytes=new Uint8Array(await response.arrayBuffer())}

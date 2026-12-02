@@ -542,9 +542,12 @@ async function generateTtsAudio(options={}){
   const decoded=[];
   for(let i=0;i<parts.length;i++){
    status.textContent='正在生成中文配音：第 '+(i+1)+' / '+parts.length+' 段…';
-   const ttsToken=$('ttsToken').value.trim();const response=await fetch(endpoint,{method:'POST',headers:{'Content-Type':'text/plain;charset=UTF-8',...(ttsToken?{'Authorization':'Bearer '+ttsToken}:{})},body:JSON.stringify({text:parts[i],voiceType:Number($('voiceType').value)||101027})});
-   const data=await response.json().catch(()=>({}));if(!response.ok||!data.audioBase64)throw new Error(data.message||data.error||('HTTP '+response.status));
-   const binary=atob(data.audioBase64),bytes=new Uint8Array(binary.length);for(let j=0;j<binary.length;j++)bytes[j]=binary.charCodeAt(j);
+   const ttsToken=$('ttsToken').value.trim();const useXiaozhi=/\\.ms\\.show$/i.test(new URL(endpoint).hostname);const ttsUrl=useXiaozhi?endpoint.replace(/\\/+$/,'')+'/v1/tts':endpoint;const response=await fetch(ttsUrl,{method:'POST',headers:{'Content-Type':useXiaozhi?'application/json':'text/plain;charset=UTF-8','Accept':'audio/wav,audio/mpeg,application/json',...(ttsToken?{'Authorization':'Bearer '+ttsToken}:{})},body:JSON.stringify(useXiaozhi?{text:parts[i],voice:'xiaozhi_zh_f_warm'}:{text:parts[i],voiceType:Number($('voiceType').value)||101027})});
+   if(!response.ok){const errorBody=await response.clone().json().catch(()=>({}));throw new Error(errorBody.detail||errorBody.message||errorBody.error||('HTTP '+response.status))}
+   const contentType=(response.headers.get('content-type')||'').toLowerCase();let bytes;
+   if(contentType.includes('audio/')){bytes=new Uint8Array(await response.arrayBuffer())}
+   else{const data=await response.json().catch(()=>({}));if(!data.audioBase64)throw new Error(data.detail||data.message||data.error||'配音接口没有返回音频');const binary=atob(data.audioBase64);bytes=new Uint8Array(binary.length);for(let j=0;j<binary.length;j++)bytes[j]=binary.charCodeAt(j)}
+   if(bytes.length<1024)throw new Error('配音接口返回的音频为空或不完整');
    if(!audioContext){const AC=window.AudioContext||window.webkitAudioContext;if(!AC)throw new Error('手机浏览器不支持音频解码');audioContext=new AC();await audioContext.resume()}
    decoded.push(await audioContext.decodeAudioData(bytes.buffer.slice(0)));
   }

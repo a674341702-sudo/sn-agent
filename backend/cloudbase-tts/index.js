@@ -8,11 +8,8 @@ const json = (statusCode, body, origin) => {
   const headers = {
     "Content-Type": "application/json; charset=utf-8",
     "Cache-Control": "no-store",
-    "Vary": "Origin",
-    "Access-Control-Allow-Methods": "POST, OPTIONS",
-    "Access-Control-Allow-Headers": "Content-Type, Authorization"
+    "Vary": "Origin"
   };
-  if (origin && origin === allowedOrigin) headers["Access-Control-Allow-Origin"] = allowedOrigin;
   return { statusCode, headers, body: JSON.stringify(body) };
 };
 

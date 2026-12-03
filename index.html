@@ -379,7 +379,7 @@ async function getCloudBaseDirectorSessionToken(){
  return payload.access_token;
 }
 async function runAIGeneration(){
- const endpoint='https://soft-octopus-d2gtilapfb63a731c-1544214278.ap-shanghai.app.tcloudbase.com/sn-agent-ai',status=$('renderStatus'),button=$('make');
+ const endpoint='https://soft-octopus-d2gtilapfb63a731c-1544214278.service.tcloudbase.com/sn-agent-ai',status=$('renderStatus'),button=$('make');
  const files=assetQueues.assets.filter(file=>file.type.startsWith('image/')||file.type.startsWith('video/')).slice(0,10);
  if(files.length<5)throw new Error('请上传 5–10 张照片，第一张建议为门头，后续为环境、产品、菜品或客房。');
  status.textContent='正在读取并压缩商家素材…';button.disabled=true;button.textContent='AI 正在分析素材…';

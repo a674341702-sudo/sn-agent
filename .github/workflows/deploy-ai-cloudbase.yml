@@ -97,8 +97,18 @@ jobs:
 
       - name: Verify deployed AI function health and CORS
         run: |
-          curl --fail --silent --show-error --retry 8 --retry-delay 3 \
-            -H "Origin: https://a674341702-sudo.github.io" \
-            -D /tmp/sn-ai-headers -o /tmp/sn-ai-health.json \
-            "https://soft-octopus-d2gtilapfb63a731c-1544214278.service.tcloudbase.com/sn-agent-ai"
-          node -e "const fs=require('fs');const data=JSON.parse(fs.readFileSync('/tmp/sn-ai-health.json','utf8'));const headers=fs.readFileSync('/tmp/sn-ai-headers','utf8').toLowerCase();if(data.status!=='ready'||data.service!=='sn-agent-cloudbase-ai')throw new Error('AI function health response mismatch');if(!headers.includes('access-control-allow-origin: https://a674341702-sudo.github.io'))throw new Error('AI function CORS header missing');console.log('CloudBase AI director health and GitHub Pages CORS passed.');"
+          for host in \
+            "https://soft-octopus-d2gtilapfb63a731c-1544214278.service.tcloudbase.com" \
+            "https://soft-octopus-d2gtilapfb63a731c-1544214278.ap-shanghai.app.tcloudbase.com"; do
+            status="$(curl --silent --show-error --retry 3 --retry-delay 2 \
+              -H "Origin: https://a674341702-sudo.github.io" \
+              -D /tmp/sn-ai-headers -o /tmp/sn-ai-health.json -w '%{http_code}' \
+              "$host/sn-agent-ai" || true)"
+            if [ "$status" = "200" ]; then
+              node -e "const fs=require('fs');const data=JSON.parse(fs.readFileSync('/tmp/sn-ai-health.json','utf8'));const headers=fs.readFileSync('/tmp/sn-ai-headers','utf8').toLowerCase();if(data.status!=='ready'||data.service!=='sn-agent-cloudbase-ai')throw new Error('AI function health response mismatch');if(!headers.includes('access-control-allow-origin: https://a674341702-sudo.github.io'))throw new Error('AI function CORS header missing');console.log('CloudBase AI director health and GitHub Pages CORS passed.');"
+              exit 0
+            fi
+            echo "CloudBase default host returned HTTP $status; checking the alternate default host."
+          done
+          echo "No CloudBase default HTTP host returned a healthy SN AI director response."
+          exit 1

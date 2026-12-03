@@ -184,6 +184,13 @@ exports.main = async (event = {}) => {
   const origin = originKey ? String(headers[originKey]) : "";
   if (origin && !allowedOrigins.has(origin)) return json(403, { error: "origin_not_allowed" });
   if (method === "OPTIONS") return json(204, {}, origin);
+  if (method === "GET") return json(200, {
+    success: true,
+    service: "sn-agent-cloudbase-ai",
+    status: "ready",
+    authentication: "cloudbase-user-session",
+    modelConfigured: Boolean(process.env.SN_AI_API_KEY || process.env.TOKENHUB_API_KEY)
+  }, origin);
   if (method !== "POST") return json(405, { error: "method_not_allowed" }, origin);
   if (!origin || !allowedOrigins.has(origin)) return json(403, { error: "origin_required", message: "请从 SN 官方页面发起请求" }, origin);
   const body = readBody(event);

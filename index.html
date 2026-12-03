@@ -364,6 +364,20 @@ async function makeAIFrame(file){
   return {name:file.name,dataUrl:canvas.toDataURL('image/jpeg',.68)};
  }finally{if(bitmap&&typeof bitmap.close==='function')bitmap.close();URL.revokeObjectURL(url)}
 }
+async function getCloudBaseDirectorSessionToken(){
+ const storageKey='sn-cloudbase-device-id-v1';let deviceId='';
+ try{deviceId=localStorage.getItem(storageKey)||''}catch{}
+ if(!/^[a-f0-9]{32,128}$/i.test(deviceId)){
+  const bytes=new Uint8Array(16);crypto.getRandomValues(bytes);
+  deviceId=[...bytes].map(value=>value.toString(16).padStart(2,'0')).join('');
+  try{localStorage.setItem(storageKey,deviceId)}catch{}
+ }
+ const authUrl='https://soft-octopus-d2gtilapfb63a731c-1544214278.ap-shanghai.app.tcloudbase.com/auth-anonymous/'+encodeURIComponent(deviceId);
+ const response=await fetch(authUrl,{method:'POST',mode:'cors',headers:{Accept:'application/json'}});
+ const payload=await response.json().catch(()=>({}));
+ if(!response.ok||!payload.access_token)throw new Error(payload.message||'CloudBase 匿名登录失败（HTTP '+response.status+'）');
+ return payload.access_token;
+}
 async function runAIGeneration(){
  const endpoint='https://soft-octopus-d2gtilapfb63a731c-1544214278.ap-shanghai.app.tcloudbase.com/sn-agent-ai',status=$('renderStatus'),button=$('make');
  const files=assetQueues.assets.filter(file=>file.type.startsWith('image/')||file.type.startsWith('video/')).slice(0,10);
@@ -371,8 +385,10 @@ async function runAIGeneration(){
  status.textContent='正在读取并压缩商家素材…';button.disabled=true;button.textContent='AI 正在分析素材…';
  try{
   const media=[];for(const file of files)media.push(await makeAIFrame(file));
+  status.textContent='正在验证云端匿名会话…';
+  const accessToken=await getCloudBaseDirectorSessionToken();
   status.textContent='正在分析照片内容并编排宣传故事…';
-  const response=await fetch(endpoint,{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify({shop:$('shop').value.trim(),industry:$('industry').value,selling:$('selling').value.trim(),audience:$('audience').value.trim(),action:$('action').value.trim(),requirements:$('requirements').value,duration:Number($('duration').value)||30,media})});
+  const response=await fetch(endpoint,{method:'POST',headers:{'Content-Type':'application/json','Authorization':'Bearer '+accessToken},body:JSON.stringify({shop:$('shop').value.trim(),industry:$('industry').value,selling:$('selling').value.trim(),audience:$('audience').value.trim(),action:$('action').value.trim(),requirements:$('requirements').value,duration:Number($('duration').value)||30,media})});
   const data=await response.json().catch(()=>({}));if(!response.ok||!data.success||!Array.isArray(data.shots))throw new Error(data.message||data.error||('HTTP '+response.status));
   generatedShotPlan=data.shots.map(shot=>({title:shot.title,visual:shot.visual,caption:shot.caption,narration:shot.narration||'',seconds:shot.seconds,assetIndex:shot.assetIndex}));window.snUseShotNarration=generatedShotPlan.every(shot=>String(shot.narration||'').trim());
   shotEditorQueue='assets';activeAssetQueue='assets';renderShotEditor();renderPublishPack();

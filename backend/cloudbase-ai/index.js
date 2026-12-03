@@ -117,11 +117,19 @@ function normalizeShots(input, duration, mediaCount) {
     used.add(assetIndex);
     return {
       title: String(shot.title || "镜头 " + (index + 1)).slice(0, 60),
+      role: String(shot.role || shot.title || "商家展示").slice(0, 80),
       visual: String(shot.visual || "展示商家真实素材").slice(0, 240),
       caption: String(shot.caption || "").slice(0, 100),
       narration: String(shot.narration || "").slice(0, 180),
       seconds: Math.max(1, Math.min(60, Number(shot.seconds) || 1)),
-      assetIndex
+      duration_seconds: Math.max(1, Math.min(60, Number(shot.seconds) || 1)),
+      assetIndex,
+      asset_index: assetIndex,
+      shot_size: ["wide", "medium", "close_up", "detail"].includes(shot.shot_size) ? shot.shot_size : "medium",
+      story_beat: ["hook", "setup", "reveal", "detail", "proof", "cta"].includes(shot.story_beat) ? shot.story_beat : (index === 0 ? "hook" : index === mediaCount - 1 ? "cta" : "detail"),
+      motion: ["push_in","pull_out","pan_left_to_right","pan_right_to_left","tilt_up","tilt_down","cinematic_push_in","cinematic_pull_out","reveal_left_to_right","reveal_right_to_left","tilt_reveal_up","tilt_reveal_down"].includes(shot.motion) ? shot.motion : "",
+      focus_x: Number.isFinite(Number(shot.focus_x)) ? Math.max(0, Math.min(1, Number(shot.focus_x))) : null,
+      focus_y: Number.isFinite(Number(shot.focus_y)) ? Math.max(0, Math.min(1, Number(shot.focus_y))) : null
     };
   });
   for (let i = 0; i < mediaCount; i++) {
@@ -131,7 +139,13 @@ function normalizeShots(input, duration, mediaCount) {
       caption: "",
       narration: "",
       seconds: 1,
-      assetIndex: i
+      duration_seconds: 1,
+      assetIndex: i,
+      asset_index: i,
+      role: "场景展示",
+      shot_size: "medium",
+      story_beat: i === 0 ? "hook" : i === mediaCount - 1 ? "cta" : "detail",
+      motion: ""
     });
   }
   if (!shots.length) return [];
@@ -234,7 +248,20 @@ exports.main = async (event = {}) => {
       provider,
       model,
       script,
-      shots
+      shots,
+      storyboard: shots.map(shot => ({
+        asset_index: shot.assetIndex,
+        role: shot.role,
+        caption: shot.caption,
+        narration: shot.narration,
+        shot_size: shot.shot_size,
+        story_beat: shot.story_beat,
+        motion: shot.motion,
+        focus_x: shot.focus_x,
+        focus_y: shot.focus_y,
+        duration_seconds: shot.seconds,
+        tip: shot.visual
+      }))
     }, origin);
   } catch (error) {
     return json(502, { error: "ai_provider_error", message: error.name === "AbortError" ? "模型响应超时，请稍后重试" : String(error.message || error).slice(0, 240) }, origin);

@@ -26,13 +26,11 @@ jobs:
           TCB_ENV_ID: ${{ secrets.TCB_ENV_ID }}
           TCB_SECRET_ID: ${{ secrets.TCB_SECRET_ID }}
           TCB_SECRET_KEY: ${{ secrets.TCB_SECRET_KEY }}
-          SN_AI_TOKEN: ${{ secrets.SN_AI_TOKEN }}
           SN_AI_API_KEY: ${{ secrets.SN_AI_API_KEY }}
         run: |
           test -n "$TCB_ENV_ID"
           test -n "$TCB_SECRET_ID"
           test -n "$TCB_SECRET_KEY"
-          test "${#SN_AI_TOKEN}" -ge 32 || { echo "Add SN_AI_TOKEN (at least 32 characters)."; exit 1; }
           test -n "$SN_AI_API_KEY" || { echo "Add SN_AI_API_KEY from the model provider console."; exit 1; }
 
       - name: Install CloudBase CLI
@@ -64,7 +62,6 @@ jobs:
           TCB_ENV_ID: ${{ secrets.TCB_ENV_ID }}
           TCB_SECRET_ID: ${{ secrets.TCB_SECRET_ID }}
           TCB_SECRET_KEY: ${{ secrets.TCB_SECRET_KEY }}
-          SN_AI_TOKEN: ${{ secrets.SN_AI_TOKEN }}
           SN_AI_API_KEY: ${{ secrets.SN_AI_API_KEY }}
           SN_AI_BASE_URL: ${{ secrets.SN_AI_BASE_URL }}
           SN_AI_MODEL: ${{ secrets.SN_AI_MODEL }}
@@ -80,7 +77,7 @@ jobs:
               timeout: 60,
               runtime: 'Nodejs20.19',
               envVariables: {
-                SN_AI_TOKEN: process.env.SN_AI_TOKEN,
+                CLOUDBASE_ENV_ID: process.env.TCB_ENV_ID,
                 SN_AI_API_KEY: process.env.SN_AI_API_KEY,
                 SN_AI_BASE_URL: process.env.SN_AI_BASE_URL || 'https://tokenhub.tencentmaas.com/v1',
                 SN_AI_MODEL: process.env.SN_AI_MODEL || 'hy4-flash',

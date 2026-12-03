@@ -1,0 +1,92 @@
+name: Deploy Xiaozhi CloudBase HTTP API
+
+on:
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+concurrency:
+  group: xiaozhi-cloudbase-reference-api
+  cancel-in-progress: false
+
+jobs:
+  deploy:
+    runs-on: ubuntu-latest
+    steps:
+      - name: Checkout SN agent repository (CloudBase credentials source)
+        uses: actions/checkout@v4
+
+      - name: Checkout Xiaozhi API source
+        uses: actions/checkout@v4
+        with:
+          repository: a674341702-sudo/xiaozhi-video-studio
+          ref: main
+          path: xiaozhi-source
+
+      - name: Prepare existing HTTP function package
+        env:
+          TCB_ENV_ID: ${{ secrets.TCB_ENV_ID }}
+        run: |
+          set -euo pipefail
+          test -n "${TCB_ENV_ID:-}" || { echo "Missing repository secret TCB_ENV_ID"; exit 1; }
+          mkdir -p deploy/cloudfunctions/xiaozhireferenceapi
+          cp xiaozhi-source/backend/cloudbase/reference-api/index.js deploy/cloudfunctions/xiaozhireferenceapi/
+          cp xiaozhi-source/backend/cloudbase/reference-api/happyhorse.js deploy/cloudfunctions/xiaozhireferenceapi/
+          cp xiaozhi-source/backend/cloudbase/reference-api/server.js deploy/cloudfunctions/xiaozhireferenceapi/
+          cp xiaozhi-source/backend/cloudbase/reference-api/scf_bootstrap deploy/cloudfunctions/xiaozhireferenceapi/
+          cp xiaozhi-source/backend/cloudbase/reference-api/package.json deploy/cloudfunctions/xiaozhireferenceapi/
+          chmod +x deploy/cloudfunctions/xiaozhireferenceapi/scf_bootstrap
+          node --input-type=module <<'NODE'
+          import fs from 'node:fs';
+          fs.writeFileSync('deploy/cloudbaserc.json', JSON.stringify({
+            envId: process.env.TCB_ENV_ID,
+            functionRoot: 'cloudfunctions',
+            functions: [{
+              name: 'xiaozhireferenceapi',
+              dir: 'xiaozhireferenceapi',
+              handler: 'index.main',
+              runtime: 'Nodejs20.19',
+              timeout: 3,
+              memorySize: 256,
+              isHTTP: true
+            }]
+          }, null, 2));
+          NODE
+          echo "Prepared HTTP function package; credentials and environment identifiers are not printed."
+
+      - name: Install CloudBase CLI
+        run: npm install --global @cloudbase/cli
+
+      - name: Login to CloudBase
+        env:
+          TCB_SECRET_ID: ${{ secrets.TCB_SECRET_ID }}
+          TCB_SECRET_KEY: ${{ secrets.TCB_SECRET_KEY }}
+        run: |
+          set -euo pipefail
+          test -n "${TCB_SECRET_ID:-}" || { echo "Missing repository secret TCB_SECRET_ID"; exit 1; }
+          test -n "${TCB_SECRET_KEY:-}" || { echo "Missing repository secret TCB_SECRET_KEY"; exit 1; }
+          tcb login --intl false --apiKeyId "$TCB_SECRET_ID" --apiKey "$TCB_SECRET_KEY"
+
+      - name: Update function code only (preserve existing environment settings)
+        env:
+          TCB_ENV_ID: ${{ secrets.TCB_ENV_ID }}
+        working-directory: deploy
+        run: |
+          set -euo pipefail
+          tcb fn code update xiaozhireferenceapi -e "$TCB_ENV_ID"
+
+      - name: Verify live HTTP endpoint and CORS preflight
+        run: |
+          set -euo pipefail
+          BASE="https://soft-octopus-d2gtilapfb63a731c-1544214278.ap-shanghai.app.tcloudbase.com"
+          curl --fail --silent --show-error "$BASE/" -o /tmp/health.json
+          node -e "const x=require('/tmp/health.json'); if(x.success!==true || x.service!=='xiaozhi-reference-api') process.exit(1); console.log('Live health check passed:', x.service, x.status)"
+          curl --fail --silent --show-error -X OPTIONS "$BASE/" \
+            -H "Origin: https://a674341702-sudo.github.io" \
+            -H "Access-Control-Request-Method: POST" \
+            -H "Access-Control-Request-Headers: content-type" \
+            -D /tmp/cors-headers.txt -o /dev/null
+          grep -qi '^access-control-allow-origin: https://a674341702-sudo.github.io' /tmp/cors-headers.txt
+          grep -qi '^access-control-allow-methods:.*POST' /tmp/cors-headers.txt
+          echo "Live CORS preflight passed."

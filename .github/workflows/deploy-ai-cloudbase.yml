@@ -128,3 +128,15 @@ jobs:
             exit 1
           fi
           node -e "const fs=require('fs');const data=JSON.parse(fs.readFileSync('/tmp/sn-ai-health.json','utf8'));const headers=fs.readFileSync('/tmp/sn-ai-headers','utf8').toLowerCase();if(data.status!=='ready'||data.service!=='sn-agent-cloudbase-ai')throw new Error('AI function health response mismatch');if(!headers.includes('access-control-allow-origin: https://a674341702-sudo.github.io'))throw new Error('AI function CORS header missing');console.log('CloudBase AI director health and GitHub Pages CORS passed.');"
+          preflight_status="$(curl --silent --show-error -X OPTIONS \
+            -H "Origin: https://a674341702-sudo.github.io" \
+            -H "Access-Control-Request-Method: POST" \
+            -H "Access-Control-Request-Headers: authorization,content-type" \
+            -D /tmp/sn-ai-preflight-headers -o /tmp/sn-ai-preflight-body -w '%{http_code}' \
+            "https://soft-octopus-d2gtilapfb63a731c-1544214278.ap-shanghai.app.tcloudbase.com/sn-agent-ai" || true)"
+          echo "CloudBase AI CORS preflight HTTP status: $preflight_status"
+          if [ "$preflight_status" != "204" ]; then
+            cat /tmp/sn-ai-preflight-body || true
+            exit 1
+          fi
+          node -e "const h=require('fs').readFileSync('/tmp/sn-ai-preflight-headers','utf8').toLowerCase();if(!h.includes('access-control-allow-origin: https://a674341702-sudo.github.io')||!h.includes('authorization')||!h.includes('content-type'))throw new Error('Authorization preflight headers are incomplete');console.log('CloudBase Authorization preflight passed.');"

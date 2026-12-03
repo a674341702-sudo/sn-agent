@@ -33,6 +33,7 @@ jobs:
           TCB_ENV_ID: ${{ secrets.TCB_ENV_ID }}
         run: |
           set -euo pipefail
+          TCB_ENV_ID="$(printf '%s' "$TCB_ENV_ID" | tr -d '\r\n' | sed 's/^[[:space:]]*//;s/[[:space:]]*$//')"
           test -n "${TCB_ENV_ID:-}" || { echo "Missing repository secret TCB_ENV_ID"; exit 1; }
           mkdir -p deploy/cloudfunctions/xiaozhireferenceapi
           cp xiaozhi-source/backend/cloudbase/reference-api/index.js deploy/cloudfunctions/xiaozhireferenceapi/
@@ -68,6 +69,8 @@ jobs:
           TCB_SECRET_KEY: ${{ secrets.TCB_SECRET_KEY }}
         run: |
           set -euo pipefail
+          TCB_SECRET_ID="$(printf '%s' "$TCB_SECRET_ID" | tr -d '\r\n' | sed 's/^[[:space:]]*//;s/[[:space:]]*$//')"
+          TCB_SECRET_KEY="$(printf '%s' "$TCB_SECRET_KEY" | tr -d '\r\n' | sed 's/^[[:space:]]*//;s/[[:space:]]*$//')"
           test -n "${TCB_SECRET_ID:-}" || { echo "Missing repository secret TCB_SECRET_ID"; exit 1; }
           test -n "${TCB_SECRET_KEY:-}" || { echo "Missing repository secret TCB_SECRET_KEY"; exit 1; }
           tcb login --intl false --apiKeyId "$TCB_SECRET_ID" --apiKey "$TCB_SECRET_KEY"

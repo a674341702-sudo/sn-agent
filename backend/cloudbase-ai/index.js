@@ -5,7 +5,7 @@ const allowedOrigins = new Set(
 const crypto = require("node:crypto");
 function validFunctionToken(headers) {
   const key = Object.keys(headers || {}).find(name => name.toLowerCase() === "authorization");
-  const match = key ? /^Bearer\\s+(.+)$/i.exec(String(headers[key] || "")) : null;
+  const match = key ? /^Bearer\s+(.+)$/i.exec(String(headers[key] || "")) : null;
   const supplied = match ? Buffer.from(match[1]) : Buffer.alloc(0);
   const expected = Buffer.from(String(process.env.SN_AI_TOKEN || ""));
   return expected.length >= 32 && supplied.length === expected.length &&

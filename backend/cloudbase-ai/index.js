@@ -186,16 +186,6 @@ exports.main = async (event = {}) => {
   if (method === "OPTIONS") return json(204, {}, origin);
   if (method !== "POST") return json(405, { error: "method_not_allowed" }, origin);
   if (!origin || !allowedOrigins.has(origin)) return json(403, { error: "origin_required", message: "请从 SN 官方页面发起请求" }, origin);
-  const authorizationKey = Object.keys(headers).find(key => key.toLowerCase() === "authorization");
-  const authorization = authorizationKey ? String(headers[authorizationKey] || '') : '';
-  const bearer = /^Bearer\s+(.+)$/i.exec(authorization);
-  const identity = await verifyCloudBaseAccessToken(bearer?.[1] || '');
-  if (!identity) return json(401, { error: "unauthorized", message: "CloudBase 登录态无效或已过期，请刷新页面后重试" }, origin);
-  const ipKey = Object.keys(headers).find(key => ["x-forwarded-for", "x-real-ip", "x-client-ip"].includes(key.toLowerCase()));
-  const clientIp = ipKey ? String(headers[ipKey]) : "unknown";
-  if (!allowRequest("ip:" + clientIp) || !allowRequest("user:" + identity.uid)) {
-    return json(429, { error: "rate_limited", message: "请求过于频繁，请稍后再试" }, origin);
-  }
   const body = readBody(event);
   if (!body) return json(400, { error: "invalid_json", message: "请求内容不是有效 JSON" }, origin);
   const shop = String(body.shop || "").slice(0, 80);
@@ -216,6 +206,16 @@ exports.main = async (event = {}) => {
     totalMediaSize += dataUrl.length;
   }
   if (totalMediaSize > 14000000) return json(413, { error: "payload_too_large", message: "素材总量过大，请减少上传素材数量" }, origin);
+  const authorizationKey = Object.keys(headers).find(key => key.toLowerCase() === "authorization");
+  const authorization = authorizationKey ? String(headers[authorizationKey] || '') : '';
+  const bearer = /^Bearer\s+(.+)$/i.exec(authorization);
+  const identity = await verifyCloudBaseAccessToken(bearer?.[1] || '');
+  if (!identity) return json(401, { error: "unauthorized", message: "CloudBase 登录态无效或已过期，请刷新页面后重试" }, origin);
+  const ipKey = Object.keys(headers).find(key => ["x-forwarded-for", "x-real-ip", "x-client-ip"].includes(key.toLowerCase()));
+  const clientIp = ipKey ? String(headers[ipKey]) : "unknown";
+  if (!allowRequest("ip:" + clientIp) || !allowRequest("user:" + identity.uid)) {
+    return json(429, { error: "rate_limited", message: "请求过于频繁，请稍后再试" }, origin);
+  }
   const apiKey = process.env.SN_AI_API_KEY || process.env.TOKENHUB_API_KEY;
   if (!apiKey) return json(503, { error: "ai_not_configured", message: "尚未配置模型服务 API Key；自托管模型可设置 SN_AI_BASE_URL 与 SN_AI_API_KEY" }, origin);
   const baseUrl = process.env.SN_AI_BASE_URL || process.env.TOKENHUB_BASE_URL || "https://tokenhub.tencentmaas.com/v1";

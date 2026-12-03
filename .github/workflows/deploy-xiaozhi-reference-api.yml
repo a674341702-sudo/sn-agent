@@ -35,18 +35,18 @@ jobs:
           set -euo pipefail
           TCB_ENV_ID="$(printf '%s' "$TCB_ENV_ID" | tr -d '\r\n' | sed 's/^[[:space:]]*//;s/[[:space:]]*$//')"
           test -n "${TCB_ENV_ID:-}" || { echo "Missing repository secret TCB_ENV_ID"; exit 1; }
-          mkdir -p deploy/cloudfunctions/xiaozhireferenceapi
-          cp xiaozhi-source/backend/cloudbase/reference-api/index.js deploy/cloudfunctions/xiaozhireferenceapi/
-          cp xiaozhi-source/backend/cloudbase/reference-api/happyhorse.js deploy/cloudfunctions/xiaozhireferenceapi/
-          cp xiaozhi-source/backend/cloudbase/reference-api/server.js deploy/cloudfunctions/xiaozhireferenceapi/
-          cp xiaozhi-source/backend/cloudbase/reference-api/scf_bootstrap deploy/cloudfunctions/xiaozhireferenceapi/
-          cp xiaozhi-source/backend/cloudbase/reference-api/package.json deploy/cloudfunctions/xiaozhireferenceapi/
-          chmod +x deploy/cloudfunctions/xiaozhireferenceapi/scf_bootstrap
+          mkdir -p deploy/xiaozhireferenceapi
+          cp xiaozhi-source/backend/cloudbase/reference-api/index.js deploy/xiaozhireferenceapi/
+          cp xiaozhi-source/backend/cloudbase/reference-api/happyhorse.js deploy/xiaozhireferenceapi/
+          cp xiaozhi-source/backend/cloudbase/reference-api/server.js deploy/xiaozhireferenceapi/
+          cp xiaozhi-source/backend/cloudbase/reference-api/scf_bootstrap deploy/xiaozhireferenceapi/
+          cp xiaozhi-source/backend/cloudbase/reference-api/package.json deploy/xiaozhireferenceapi/
+          chmod +x deploy/xiaozhireferenceapi/scf_bootstrap
           node --input-type=module <<'NODE'
           import fs from 'node:fs';
           fs.writeFileSync('deploy/cloudbaserc.json', JSON.stringify({
             envId: process.env.TCB_ENV_ID,
-            functionRoot: 'cloudfunctions',
+            functionRoot: '.',
             functions: [{
               name: 'xiaozhireferenceapi',
               dir: 'xiaozhireferenceapi',

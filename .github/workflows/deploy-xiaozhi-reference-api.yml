@@ -96,7 +96,12 @@ jobs:
             -D /tmp/cors-headers.txt -o /dev/null
           grep -qi '^access-control-allow-origin: https://a674341702-sudo.github.io' /tmp/cors-headers.txt
           grep -qi '^access-control-allow-methods:.*POST' /tmp/cors-headers.txt
-          echo "Live CORS preflight passed."
+          curl --fail --silent --show-error -X OPTIONS "$BASE/" \
+            -H "Origin: https://localhost" \
+            -H "Access-Control-Request-Method: POST" \
+            -D /tmp/cors-local-headers.txt -o /dev/null
+          grep -qi '^access-control-allow-origin: https://localhost' /tmp/cors-local-headers.txt
+          echo "Live CORS preflight passed for web and Android app origins."
           AUTH_STATUS="$(curl --silent --show-error "$BASE/auth-anonymous/0123456789abcdef0123456789abcdef" -w '%{http_code}' \
             -X POST \
             -H "Origin: https://a674341702-sudo.github.io" \

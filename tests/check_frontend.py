@@ -120,6 +120,7 @@ assert "一键生成短视频" in html and "配音为可选项，不会阻止视
 
 assert "async function runAIGeneration()" in html and "makeAIFrame(file)" in html, "real multimodal AI flow must be connected"
 assert "https://soft-octopus-d2gtilapfb63a731c-1544214278.ap-shanghai.app.tcloudbase.com/sn-agent-ai" in html and "aiEndpoint" not in html and "aiToken" not in html, "AI endpoint must be system-managed and no browser credential fields may remain"
+assert "getCloudBaseDirectorSessionToken" in html and "'Authorization':'Bearer '+accessToken" in html, "AI director must authenticate with the existing anonymous CloudBase session, not a static frontend secret"
 assert '<input id="ttsEndpoint" type="url"' in html and '<input id="ttsToken" type="password"' in html, "TTS endpoint and optional access token must be configurable"
 assert "slice(0,10)" in html and "请上传 5–10 张照片" in html, "AI analysis must cover the five-to-ten-photo merchant workflow"
 assert "const sceneCount=localMedia.length" in html and "baseSeconds+(index<extraSeconds?1:0)" in html, "local fallback must allocate exact total duration across all photos"

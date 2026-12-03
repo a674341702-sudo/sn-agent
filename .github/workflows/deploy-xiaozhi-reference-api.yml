@@ -97,10 +97,10 @@ jobs:
           grep -qi '^access-control-allow-origin: https://a674341702-sudo.github.io' /tmp/cors-headers.txt
           grep -qi '^access-control-allow-methods:.*POST' /tmp/cors-headers.txt
           echo "Live CORS preflight passed."
-          curl --fail --silent --show-error "$BASE/" \
+          AUTH_STATUS="$(curl --silent --show-error "$BASE/" -w '%{http_code}' \
             -H "Origin: https://a674341702-sudo.github.io" \
             -H "Content-Type: application/json" \
             --data '{"action":"auth-anonymous","deviceId":"0123456789abcdef0123456789abcdef"}' \
-            -o /tmp/auth-proxy.json
-          node -e "const x=require('/tmp/auth-proxy.json'); if(x.success!==true || !x.access_token || !x.refresh_token) process.exit(1); console.log('Live anonymous auth proxy passed; tokens withheld.')"
+            -o /tmp/auth-proxy.json)"
+          AUTH_STATUS="$AUTH_STATUS" node -e "const x=require('/tmp/auth-proxy.json'); console.log('Anonymous auth proxy diagnostic:', process.env.AUTH_STATUS, x.code || 'no_error_code', x.message || ''); if(process.env.AUTH_STATUS!=='200' || x.success!==true || !x.access_token || !x.refresh_token) process.exit(1); console.log('Live anonymous auth proxy passed; tokens withheld.')"
 

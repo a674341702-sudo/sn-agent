@@ -3,14 +3,23 @@ process.env.CORS_ORIGIN = "https://example.github.io";
 const { main } = require("../backend/cloudbase-ai/index.js");
 
 let testIp = 10;
-const event = (body, extra = {}) => ({
-  httpMethod: "POST",
-  headers: { origin: "https://example.github.io", "x-forwarded-for": "192.0.2." + testIp++ },
-  body: JSON.stringify(body),
-  ...extra
-});
+const event = (body, extra = {}) => {
+  const { headers: extraHeaders = {}, ...rest } = extra;
+  return {
+    httpMethod: "POST",
+    headers: {
+      origin: "https://example.github.io",
+      authorization: "Bearer test-sn-director-token-0123456789",
+      "x-forwarded-for": "192.0.2." + testIp++,
+      ...extraHeaders
+    },
+    body: JSON.stringify(body),
+    ...rest
+  };
+};
 
 (async () => {
+  process.env.SN_AI_TOKEN = "test-sn-director-token-0123456789";
   process.env.TOKENHUB_API_KEY = "test-api-key";
   process.env.SN_AI_API_KEY = "self-hosted-test-key";
   process.env.SN_AI_BASE_URL = "https://qwen3vl.example/v1";
@@ -34,6 +43,9 @@ const event = (body, extra = {}) => ({
 
   response = await main(event({ media: [{ dataUrl: "https://example.com/image.jpg" }] }));
   assert.equal(response.statusCode, 400, "remote image URLs must be rejected");
+
+  response = await main(event({ shop: "测试", media: Array.from({ length: 5 }, () => ({ dataUrl: "data:image/jpeg;base64,AAAA" })) }, { headers: { authorization: "Bearer wrong-token" } }));
+  assert.equal(response.statusCode, 401, "valid media must still require the SN director bearer token");
 
   const validBody = {
     shop: "测试门店", industry: "餐饮美食", duration: 30,

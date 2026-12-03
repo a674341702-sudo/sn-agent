@@ -156,7 +156,8 @@ exports.main = async (event = {}) => {
   if (origin && !allowedOrigins.has(origin)) return json(403, { error: "origin_not_allowed" });
   if (method === "OPTIONS") return json(204, {}, origin);
   if (method !== "POST") return json(405, { error: "method_not_allowed" }, origin);
-  if (!origin || !allowedOrigins.has(origin)) return json(403, { error: "origin_required", message: "请从 SN 官方页面发起请求" }, origin);\n  if (!validFunctionToken(headers)) return json(401, { error: "unauthorized", message: "SN 导演接口身份验证失败" }, origin);
+  if (!origin || !allowedOrigins.has(origin)) return json(403, { error: "origin_required", message: "请从 SN 官方页面发起请求" }, origin);
+  if (!validFunctionToken(headers)) return json(401, { error: "unauthorized", message: "SN 导演接口身份验证失败" }, origin);
   const ipKey = Object.keys(headers).find(key => ["x-forwarded-for", "x-real-ip", "x-client-ip"].includes(key.toLowerCase()));
   const clientIp = ipKey ? String(headers[ipKey]) : "unknown";
   if (!allowRequest(clientIp)) return json(429, { error: "rate_limited", message: "请求过于频繁，请稍后再试" }, origin);

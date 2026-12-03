@@ -56,27 +56,9 @@ jobs:
           node --check backend/cloudbase-ai/index.js
           node --check backend/cloudbase-ai/server.js
 
-      - name: Deploy HTTP AI function
-        id: deploy_function
+      - name: Prepare CloudBase HTTP function configuration
         env:
           TCB_ENV_ID: ${{ secrets.TCB_ENV_ID }}
-        run: |
-          set -o pipefail
-          tcb fn deploy sn-agent-cloudbase-ai --dir backend/cloudbase-ai --httpFn --path /sn-agent-ai --yes -e "$TCB_ENV_ID" 2>&1 | tee /tmp/sn-ai-deploy.log
-          endpoint="$(grep -Eo 'https://[^[:space:]]+service\.tcloudbase\.com/sn-agent-ai' /tmp/sn-ai-deploy.log | tail -n 1)"
-          if [ -z "$endpoint" ]; then
-            echo "CloudBase CLI did not report an HTTP function URL."
-            exit 1
-          fi
-          endpoint_b64="$(printf '%s' "$endpoint" | base64 -w0)"
-          echo "endpoint_b64=$endpoint_b64" >> "$GITHUB_OUTPUT"
-          echo "Captured the CLI-reported HTTP endpoint (base64): $endpoint_b64"
-
-      - name: Configure AI model and function secrets
-        env:
-          TCB_ENV_ID: ${{ secrets.TCB_ENV_ID }}
-          TCB_SECRET_ID: ${{ secrets.TCB_SECRET_ID }}
-          TCB_SECRET_KEY: ${{ secrets.TCB_SECRET_KEY }}
           SN_AI_API_KEY: ${{ secrets.SN_AI_API_KEY }}
           SN_AI_BASE_URL: ${{ secrets.SN_AI_BASE_URL }}
           SN_AI_MODEL: ${{ secrets.SN_AI_MODEL }}
@@ -89,8 +71,11 @@ jobs:
             functionRoot: 'backend/cloudbase-ai',
             functions: [{
               name: 'sn-agent-cloudbase-ai',
+              type: 'HTTP',
               timeout: 60,
               runtime: 'Nodejs20.19',
+              public: true,
+              gatewayPath: '/sn-agent-ai',
               envVariables: {
                 CLOUDBASE_ENV_ID: process.env.TCB_ENV_ID,
                 SN_AI_API_KEY: process.env.SN_AI_API_KEY,
@@ -103,6 +88,27 @@ jobs:
           };
           fs.writeFileSync('cloudbaserc.json', JSON.stringify(config));
           NODE
+
+      - name: Deploy HTTP AI function
+        id: deploy_function
+        env:
+          TCB_ENV_ID: ${{ secrets.TCB_ENV_ID }}
+        run: |
+          set -o pipefail
+          tcb fn deploy sn-agent-cloudbase-ai --dir backend/cloudbase-ai --yes -e "$TCB_ENV_ID" 2>&1 | tee /tmp/sn-ai-deploy.log
+          endpoint="$(grep -Eo 'https://[^[:space:]]+service\.tcloudbase\.com/sn-agent-ai' /tmp/sn-ai-deploy.log | tail -n 1)"
+          if [ -z "$endpoint" ]; then
+            echo "CloudBase CLI did not report an HTTP function URL."
+            exit 1
+          fi
+          endpoint_b64="$(printf '%s' "$endpoint" | base64 -w0)"
+          echo "endpoint_b64=$endpoint_b64" >> "$GITHUB_OUTPUT"
+          echo "Captured the CLI-reported HTTP endpoint (base64): $endpoint_b64"
+
+      - name: Configure AI model and function secrets
+        env:
+          TCB_ENV_ID: ${{ secrets.TCB_ENV_ID }}
+        run: |
           tcb fn config update sn-agent-cloudbase-ai -e "$TCB_ENV_ID"
 
       - name: Verify deployed AI function health and CORS

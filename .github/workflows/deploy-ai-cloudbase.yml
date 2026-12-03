@@ -57,10 +57,20 @@ jobs:
           node --check backend/cloudbase-ai/server.js
 
       - name: Deploy HTTP AI function
+        id: deploy_function
         env:
           TCB_ENV_ID: ${{ secrets.TCB_ENV_ID }}
         run: |
-          tcb fn deploy sn-agent-cloudbase-ai --dir backend/cloudbase-ai --httpFn --path /sn-agent-ai --yes -e "$TCB_ENV_ID"
+          set -o pipefail
+          tcb fn deploy sn-agent-cloudbase-ai --dir backend/cloudbase-ai --httpFn --path /sn-agent-ai --yes -e "$TCB_ENV_ID" 2>&1 | tee /tmp/sn-ai-deploy.log
+          endpoint="$(grep -Eo 'https://[^[:space:]]+service\.tcloudbase\.com/sn-agent-ai' /tmp/sn-ai-deploy.log | tail -n 1)"
+          if [ -z "$endpoint" ]; then
+            echo "CloudBase CLI did not report an HTTP function URL."
+            exit 1
+          fi
+          endpoint_b64="$(printf '%s' "$endpoint" | base64 -w0)"
+          echo "endpoint_b64=$endpoint_b64" >> "$GITHUB_OUTPUT"
+          echo "Captured the CLI-reported HTTP endpoint (base64): $endpoint_b64"
 
       - name: Configure AI model and function secrets
         env:
@@ -96,19 +106,18 @@ jobs:
           tcb fn config update sn-agent-cloudbase-ai -e "$TCB_ENV_ID"
 
       - name: Verify deployed AI function health and CORS
+        env:
+          ENDPOINT_B64: ${{ steps.deploy_function.outputs.endpoint_b64 }}
         run: |
-          for host in \
-            "https://soft-octopus-d2gtilapfb63a731c-1544214278.service.tcloudbase.com" \
-            "https://soft-octopus-d2gtilapfb63a731c-1544214278.ap-shanghai.app.tcloudbase.com"; do
-            status="$(curl --silent --show-error --retry 3 --retry-delay 2 \
-              -H "Origin: https://a674341702-sudo.github.io" \
-              -D /tmp/sn-ai-headers -o /tmp/sn-ai-health.json -w '%{http_code}' \
-              "$host/sn-agent-ai" || true)"
-            if [ "$status" = "200" ]; then
-              node -e "const fs=require('fs');const data=JSON.parse(fs.readFileSync('/tmp/sn-ai-health.json','utf8'));const headers=fs.readFileSync('/tmp/sn-ai-headers','utf8').toLowerCase();if(data.status!=='ready'||data.service!=='sn-agent-cloudbase-ai')throw new Error('AI function health response mismatch');if(!headers.includes('access-control-allow-origin: https://a674341702-sudo.github.io'))throw new Error('AI function CORS header missing');console.log('CloudBase AI director health and GitHub Pages CORS passed.');"
-              exit 0
-            fi
-            echo "CloudBase default host returned HTTP $status; checking the alternate default host."
-          done
-          echo "No CloudBase default HTTP host returned a healthy SN AI director response."
-          exit 1
+          endpoint="$(printf '%s' "$ENDPOINT_B64" | base64 -d)"
+          status="$(curl --silent --show-error --retry 3 --retry-delay 2 \
+            -H "Origin: https://a674341702-sudo.github.io" \
+            -D /tmp/sn-ai-headers -o /tmp/sn-ai-health.json -w '%{http_code}' \
+            "$endpoint" || true)"
+          echo "CloudBase function health HTTP status: $status"
+          if [ "$status" != "200" ]; then
+            echo "CloudBase function health response body:"
+            cat /tmp/sn-ai-health.json || true
+            exit 1
+          fi
+          node -e "const fs=require('fs');const data=JSON.parse(fs.readFileSync('/tmp/sn-ai-health.json','utf8'));const headers=fs.readFileSync('/tmp/sn-ai-headers','utf8').toLowerCase();if(data.status!=='ready'||data.service!=='sn-agent-cloudbase-ai')throw new Error('AI function health response mismatch');if(!headers.includes('access-control-allow-origin: https://a674341702-sudo.github.io'))throw new Error('AI function CORS header missing');console.log('CloudBase AI director health and GitHub Pages CORS passed.');"

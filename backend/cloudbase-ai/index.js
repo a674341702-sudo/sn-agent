@@ -2,14 +2,29 @@ const allowedOrigins = new Set(
   String(process.env.CORS_ORIGINS || process.env.CORS_ORIGIN || "https://a674341702-sudo.github.io")
     .split(",").map(value => value.trim().replace(/\/$/, "")).filter(Boolean)
 );
-const crypto = require("node:crypto");
-function validFunctionToken(headers) {
-  const key = Object.keys(headers || {}).find(name => name.toLowerCase() === "authorization");
-  const match = key ? /^Bearer\s+(.+)$/i.exec(String(headers[key] || "")) : null;
-  const supplied = match ? Buffer.from(match[1]) : Buffer.alloc(0);
-  const expected = Buffer.from(String(process.env.SN_AI_TOKEN || ""));
-  return expected.length >= 32 && supplied.length === expected.length &&
-    crypto.timingSafeEqual(supplied, expected);
+async function verifyCloudBaseAccessToken(token) {
+  const accessToken = String(token || '').trim();
+  if (!accessToken || accessToken.length > 8192) return null;
+  const envId = String(process.env.CLOUDBASE_ENV_ID || '').trim();
+  if (!envId) return null;
+  const controller = new AbortController();
+  const timer = setTimeout(() => controller.abort(), 6000);
+  try {
+    const response = await fetch('https://' + envId + '.api.tcloudbasegateway.com/auth/v1/user/me', {
+      method: 'GET',
+      headers: { Authorization: 'Bearer ' + accessToken, Accept: 'application/json' },
+      signal: controller.signal
+    });
+    if (!response.ok) return null;
+    const profile = await response.json().catch(() => null);
+    const user = profile?.data && typeof profile.data === 'object' ? profile.data : profile;
+    const uid = String(user?.sub || user?.user_id || '').trim();
+    return uid ? { uid } : null;
+  } catch (_) {
+    return null;
+  } finally {
+    clearTimeout(timer);
+  }
 }
 // Best-effort per-instance throttling. Keep provider-side API quota limits enabled as the durable spend guard.
 const requestWindows = new Map();
@@ -171,9 +186,16 @@ exports.main = async (event = {}) => {
   if (method === "OPTIONS") return json(204, {}, origin);
   if (method !== "POST") return json(405, { error: "method_not_allowed" }, origin);
   if (!origin || !allowedOrigins.has(origin)) return json(403, { error: "origin_required", message: "请从 SN 官方页面发起请求" }, origin);
+  const authorizationKey = Object.keys(headers).find(key => key.toLowerCase() === "authorization");
+  const authorization = authorizationKey ? String(headers[authorizationKey] || '') : '';
+  const bearer = /^Bearer\s+(.+)$/i.exec(authorization);
+  const identity = await verifyCloudBaseAccessToken(bearer?.[1] || '');
+  if (!identity) return json(401, { error: "unauthorized", message: "CloudBase 登录态无效或已过期，请刷新页面后重试" }, origin);
   const ipKey = Object.keys(headers).find(key => ["x-forwarded-for", "x-real-ip", "x-client-ip"].includes(key.toLowerCase()));
   const clientIp = ipKey ? String(headers[ipKey]) : "unknown";
-  if (!allowRequest(clientIp)) return json(429, { error: "rate_limited", message: "请求过于频繁，请稍后再试" }, origin);
+  if (!allowRequest("ip:" + clientIp) || !allowRequest("user:" + identity.uid)) {
+    return json(429, { error: "rate_limited", message: "请求过于频繁，请稍后再试" }, origin);
+  }
   const body = readBody(event);
   if (!body) return json(400, { error: "invalid_json", message: "请求内容不是有效 JSON" }, origin);
   const shop = String(body.shop || "").slice(0, 80);
@@ -194,8 +216,6 @@ exports.main = async (event = {}) => {
     totalMediaSize += dataUrl.length;
   }
   if (totalMediaSize > 14000000) return json(413, { error: "payload_too_large", message: "素材总量过大，请减少上传素材数量" }, origin);
-  if (!validFunctionToken(headers)) return json(401, { error: "unauthorized", message: "SN 导演接口身份验证失败" }, origin);
-
   const apiKey = process.env.SN_AI_API_KEY || process.env.TOKENHUB_API_KEY;
   if (!apiKey) return json(503, { error: "ai_not_configured", message: "尚未配置模型服务 API Key；自托管模型可设置 SN_AI_BASE_URL 与 SN_AI_API_KEY" }, origin);
   const baseUrl = process.env.SN_AI_BASE_URL || process.env.TOKENHUB_BASE_URL || "https://tokenhub.tencentmaas.com/v1";

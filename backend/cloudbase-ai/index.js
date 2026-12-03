@@ -157,7 +157,6 @@ exports.main = async (event = {}) => {
   if (method === "OPTIONS") return json(204, {}, origin);
   if (method !== "POST") return json(405, { error: "method_not_allowed" }, origin);
   if (!origin || !allowedOrigins.has(origin)) return json(403, { error: "origin_required", message: "请从 SN 官方页面发起请求" }, origin);
-  if (!validFunctionToken(headers)) return json(401, { error: "unauthorized", message: "SN 导演接口身份验证失败" }, origin);
   const ipKey = Object.keys(headers).find(key => ["x-forwarded-for", "x-real-ip", "x-client-ip"].includes(key.toLowerCase()));
   const clientIp = ipKey ? String(headers[ipKey]) : "unknown";
   if (!allowRequest(clientIp)) return json(429, { error: "rate_limited", message: "请求过于频繁，请稍后再试" }, origin);
@@ -181,6 +180,7 @@ exports.main = async (event = {}) => {
     totalMediaSize += dataUrl.length;
   }
   if (totalMediaSize > 14000000) return json(413, { error: "payload_too_large", message: "素材总量过大，请减少上传素材数量" }, origin);
+  if (!validFunctionToken(headers)) return json(401, { error: "unauthorized", message: "SN 导演接口身份验证失败" }, origin);
 
   const apiKey = process.env.SN_AI_API_KEY || process.env.TOKENHUB_API_KEY;
   if (!apiKey) return json(503, { error: "ai_not_configured", message: "尚未配置模型服务 API Key；自托管模型可设置 SN_AI_BASE_URL 与 SN_AI_API_KEY" }, origin);

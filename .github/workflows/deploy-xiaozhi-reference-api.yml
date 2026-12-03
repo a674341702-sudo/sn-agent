@@ -97,7 +97,7 @@ jobs:
           grep -qi '^access-control-allow-origin: https://a674341702-sudo.github.io' /tmp/cors-headers.txt
           grep -qi '^access-control-allow-methods:.*POST' /tmp/cors-headers.txt
           echo "Live CORS preflight passed."
-          AUTH_STATUS="$(curl --silent --show-error "$BASE/?action=auth-anonymous&device_id=0123456789abcdef0123456789abcdef" -w '%{http_code}' \
+          AUTH_STATUS="$(curl --silent --show-error "$BASE/auth-anonymous/0123456789abcdef0123456789abcdef" -w '%{http_code}' \
             -X POST \
             -H "Origin: https://a674341702-sudo.github.io" \
             -o /tmp/auth-proxy.json)"

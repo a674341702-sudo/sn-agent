@@ -9,7 +9,7 @@ const event = (body, extra = {}) => {
     httpMethod: "POST",
     headers: {
       origin: "https://example.github.io",
-      authorization: "Bearer test-sn-director-token-0123456789",
+      authorization: "Bearer cloudbase-test-access-token",
       "x-forwarded-for": "192.0.2." + testIp++,
       ...extraHeaders
     },
@@ -19,7 +19,7 @@ const event = (body, extra = {}) => {
 };
 
 (async () => {
-  process.env.SN_AI_TOKEN = "test-sn-director-token-0123456789";
+  process.env.CLOUDBASE_ENV_ID = "test-cloudbase-env";
   process.env.TOKENHUB_API_KEY = "test-api-key";
   process.env.SN_AI_API_KEY = "self-hosted-test-key";
   process.env.SN_AI_BASE_URL = "https://qwen3vl.example/v1";
@@ -44,8 +44,11 @@ const event = (body, extra = {}) => {
   response = await main(event({ media: [{ dataUrl: "https://example.com/image.jpg" }] }));
   assert.equal(response.statusCode, 400, "remote image URLs must be rejected");
 
+  const previousFetch = global.fetch;
+  global.fetch = async () => ({ ok: false, status: 401, json: async () => ({ error: "invalid_token" }) });
   response = await main(event({ shop: "测试", media: Array.from({ length: 5 }, () => ({ dataUrl: "data:image/jpeg;base64,AAAA" })) }, { headers: { authorization: "Bearer wrong-token" } }));
-  assert.equal(response.statusCode, 401, "valid media must still require the SN director bearer token");
+  assert.equal(response.statusCode, 401, "valid media must require a verified CloudBase user session");
+  global.fetch = previousFetch;
 
   const validBody = {
     shop: "测试门店", industry: "餐饮美食", duration: 30,
@@ -53,6 +56,9 @@ const event = (body, extra = {}) => {
   };
   let requestedUrl = "", requestedBody = null;
   global.fetch = async (url, options) => {
+    if (String(url).endsWith('/auth/v1/user/me')) {
+      return { ok: true, status: 200, json: async () => ({ sub: 'cloudbase-test-user' }) };
+    }
     requestedUrl = url;
     requestedBody = JSON.parse(options.body);
     return {
@@ -98,11 +104,15 @@ const event = (body, extra = {}) => {
   assert.ok(result.shots.every(shot => Number.isInteger(shot.seconds) && shot.seconds >= 1), "all shot durations must be positive integers");
   assert.ok(result.shots.every(shot => Number.isInteger(shot.assetIndex)), "all shots must map to an uploaded asset");
 
-  global.fetch = async () => ({ ok: false, status: 429, json: async () => ({ error: { message: "rate limited" } }) });
+  global.fetch = async url => String(url).endsWith('/auth/v1/user/me')
+    ? ({ ok: true, status: 200, json: async () => ({ sub: 'cloudbase-test-user-2' }) })
+    : ({ ok: false, status: 429, json: async () => ({ error: { message: "rate limited" } }) });
   response = await main(event(validBody));
   assert.equal(response.statusCode, 429, "provider rate limits should be preserved");
 
-  global.fetch = async () => ({ ok: true, status: 200, json: async () => ({ choices: [{ message: { content: "not json" } }] }) });
+  global.fetch = async url => String(url).endsWith('/auth/v1/user/me')
+    ? ({ ok: true, status: 200, json: async () => ({ sub: 'cloudbase-test-user-3' }) })
+    : ({ ok: true, status: 200, json: async () => ({ choices: [{ message: { content: "not json" } }] }) });
   response = await main(event(validBody));
   assert.equal(response.statusCode, 502, "invalid model JSON should fail clearly");
 

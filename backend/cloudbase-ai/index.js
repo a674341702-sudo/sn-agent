@@ -1,4 +1,16 @@
-const allowedOrigin = String(process.env.CORS_ORIGIN || "https://a674341702-sudo.github.io").replace(/\/$/, "");
+const allowedOrigins = new Set(
+  String(process.env.CORS_ORIGINS || process.env.CORS_ORIGIN || "https://a674341702-sudo.github.io")
+    .split(",").map(value => value.trim().replace(/\/$/, "")).filter(Boolean)
+);
+const crypto = require("node:crypto");
+function validFunctionToken(headers) {
+  const key = Object.keys(headers || {}).find(name => name.toLowerCase() === "authorization");
+  const match = key ? /^Bearer\\s+(.+)$/i.exec(String(headers[key] || "")) : null;
+  const supplied = match ? Buffer.from(match[1]) : Buffer.alloc(0);
+  const expected = Buffer.from(String(process.env.SN_AI_TOKEN || ""));
+  return expected.length >= 32 && supplied.length === expected.length &&
+    crypto.timingSafeEqual(supplied, expected);
+}
 // Best-effort per-instance throttling. Keep provider-side API quota limits enabled as the durable spend guard.
 const requestWindows = new Map();
 function allowRequest(ip) {
@@ -23,9 +35,9 @@ const json = (statusCode, body, origin) => {
     "Cache-Control": "no-store",
     "Vary": "Origin",
     "Access-Control-Allow-Methods": "POST, OPTIONS",
-    "Access-Control-Allow-Headers": "Content-Type"
+    "Access-Control-Allow-Headers": "Content-Type, Authorization"
   };
-  if (origin && origin === allowedOrigin) headers["Access-Control-Allow-Origin"] = allowedOrigin;
+  if (origin && allowedOrigins.has(origin)) headers["Access-Control-Allow-Origin"] = origin;
   return { statusCode, headers, body: JSON.stringify(body) };
 };
 
@@ -141,10 +153,10 @@ exports.main = async (event = {}) => {
   const headers = event.headers || {};
   const originKey = Object.keys(headers).find(key => key.toLowerCase() === "origin");
   const origin = originKey ? String(headers[originKey]) : "";
-  if (origin && origin !== allowedOrigin) return json(403, { error: "origin_not_allowed" });
+  if (origin && !allowedOrigins.has(origin)) return json(403, { error: "origin_not_allowed" });
   if (method === "OPTIONS") return json(204, {}, origin);
   if (method !== "POST") return json(405, { error: "method_not_allowed" }, origin);
-  if (origin !== allowedOrigin) return json(403, { error: "origin_required", message: "请从 SN 官方页面发起请求" }, origin);
+  if (!origin || !allowedOrigins.has(origin)) return json(403, { error: "origin_required", message: "请从 SN 官方页面发起请求" }, origin);\n  if (!validFunctionToken(headers)) return json(401, { error: "unauthorized", message: "SN 导演接口身份验证失败" }, origin);
   const ipKey = Object.keys(headers).find(key => ["x-forwarded-for", "x-real-ip", "x-client-ip"].includes(key.toLowerCase()));
   const clientIp = ipKey ? String(headers[ipKey]) : "unknown";
   if (!allowRequest(clientIp)) return json(429, { error: "rate_limited", message: "请求过于频繁，请稍后再试" }, origin);

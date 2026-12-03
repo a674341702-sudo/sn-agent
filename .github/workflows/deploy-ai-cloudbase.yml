@@ -56,6 +56,13 @@ jobs:
           node --check backend/cloudbase-ai/index.js
           node --check backend/cloudbase-ai/server.js
 
+      - name: Inspect current CloudBase function and gateway route
+        env:
+          TCB_ENV_ID: ${{ secrets.TCB_ENV_ID }}
+        run: |
+          tcb fn detail sn-agent-cloudbase-ai -e "$TCB_ENV_ID" || true
+          tcb routes list -e "$TCB_ENV_ID" || true
+
       - name: Prepare CloudBase HTTP function configuration
         env:
           TCB_ENV_ID: ${{ secrets.TCB_ENV_ID }}

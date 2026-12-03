@@ -94,3 +94,11 @@ jobs:
           fs.writeFileSync('cloudbaserc.json', JSON.stringify(config));
           NODE
           tcb fn config update sn-agent-cloudbase-ai -e "$TCB_ENV_ID"
+
+      - name: Verify deployed AI function health and CORS
+        run: |
+          curl --fail --silent --show-error --retry 8 --retry-delay 3 \
+            -H "Origin: https://a674341702-sudo.github.io" \
+            -D /tmp/sn-ai-headers -o /tmp/sn-ai-health.json \
+            "https://soft-octopus-d2gtilapfb63a731c-1544214278.ap-shanghai.app.tcloudbase.com/sn-agent-ai"
+          node -e "const fs=require('fs');const data=JSON.parse(fs.readFileSync('/tmp/sn-ai-health.json','utf8'));const headers=fs.readFileSync('/tmp/sn-ai-headers','utf8').toLowerCase();if(data.status!=='ready'||data.service!=='sn-agent-cloudbase-ai')throw new Error('AI function health response mismatch');if(!headers.includes('access-control-allow-origin: https://a674341702-sudo.github.io'))throw new Error('AI function CORS header missing');console.log('CloudBase AI director health and GitHub Pages CORS passed.');"

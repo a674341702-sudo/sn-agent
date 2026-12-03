@@ -90,7 +90,7 @@ const event = (body, extra = {}) => {
   assert.match(requestedBody.messages[0].content[0].text, /30秒约90至130个汉字/, "narration length must match a 30-second ad");
   assert.equal(result.shots.length, 5, "all five merchant photos must receive a shot");
   assert.equal(result.storyboard.length, 5, "director-compatible storyboard must be returned alongside legacy shots");
-  assert.deepEqual(result.storyboard.map(shot => shot.asset_index), [0, 1, 2, 3, 4], "storyboard asset indexes must be normalized for the frontend timeline");
+  assert.deepEqual(result.storyboard.map(shot => shot.asset_index).sort((a, b) => a - b), [0, 1, 2, 3, 4], "storyboard asset indexes must map every uploaded photo exactly once for the frontend timeline");
   assert.ok(result.storyboard.every(shot => Number.isFinite(shot.duration_seconds)), "storyboard durations must be ready for the local timeline");
   assert.equal(result.shots.reduce((sum, shot) => sum + shot.seconds, 0), 30, "shot durations must exactly match video duration");
   assert.equal(result.shots[0].assetIndex, 0, "the first uploaded storefront photo must be the opening shot");

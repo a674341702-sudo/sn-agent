@@ -58,6 +58,27 @@ assert.equal(request.options.body.get('orientation'), 'portrait');
 assert.equal(video.type, 'video/mp4');
 assert.equal(video.name, 'sn-ai-hero-shot.mp4');
 
+
+let asyncCalls = [];
+const asyncVideo = await generateImageToVideoClip({
+  image: source, prompt: '镜头缓慢推进，保持门店主体稳定', config,
+  capabilities: capability, enabled: true, pollIntervalMs: 1000, maxWaitMs: 10000,
+  fetchImpl: async (url, options) => {
+    asyncCalls.push({ url, method: options.method });
+    if (options.method === 'POST') {
+      return { ok: true, status: 200, headers: { get: () => 'application/json' }, json: async () => ({ job_id: 'job-123', status: 'queued' }) };
+    }
+    if (url.endsWith('/v1/video/jobs/job-123')) {
+      return { ok: true, status: 200, json: async () => ({ job_id: 'job-123', status: 'completed' }) };
+    }
+    return { ok: true, status: 200, headers: { get: () => 'video/mp4' }, blob: async () => new Blob([new Uint8Array(2048)], { type: 'video/mp4' }) };
+  }
+});
+assert.deepEqual(asyncCalls.map(call => call.method), ['POST', 'GET', 'GET']);
+assert.equal(asyncCalls[1].url, 'https://sn.example.com/v1/video/jobs/job-123');
+assert.equal(asyncCalls[2].url, 'https://sn.example.com/v1/video/jobs/job-123/result');
+assert.equal(asyncVideo.type, 'video/mp4');
+
 await assert.rejects(() => generateImageToVideoClip({
   image: source, prompt: '太短', config, capabilities: capability, enabled: true,
   fetchImpl: async () => { throw new Error('must not call'); }

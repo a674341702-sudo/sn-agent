@@ -479,7 +479,8 @@ function bindHomeDashboard() {
       const directorApplied = applyMerchantDirectorPlan({
         result: directorResult,
         fallbackShotPlan: shotPlan,
-        assetCount: selectedFiles.length
+        assetCount: selectedFiles.length,
+        visualAnalysis
       });
       shotPlan = directorApplied.shotPlan;
       if (directorApplied.orderedAssignments?.length === selectedFiles.length) {
@@ -505,7 +506,10 @@ function bindHomeDashboard() {
                 ? 'GPU 已就绪（' + capabilities.vramGb + 'GB），正在生成 AI 动态主镜头…'
                 : 'GPU 已就绪，正在生成 AI 动态主镜头…';
               const controller = new AbortController();
-              const timeout = setTimeout(() => controller.abort(), 180000);
+              // The client allows up to 15 minutes for queued GPU jobs. Keep
+              // the outer safety timer slightly longer so it does not cancel
+              // a valid generation while the client is still polling.
+              const timeout = setTimeout(() => controller.abort(), 16 * 60 * 1000);
               let aiHeroVideoFile;
               try {
                 aiHeroVideoFile = await generateImageToVideoClip({

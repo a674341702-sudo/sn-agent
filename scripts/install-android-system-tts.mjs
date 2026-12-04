@@ -77,12 +77,16 @@ public class SystemTtsPlugin extends Plugin {
                     }
                 }
             } catch (Exception ignored) {}
+            Voice selected = best;
+            if (selected == null) {
+                try { selected = tts.getVoice(); } catch (Exception ignored) {}
+            }
+            if (selected != null) tts.setVoice(selected);
             JSObject result = new JSObject();
             result.put("available", true);
-            result.put("offline", best == null || !best.isNetworkConnectionRequired());
-            result.put("voiceName", best == null ? "系统简体中文语音" : best.getName());
+            result.put("offline", selected != null && !selected.isNetworkConnectionRequired());
+            result.put("voiceName", selected == null ? "系统简体中文语音" : selected.getName());
             result.put("engine", tts.getDefaultEngine() == null ? "Android TextToSpeech" : tts.getDefaultEngine());
-            if (best != null) tts.setVoice(best);
             tts.shutdown();
             call.resolve(result);
         });

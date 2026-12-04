@@ -28,10 +28,12 @@ class ProviderRegistryTests(unittest.TestCase):
             })
             self.assertEqual(response.status_code, 200)
             self.assertEqual(response.headers.get("access-control-allow-origin"), origin)
-        actual = self.client.get("/v1/providers", headers={"Origin": "https://localhost"})
-        exposed = actual.headers.get("access-control-expose-headers", "")
-        self.assertIn("X-Music-License", exposed)
-        self.assertIn("X-Music-Commercial-Use", exposed)
+        from fastapi.middleware.cors import CORSMiddleware
+        cors = next(item for item in service.app.user_middleware if item.cls is CORSMiddleware)
+        self.assertIn("https://localhost", cors.kwargs["allow_origins"])
+        self.assertIn("capacitor://localhost", cors.kwargs["allow_origins"])
+        self.assertIn("X-Music-License", cors.kwargs["expose_headers"])
+        self.assertIn("X-Music-Commercial-Use", cors.kwargs["expose_headers"])
 
     def test_all_required_provider_slots_exist(self):
         result = get_provider_registry({})

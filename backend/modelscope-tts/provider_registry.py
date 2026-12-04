@@ -96,6 +96,12 @@ def _clean(value: str) -> str:
 
 def get_provider_registry(environ=None) -> Dict[str, Any]:
     env = os.environ if environ is None else environ
+    remote_enabled = str(env.get("SN_PROVIDER_CALLS_ENABLED", "false")).strip().lower() == "true"
+    try:
+        daily_limit = max(0, int(env.get("SN_PROVIDER_DAILY_CALL_LIMIT", "0")))
+    except (TypeError, ValueError):
+        daily_limit = 0
+    calls_enabled = remote_enabled and daily_limit > 0
     providers = {}
     for slot, spec in PROVIDER_SLOTS.items():
         provider = _clean(env.get(spec["provider_env"]))
@@ -103,6 +109,7 @@ def get_provider_registry(environ=None) -> Dict[str, Any]:
         api_key = _clean(env.get(spec["api_key_env"]))
         model = _clean(env.get(spec["model_env"]))
         configured = bool(provider and base_url and api_key and model)
+        enabled = configured and calls_enabled
         providers[slot] = {
             "id": slot,
             "label": spec["label"],
@@ -113,7 +120,8 @@ def get_provider_registry(environ=None) -> Dict[str, Any]:
             "api_path_env": spec["api_path_env"],
             "protocol": spec["protocol"],
             "configured": configured,
-            "status": "configured_adapter_ready_unverified" if configured else "awaiting_credentials",
+            "enabled": enabled,
+            "status": ("configured_adapter_ready_unverified" if enabled else "disabled_by_admin" if configured else "awaiting_credentials"),
             "required_environment": [
                 spec["provider_env"], spec["base_url_env"],
                 spec["api_key_env"], spec["model_env"],
@@ -122,6 +130,8 @@ def get_provider_registry(environ=None) -> Dict[str, Any]:
     return {
         "success": True,
         "registry_version": 1,
+        "remote_calls_enabled": calls_enabled,
+        "daily_call_limit": daily_limit,
         "security": {
             "secrets_exposed": False,
             "credentials_location": "server_environment_only",
@@ -136,17 +146,17 @@ def get_capabilities(environ=None, tts_ready=False) -> Dict[str, Any]:
     return {
         "success": True,
         "provider_registry_version": 1,
-        "director": configured["director_llm"]["configured"],
-        "image_generation": configured["image_generation"]["configured"],
-        "vision_analysis": configured["vision_analysis"]["configured"],
-        "image_to_video": configured["image_to_video"]["configured"],
+        "director": configured["director_llm"]["enabled"],
+        "image_generation": configured["image_generation"]["enabled"],
+        "vision_analysis": configured["vision_analysis"]["enabled"],
+        "image_to_video": configured["image_to_video"]["enabled"],
         "tts": bool(tts_ready),
-        "asr": configured["asr"]["configured"],
-        "music": configured["music"]["configured"],
-        "upscale": configured["upscale"]["configured"],
-        "reference_video_visual_analysis": configured["vision_analysis"]["configured"],
-        "image_to_video_engine": configured["image_to_video"]["provider"] if configured["image_to_video"]["configured"] else None,
-        "image_to_video_reason": "已配置SN异步视频适配器；仍需用真实供应商任务完成端到端验收" if configured["image_to_video"]["configured"] else "尚未配置视频供应商",
+        "asr": configured["asr"]["enabled"],
+        "music": configured["music"]["enabled"],
+        "upscale": configured["upscale"]["enabled"],
+        "reference_video_visual_analysis": configured["vision_analysis"]["enabled"],
+        "image_to_video_engine": configured["image_to_video"]["provider"] if configured["image_to_video"]["enabled"] else None,
+        "image_to_video_reason": "供应商已启用；仍需用真实任务完成端到端验收" if configured["image_to_video"]["enabled"] else ("供应商凭据已配置，但远程调用默认关闭或每日上限未设置" if configured["image_to_video"]["configured"] else "尚未配置视频供应商"),
         "reference_video_analysis": True,
         "reference_video_analysis_engine": "PySceneDetect",
         "configured_provider_slots": [
@@ -155,6 +165,7 @@ def get_capabilities(environ=None, tts_ready=False) -> Dict[str, Any]:
         "provider_slots": {
             slot: {
                 "configured": value["configured"],
+                "enabled": value["enabled"],
                 "status": value["status"],
                 "provider": value["provider"],
                 "model": value["model"],

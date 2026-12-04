@@ -1,3 +1,5 @@
+import { MERCHANT_SHOT_EXTENSIONS } from './merchant-shot-expansion.js';
+
 /**
  * 小智商家短视频行业镜头模板。
  * 模板提供拍摄建议和字幕草稿，不伪造门店事实；商家具体卖点仍以用户填写内容为准。
@@ -61,8 +63,8 @@ export const MERCHANT_SHOT_TEMPLATES = {
   ]
 };
 
-const FALLBACK_STORY_BEATS = ['hook', 'reveal', 'setup', 'detail', 'proof', 'cta'];
-const FALLBACK_SHOT_SIZES = ['wide', 'close_up', 'medium', 'detail', 'close_up', 'wide'];
+const FALLBACK_STORY_BEATS = ['hook', 'reveal', 'setup', 'detail', 'proof', 'experience', 'detail', 'atmosphere', 'trust', 'cta'];
+const FALLBACK_SHOT_SIZES = ['wide', 'close_up', 'medium', 'detail', 'close_up', 'medium', 'detail', 'wide', 'medium', 'wide'];
 const FALLBACK_CAMERA_MOTIONS = [
   'cinematic_push_in',
   'reveal_left_to_right',
@@ -73,7 +75,7 @@ const FALLBACK_CAMERA_MOTIONS = [
 ];
 // Reserve soft dissolves for story reveals and proof beats; keep the hook,
 // setup, detail and CTA crisp so the edit has contrast instead of fading every cut.
-const FALLBACK_TRANSITIONS = ['cut', 'crossfade', 'cut', 'cut', 'crossfade', 'cut'];
+const FALLBACK_TRANSITIONS = ['cut', 'crossfade', 'cut', 'cut', 'crossfade', 'cut', 'cut', 'crossfade', 'cut', 'cut'];
 
 // Match the camera move to what the shot is trying to communicate.
 // These are restrained 2D moves; they do not invent unseen room geometry.
@@ -83,7 +85,7 @@ function getFallbackCameraMotion(role, shotSize, beatIndex) {
     return beatIndex % 2 === 0 ? 'reveal_left_to_right' : 'reveal_right_to_left';
   }
   // Finish by widening back out to the complete venue or its booking cue.
-  if (/结尾|引导|优惠|到店|行动|预订|预约/.test(label) || beatIndex === 5) {
+  if (/结尾|引导|优惠|到店|行动|预订|预约/.test(label) || beatIndex === FALLBACK_STORY_BEATS.length - 1) {
     return 'cinematic_pull_out';
   }
   if (/房间|客房|空间|环境|公共区域|大厅|全景|交通|周边|位置/.test(label) || shotSize === 'wide') {
@@ -100,7 +102,7 @@ function varyRepeatedFallbackMotion(motion, role, shotSize, beatIndex, previousM
   if (!motion || motion !== previousMotion) return motion;
   const label = String(role || '');
   // Keep the final pull-back as a deliberate visual landing for the CTA.
-  if (/结尾|引导|优惠|到店|行动|预订|预约/.test(label) || beatIndex === 5) return motion;
+  if (/结尾|引导|优惠|到店|行动|预订|预约/.test(label) || beatIndex === FALLBACK_STORY_BEATS.length - 1) return motion;
   // Consecutive close details should not feel like the same digital zoom.
   if (/细节|菜品|产品|设施|制作|操作|材质/.test(label) || shotSize === 'detail' || shotSize === 'close_up') {
     return beatIndex % 2 === 0 ? 'tilt_reveal_up' : 'reveal_left_to_right';
@@ -114,7 +116,8 @@ function varyRepeatedFallbackMotion(motion, role, shotSize, beatIndex, previousM
 }
 
 export function getMerchantShotPlan(industry, count = 6) {
-  const source = MERCHANT_SHOT_TEMPLATES[industry] || MERCHANT_SHOT_TEMPLATES['其他门店'];
+  const base = MERCHANT_SHOT_TEMPLATES[industry] || MERCHANT_SHOT_TEMPLATES['其他门店'];
+  const source = [...base, ...(MERCHANT_SHOT_EXTENSIONS[industry] || MERCHANT_SHOT_EXTENSIONS['其他门店'])];
   const plan = Array.from({ length: Math.max(1, count) }, (_, index) => {
     const item = source[index % source.length];
     const beatIndex = index % FALLBACK_STORY_BEATS.length;

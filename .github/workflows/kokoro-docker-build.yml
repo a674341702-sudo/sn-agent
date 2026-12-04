@@ -41,7 +41,7 @@ jobs:
             docker rm -f xiaozhi-tts-smoke >/dev/null 2>&1 || true
           }
           trap cleanup EXIT
-          docker exec xiaozhi-tts-smoke python -m unittest -v test_reference_analysis test_provider_registry
+          docker exec xiaozhi-tts-smoke python -m unittest -v test_reference_analysis test_provider_registry test_provider_gateway
           ready=0
           for attempt in $(seq 1 60); do
             response="$(curl --connect-timeout 1 --max-time 3 -fsS http://127.0.0.1:7860/health 2>/dev/null || true)"

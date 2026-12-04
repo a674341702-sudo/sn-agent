@@ -1,0 +1,36 @@
+# SN 第三方 API 接入清单
+
+SN 的服务端统一网关已提供标准入口。后续接入 API 时，只需在部署平台的环境变量/Secrets 中填写对应能力配置；不要把 Key 发给前端，也不要提交到 GitHub。
+
+| 能力 | 服务端变量前缀 | SN 统一接口 |
+|---|---|---|
+| AI导演/文案/分镜 | SN_DIRECTOR_* | POST /v1/director/generate |
+| 图片生成 | SN_IMAGE_* | POST /v1/images/generate |
+| 图生视频 | SN_VIDEO_* | POST /v1/video/generate；GET /v1/video/jobs/{job_id} |
+| 中文配音 | SN_TTS_* | POST /v1/tts（当前 Edge TTS 可继续作为默认引擎） |
+| 语音识别/字幕 | SN_ASR_* | POST /v1/audio/transcriptions |
+| 原创配乐/音效 | SN_MUSIC_* | POST /v1/music/generate |
+| 图片增强/放大 | SN_UPSCALE_* | POST /v1/images/upscale |
+
+每个供应商槽位需要 PROVIDER、BASE_URL、API_KEY、MODEL 四项。路径可选覆盖：
+- SN_DIRECTOR_API_PATH（默认 /chat/completions）
+- SN_IMAGE_API_PATH（默认 /images/generations）
+- SN_VIDEO_API_PATH（默认 /v1/video/generate）
+- SN_VIDEO_STATUS_PATH（默认 /v1/video/jobs/{job_id}）
+- SN_ASR_API_PATH（默认 /v1/audio/transcriptions）
+- SN_MUSIC_API_PATH（默认 /v1/music/generate）
+- SN_UPSCALE_API_PATH（默认 /v1/images/upscale）
+
+## 标准合同
+- JSON接口：SN服务端向上游发送 JSON，自动附加 model 和 Bearer API Key。
+- 文件接口：SN服务端通过 multipart 的 file 字段转发文件，并附加 model。
+- 上游 URL 必须 HTTPS。密钥只从服务端环境变量读取，不接受浏览器传入。
+- 图片生成/导演模型默认采用 OpenAI 兼容 JSON 协议。
+- 配乐必须返回音频，并带 X-Music-License 与 X-Music-Commercial-Use: true，否则 SN 拒绝导入。
+- 图生视频供应商必须提供任务创建、状态查询和结果下载流程。供应商字段不兼容时，需要单独写映射器；不能只填 Key 就假定已兼容。
+
+## 当前状态
+- SN后端统一代理路由和前端适配客户端已加入。
+- 未填写的供应商返回 503，不会尝试调用，也不会产生费用。
+- 已填写但协议/响应格式未适配的供应商仍需增加专用映射并完成真实端到端验收。
+- GET /v1/providers 查看配置状态；GET /v1/capabilities 查看已验收能力。

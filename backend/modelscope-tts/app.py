@@ -384,8 +384,9 @@ async def audio_transcribe(file: UploadFile = File(...), language: str = "zh"):
         result = json.loads(response.body)
     except ValueError as exc:
         raise HTTPException(status_code=502, detail="语音识别供应商返回的JSON无效") from exc
+    nested_result = result.get("result") if isinstance(result, dict) else None
     transcript = (result.get("text") or result.get("transcription") or
-                  (result.get("result") or {}).get("text") if isinstance(result, dict) else None)
+                  (nested_result.get("text") if isinstance(nested_result, dict) else None))
     if not isinstance(transcript, str) or not transcript.strip():
         raise HTTPException(status_code=502, detail="语音识别供应商未返回有效转写文字")
     return {"success": True, "text": transcript.strip(), "language": language,

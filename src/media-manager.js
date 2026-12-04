@@ -13,7 +13,7 @@ import { cleanupFailedMediaElement } from './media-element-cleanup.js';
 
 // Mobile browsers can occasionally leave media metadata loading unresolved.
 // Bound the wait so the workflow can show a useful error instead of hanging forever.
-function readImageFileAsDataUrl(file, timeoutMs = 15000) {
+function readImageFileAsDataUrl(file, timeoutMs = 30000) {
   return new Promise((resolve, reject) => {
     if (typeof FileReader !== 'function') {
       reject(new Error('当前手机浏览器不支持备用照片读取方式'));
@@ -290,36 +290,44 @@ export class MediaManager {
 
     const objectUrl = URL.createObjectURL(file);
     const img = new Image();
-    // Android WebView's Photo Picker can hand the app a valid File while the
-    // object-URL image decoder occasionally stalls. Try the lightweight blob URL
-    // first, then read the same file as a data URL before declaring the asset bad.
-    const imageReadyPromise = waitForMediaReady(
-      img,
-      () => img.complete && img.naturalWidth > 0,
-      'load',
-      isMobileMediaDevice() ? 18000 : 20000
-    );
-    img.src = objectUrl;
+    const mobileDevice = isMobileMediaDevice();
     let imageSource = objectUrl;
-    let imageReady = await imageReadyPromise;
-    if (!imageReady && this.importGeneration.isCurrent(generation)) {
+    let imageReady = false;
+
+    // Android Photo Picker files can be readable as File data while WebView's
+    // blob: URL decoder stalls. On phones, try FileReader first; on desktop keep
+    // the lower-memory object URL path first. Each attempt is bounded and the
+    // other representation remains available as a fallback.
+    if (mobileDevice && this.importGeneration.isCurrent(generation)) {
       try {
-        const dataUrl = await readImageFileAsDataUrl(file);
-        const fallbackReadyPromise = waitForMediaReady(
+        const dataUrl = await readImageFileAsDataUrl(file, 30000);
+        const dataReady = waitForMediaReady(
           img,
           () => img.complete && img.naturalWidth > 0,
           'load',
           30000
         );
         img.src = dataUrl;
-        imageReady = await fallbackReadyPromise;
+        imageReady = await dataReady;
         if (imageReady) {
           imageSource = dataUrl;
           URL.revokeObjectURL(objectUrl);
         }
-      } catch (fallbackError) {
-        console.warn('[SN素材] Android 图片备用读取失败：', file?.name, fallbackError);
+      } catch (mobileReadError) {
+        console.warn('[SN素材] Android Photo Picker data URL 读取失败，切换 blob URL：', file?.name, mobileReadError);
       }
+    }
+
+    if (!imageReady && this.importGeneration.isCurrent(generation)) {
+      const objectReady = waitForMediaReady(
+        img,
+        () => img.complete && img.naturalWidth > 0,
+        'load',
+        mobileDevice ? 30000 : 20000
+      );
+      img.src = objectUrl;
+      imageReady = await objectReady;
+      if (imageReady) imageSource = objectUrl;
     }
     if (!this.importGeneration.isCurrent(generation)) {
       cleanupFailedMediaElement(img, objectUrl, 'image');

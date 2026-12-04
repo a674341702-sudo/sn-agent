@@ -23,8 +23,11 @@ const ftyp = box('ftyp', [0x69, 0x73, 0x6f, 0x6d, 0, 0, 0, 0]);
 const moov = box('moov');
 const mdat = box('mdat');
 const valid = join(ftyp, moov, mdat);
+const validWithAudio = join(ftyp, box('moov', [0x74, 0x72, 0x61, 0x6b, 0x73, 0x6f, 0x75, 0x6e]), mdat);
 assert.equal(validateMp4Output(valid), true);
 assert.equal(validateMp4Output(valid.subarray(0)), true);
+assert.equal(validateMp4Output(validWithAudio, { requireAudio: true }), true);
+assert.throws(() => validateMp4Output(valid, { requireAudio: true }), /没有检测到音频轨道/);
 
 assert.throws(() => validateMp4Output(new Uint8Array(0)), /长度不足/);
 assert.throws(() => validateMp4Output(new Uint8Array(12)), /长度不足/);

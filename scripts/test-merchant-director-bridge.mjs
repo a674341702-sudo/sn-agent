@@ -60,6 +60,8 @@ const response = await requestMerchantDirectorPlan({
 });
 assert.equal(response.configured, true);
 assert.equal(sentBody.media.length, 5);
+assert.match(sentBody.creativeDirection, /第一帧必须直接给出视觉钩子/);
+assert.match(sentBody.creativeDirection, /照片轮播/);
 assert.ok(sentBody.media.every(item => item.dataUrl.startsWith('data:image/jpeg;base64,')));
 
 const applied = applyMerchantDirectorPlan({

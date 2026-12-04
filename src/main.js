@@ -40,6 +40,8 @@ import { isRemoteTtsConfigured, checkRemoteTtsHealth, getRemoteTtsVoiceCatalog, 
 import { analyzeMerchantMedia } from './vision/merchant-media-client.js';
 import { generateMerchantMusic } from './music/remote-music-client.js';
 import { enhanceMerchantHeroImage } from './image-enhancement-client.js';
+import { synthesizeMerchantNarration } from './tts/merchant-narration.js';
+import { isAndroidSystemTtsAvailable, getAndroidSystemTtsStatus, synthesizeWithAndroidSystemTts } from './tts/android-system-tts.js';
 
 // --- Global State ---
 let composition = null;
@@ -630,67 +632,68 @@ function bindHomeDashboard() {
         cursor = clip.startTime + shotDuration;
       }
       if (!imported) throw new Error('没有素材成功进入时间线。请尝试使用 JPG、PNG 或 MP4 素材。');
-      // Generate a real Mandarin narration when the configured free-quota
-      // TTS service is reachable. The film remains exportable with music and
-      // subtitles if the remote service is temporarily unavailable.
-      // A merchant auto-film is only considered complete when real Mandarin
-      // narration and the locally generated music bed both reach the timeline.
-      // Manual editor exports remain available for projects without remote TTS.
+      // Prefer the remote Mandarin AI voice. In the native Android app,
+      // fall back to the phone's Chinese system TTS without any API call.
       let narrationAdded = false;
-      if (!isRemoteTtsConfigured()) {
-        throw new Error('中文配音服务尚未配置，当前不能生成符合要求的带人声商家成片。');
-      }
       if (!narrationLines.length) {
         throw new Error('导演没有生成可用的中文旁白文案，请重新生成镜头方案。');
       }
-      if (isRemoteTtsConfigured() && narrationLines.length) {
-        try {
-          button.textContent = '正在生成中文导演旁白…';
-          const health = await checkRemoteTtsHealth();
-          if (!health.ready) throw new Error(health.error || '中文配音服务暂未就绪');
-          const voices = await getRemoteTtsVoiceCatalog();
-          if (!voices.length) throw new Error('配音服务暂未返回可用普通话音色');
-          const voiceId = voices.some(voice => voice.id === 'xiaozhi_zh_f_warm')
-            ? 'xiaozhi_zh_f_warm' : voices[0].id;
-          const narration = ('今天带你看看。' + narrationLines.slice(0, imported).join('。') + '。欢迎了解更多。').slice(0, 560);
-          const controller = new AbortController();
-          const timeout = setTimeout(() => controller.abort(), 25000);
-          let audioBlob;
-          try {
-            audioBlob = await synthesizeMerchantVoice({ text: narration, voice: voiceId, signal: controller.signal });
-          } finally {
-            clearTimeout(timeout);
-          }
-          const audioType = audioBlob.type.toLowerCase().includes('wav') ? 'audio/wav' : 'audio/mpeg';
-          const audioExtension = audioType === 'audio/wav' ? 'wav' : 'mp3';
-          const voiceFile = new File([audioBlob], 'SN-普通话导演旁白.' + audioExtension, { type: audioType });
-          const voiceClip = await mediaManager.importFile(voiceFile, { startTime: sequenceStart, trackIndex: 5 });
-          if (!voiceClip || voiceClip.type !== 'audio') throw new Error('旁白音频未能加入时间线');
-          voiceClip.volume = 0.95;
-          voiceClip.loop = false;
-          narrationAdded = true;
-          // Hold the final real photo for the remainder of a longer spoken CTA.
-          const visualEnd = cursor;
-          const voiceEnd = sequenceStart + voiceClip.duration;
-          if (voiceEnd > visualEnd && lastVisualClip) {
-            const extra = voiceEnd - visualEnd;
-            lastVisualClip.duration += extra;
-            lastVisualClip.trimEnd = (Number(lastVisualClip.trimStart) || 0) + lastVisualClip.duration;
-            if (lastVisualClip.type === 'image') {
-              const shot = shotPlan[lastShotIndex] || {};
-              lastVisualClip.keyframes = getPhotoMotionKeyframes(
-                lastShotIndex, composition.width, composition.height, lastVisualClip.startTime,
-                lastVisualClip.duration, shot.role || '', shot.motion || '', shot.focus || null, shot.shot_size || 'medium'
-              );
+      try {
+        button.textContent = '正在生成中文导演旁白…';
+        const narration = ('今天带你看看。' + narrationLines.slice(0, imported).join('。') + '。欢迎了解更多。').slice(0, 560);
+        const voiceResult = await synthesizeMerchantNarration({
+          text: narration,
+          remoteConfigured: isRemoteTtsConfigured(),
+          remoteHealth: checkRemoteTtsHealth,
+          remoteVoices: getRemoteTtsVoiceCatalog,
+          remoteSynthesize: async ({ text, voice, signal }) => {
+            const controller = new AbortController();
+            const timeout = setTimeout(() => controller.abort(), 25000);
+            try {
+              return await synthesizeMerchantVoice({ text, voice, signal: signal || controller.signal });
+            } finally {
+              clearTimeout(timeout);
             }
-            if (lastCaptionClip) lastCaptionClip.duration += extra;
-            cursor = voiceEnd;
-          }
-        } catch (voiceError) {
-          console.warn('[SN导演] 中文AI旁白生成失败，停止自动成片：', voiceError);
-          showToast('中文AI旁白生成失败，已停止成片。请检查国内可访问的配音服务后重试。', 'error', 8000);
-          throw new Error('中文人声配音未能成功生成或加入时间线，已停止自动成片，避免交付无旁白视频：' + (voiceError?.message || '未知配音错误'));
+          },
+          androidAvailable: isAndroidSystemTtsAvailable(),
+          androidStatus: getAndroidSystemTtsStatus,
+          androidSynthesize: synthesizeWithAndroidSystemTts
+        });
+        const audioBlob = voiceResult.audio;
+        const audioType = audioBlob.type.toLowerCase().includes('wav') ? 'audio/wav' : 'audio/mpeg';
+        const audioExtension = audioType === 'audio/wav' ? 'wav' : 'mp3';
+        const voiceFile = new File([audioBlob], 'SN-普通话导演旁白.' + audioExtension, { type: audioType });
+        const voiceClip = await mediaManager.importFile(voiceFile, { startTime: sequenceStart, trackIndex: 5 });
+        if (!voiceClip || voiceClip.type !== 'audio') throw new Error('旁白音频未能加入时间线');
+        voiceClip.volume = 0.95;
+        voiceClip.loop = false;
+        narrationAdded = true;
+        if (voiceResult.mode === 'android_system') {
+          showToast('已使用手机系统中文语音生成旁白' + (voiceResult.offline ? '（离线可用）' : '（可能需要网络）') + '。这不是云端 AI 音色。', 'info', 6500);
+        } else {
+          showToast('云端中文 AI 配音已加入时间线。', 'success', 4500);
         }
+        // Hold the final real photo for the remainder of a longer spoken CTA.
+        const visualEnd = cursor;
+        const voiceEnd = sequenceStart + voiceClip.duration;
+        if (voiceEnd > visualEnd && lastVisualClip) {
+          const extra = voiceEnd - visualEnd;
+          lastVisualClip.duration += extra;
+          lastVisualClip.trimEnd = (Number(lastVisualClip.trimStart) || 0) + lastVisualClip.duration;
+          if (lastVisualClip.type === 'image') {
+            const shot = shotPlan[lastShotIndex] || {};
+            lastVisualClip.keyframes = getPhotoMotionKeyframes(
+              lastShotIndex, composition.width, composition.height, lastVisualClip.startTime,
+              lastVisualClip.duration, shot.role || '', shot.motion || '', shot.focus || null, shot.shot_size || 'medium'
+            );
+          }
+          if (lastCaptionClip) lastCaptionClip.duration += extra;
+          cursor = voiceEnd;
+        }
+      } catch (voiceError) {
+        console.warn('[SN导演] 中文旁白生成失败，停止自动成片：', voiceError);
+        showToast('中文旁白生成失败，已停止成片：' + (voiceError?.message || '请检查手机语音服务或云端配音服务'), 'error', 8500);
+        throw new Error('中文人声旁白未能成功生成或加入时间线，已停止自动成片，避免交付无旁白视频：' + (voiceError?.message || '未知配音错误'));
       }
 
       // Prefer a configured, license-verified remote original-music provider;

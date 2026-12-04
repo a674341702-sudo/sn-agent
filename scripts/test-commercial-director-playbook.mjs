@@ -11,7 +11,7 @@ const brief = buildCommercialDirectorBrief({
 assert.equal(COMMERCIAL_DIRECTOR_STANDARD_VERSION, '2026.12');
 assert.match(brief, /照片轮播/);
 assert.match(brief, /第一帧必须直接给出视觉钩子/);
-assert.match(brief, /酒店民宿/);
+assert.match(brief, /先门头\/入口建立地点/);
 assert.match(brief, /9:16/);
 assert.match(brief, /cinematic_push_in/);
 assert.match(brief, /旁白始终清晰优先/);

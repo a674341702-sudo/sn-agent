@@ -766,18 +766,12 @@ export async function exportComposition(composition, canvasPreview, onProgress, 
     return { blob: wavBlob, ext: 'wav', engine: 'pcm-wav-diagnostic' };
   }
 
-  // Prefer the bundled Mediabunny + WebCodecs engine: Mediabunny is included
-  // in the app bundle, so this path does not fetch an encoder from an overseas CDN.
-  // If the device cannot complete real H.264/AAC encoding, use the self-hosted
-  // FFmpeg/WASM compatibility path below. Both paths share the same audio mixer.
-  if (onProgress) onProgress(1, '正在启动手机本地硬件导出引擎');
-  const hardwareResult = await exportWithMediabunny(
-    composition, canvasPreview, onProgress, abortSignal,
-    { width, height, fps, quality, maxFrames }
-  );
-  checkAborted();
-  if (hardwareResult?.blob?.size > 0) return hardwareResult;
-  if (onProgress) onProgress(1, '硬件编码不可用，正在启动本地兼容导出引擎');
+  // Mainland-first production route: use the proven, self-hosted FFmpeg/WASM
+  // exporter as the primary engine. This avoids relying on Android WebCodecs
+  // H.264/AAC encoder availability or device-specific hardware finalization.
+  // Keep Mediabunny code available for later controlled experiments, but do
+  // not let it intercept merchant exports before the FFmpeg compatibility path.
+  if (onProgress) onProgress(1, '正在启动本地 FFmpeg 导出引擎（国内自托管）');
 
   // FFmpeg.wasm keeps imported frames in its virtual filesystem until encoding.
   // Bound the workload on phones before allocating hundreds of large JPEG frames.

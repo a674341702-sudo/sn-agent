@@ -140,7 +140,7 @@ export function getMerchantShotPlan(industry, count = 6) {
     const previous = plan[index - 1];
     if (shot.motion !== previous?.motion || shot.motion !== getFallbackCameraMotion(
       shot.role.replace('（补充镜头）', ''), shot.shot_size, index % FALLBACK_STORY_BEATS.length
-    ) || shot.motion === 'cinematic_pull_out' && (index % FALLBACK_STORY_BEATS.length) === 5) return shot;
+    ) || shot.motion === 'cinematic_pull_out' && (index % storyBeats.length) === finalBeatIndex) return shot;
     return {
       ...shot,
       motion: varyRepeatedFallbackMotion(

@@ -52,11 +52,18 @@ export async function requestMerchantDirectorPlan({
   visualAnalysis = [],
   getAccessToken = getCloudBaseAccessToken
 } = {}) {
-  const unifiedBase = getAiServiceBaseUrl({ aiEndpoint: config.aiEndpoint || '' });
+  // The director has its own CloudBase/TokenHub route. Prefer it when configured,
+  // while leaving the shared gateway untouched for TTS, music and other services.
+  const dedicatedDirectorEndpoint = String(config.directorEndpoint || '').trim();
+  const unifiedBase = dedicatedDirectorEndpoint
+    ? ''
+    : getAiServiceBaseUrl({ aiEndpoint: config.aiEndpoint || '' });
   const useUnifiedGateway = Boolean(unifiedBase);
-  const endpoints = useUnifiedGateway
-    ? [unifiedBase + '/v1/director/generate']
-    : (config.directorEndpoint ? [String(config.directorEndpoint).trim()] : DEFAULT_DIRECTOR_ENDPOINTS);
+  const endpoints = dedicatedDirectorEndpoint
+    ? [dedicatedDirectorEndpoint]
+    : useUnifiedGateway
+      ? [unifiedBase + '/v1/director/generate']
+      : DEFAULT_DIRECTOR_ENDPOINTS;
   if (!useUnifiedGateway && (!config.cloudBasePublishableKey || typeof getAccessToken !== 'function')) {
     return { configured: false, reason: '统一AI服务地址或旧版CloudBase登录配置尚未就绪' };
   }

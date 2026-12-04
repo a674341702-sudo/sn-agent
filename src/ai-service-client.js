@@ -3,7 +3,7 @@ const SERVICE_PATHS = Object.freeze({
   capabilities: '/v1/capabilities',
   providers: '/v1/providers',
   director: '/v1/director/generate',
-  mediaAnalysis: '/v1/media/analyze',
+  mediaAnalysis: '/v1/media/vision',
   mediaVision: '/v1/media/vision',
   videoVision: '/v1/video/vision',
   videoAnalysis: '/v1/video/analyze',

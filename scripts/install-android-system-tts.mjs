@@ -25,6 +25,50 @@ import java.util.Set;
 @CapacitorPlugin(name = "SystemTts")
 public class SystemTtsPlugin extends Plugin {
     @PluginMethod
+    public void getStatus(PluginCall call) {
+        final TextToSpeech[] holder = new TextToSpeech[1];
+        holder[0] = new TextToSpeech(getContext(), status -> {
+            TextToSpeech tts = holder[0];
+            if (status != TextToSpeech.SUCCESS || tts == null) {
+                if (tts != null) tts.shutdown();
+                JSObject result = new JSObject();
+                result.put("available", false);
+                result.put("error", "手机没有可用的系统语音引擎");
+                call.resolve(result);
+                return;
+            }
+            int language = tts.setLanguage(Locale.SIMPLIFIED_CHINESE);
+            if (language == TextToSpeech.LANG_MISSING_DATA || language == TextToSpeech.LANG_NOT_SUPPORTED) {
+                tts.shutdown();
+                JSObject result = new JSObject();
+                result.put("available", false);
+                result.put("error", "手机未安装简体中文语音数据");
+                call.resolve(result);
+                return;
+            }
+            Voice best = null;
+            try {
+                Set<Voice> voices = tts.getVoices();
+                if (voices != null) {
+                    for (Voice voice : voices) {
+                        if (voice.getLocale() != null && voice.getLocale().getLanguage().equals("zh")) {
+                            if (best == null || (!voice.isNetworkConnectionRequired() && best.isNetworkConnectionRequired())) best = voice;
+                        }
+                    }
+                }
+            } catch (Exception ignored) {}
+            JSObject result = new JSObject();
+            result.put("available", true);
+            result.put("offline", best == null || !best.isNetworkConnectionRequired());
+            result.put("voiceName", best == null ? "系统简体中文语音" : best.getName());
+            result.put("engine", tts.getDefaultEngine() == null ? "Android TextToSpeech" : tts.getDefaultEngine());
+            if (best != null) tts.setVoice(best);
+            tts.shutdown();
+            call.resolve(result);
+        });
+    }
+
+    @PluginMethod
     public void synthesize(PluginCall call) {
         String text = call.getString("text", "").trim();
         if (text.isEmpty() || text.length() > 1200) {

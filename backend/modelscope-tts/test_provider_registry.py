@@ -1,8 +1,22 @@
 import unittest
 from provider_registry import get_provider_registry, get_capabilities
+from fastapi.testclient import TestClient
+import app as service
 
 
 class ProviderRegistryTests(unittest.TestCase):
+    def setUp(self):
+        self.client = TestClient(service.app)
+
+    def test_http_endpoints_expose_safe_registry_and_truthful_capabilities(self):
+        providers = self.client.get('/v1/providers')
+        capabilities = self.client.get('/v1/capabilities')
+        self.assertEqual(providers.status_code, 200)
+        self.assertEqual(capabilities.status_code, 200)
+        self.assertFalse(providers.json()['security']['secrets_exposed'])
+        self.assertFalse(capabilities.json()['image_to_video'])
+        self.assertIn('image_to_video', capabilities.json()['provider_slots'])
+
     def test_all_required_provider_slots_exist(self):
         result = get_provider_registry({})
         self.assertEqual(

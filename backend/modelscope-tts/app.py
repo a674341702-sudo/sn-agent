@@ -328,10 +328,10 @@ async def video_generate(image: UploadFile = File(...), prompt: str = "", orient
 
 @app.get("/v1/video/jobs/{job_id}")
 async def video_job_status(job_id: str):
-    base, key, model, path = __import__("provider_gateway").slot_config("image_to_video")
-    consume_provider_call("image_to_video_status")
     if not job_id or len(job_id) > 160 or not all(ch.isalnum() or ch in "-_." for ch in job_id):
         raise HTTPException(status_code=400, detail="视频任务编号无效")
+    base, key, model, path = __import__("provider_gateway").slot_config("image_to_video")
+    consume_provider_call("image_to_video_status")
     status_path = os.getenv("SN_VIDEO_STATUS_PATH", "/v1/video/jobs/{job_id}").replace("{job_id}", job_id)
     if not status_path.startswith("/") or "://" in status_path:
         raise HTTPException(status_code=500, detail="视频任务状态路径配置无效")
@@ -355,9 +355,10 @@ async def video_job_status(job_id: str):
 
 @app.get("/v1/video/jobs/{job_id}/result")
 async def video_job_result(job_id: str):
-    base, key, model, path = __import__("provider_gateway").slot_config("image_to_video")
     if not job_id or len(job_id) > 160 or not all(ch.isalnum() or ch in "-_." for ch in job_id):
         raise HTTPException(status_code=400, detail="视频任务编号无效")
+    base, key, model, path = __import__("provider_gateway").slot_config("image_to_video")
+    consume_provider_call("image_to_video_result")
     result_path = os.getenv("SN_VIDEO_RESULT_PATH", "/v1/video/jobs/{job_id}/result").replace("{job_id}", job_id)
     if not result_path.startswith("/") or "://" in result_path:
         raise HTTPException(status_code=500, detail="视频结果路径配置无效")

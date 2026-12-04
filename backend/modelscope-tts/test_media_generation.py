@@ -125,6 +125,32 @@ class MediaGenerationTests(unittest.TestCase):
             bad_result = self.client.post("/v1/images/generate", json={"prompt": "为门店生成一张宣传图"})
         self.assertEqual(bad_result.status_code, 502)
 
+    def test_asr_rejects_non_audio_before_provider_call(self):
+        with patch.object(service, "proxy_upload", new=AsyncMock()) as proxy:
+            response = self.client.post("/v1/audio/transcriptions",
+                files={"file": ("notes.txt", b"not audio", "text/plain")})
+        self.assertEqual(response.status_code, 415)
+        proxy.assert_not_awaited()
+
+    def test_asr_requires_valid_json_transcript(self):
+        with patch.object(service, "proxy_upload", new=AsyncMock(return_value=Response(
+            content=b"not json", media_type="text/plain"
+        ))) as proxy:
+            response = self.client.post("/v1/audio/transcriptions",
+                files={"file": ("voice.wav", b"RIFF" + bytes(200), "audio/wav")})
+        self.assertEqual(response.status_code, 502)
+        proxy.assert_awaited_once()
+
+    def test_asr_normalizes_transcript_text(self):
+        with patch.object(service, "proxy_upload", new=AsyncMock(return_value=Response(
+            content=json.dumps({"text": "  你好，SN ！  "}).encode(), media_type="application/json"
+        ))):
+            response = self.client.post("/v1/audio/transcriptions",
+                files={"file": ("voice.wav", b"RIFF" + bytes(200), "audio/wav")})
+        self.assertEqual(response.status_code, 200)
+        self.assertEqual(response.json()["text"], "你好，SN ！")
+        self.assertTrue(response.json()["success"])
+
     def test_image_generation_accepts_valid_base64_png_result(self):
         png = b"\x89PNG\r\n\x1a\n" + bytes(200)
         payload = {"data": [{"b64_json": base64.b64encode(png).decode("ascii")}]}

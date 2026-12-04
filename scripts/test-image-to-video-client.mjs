@@ -86,7 +86,7 @@ await assert.rejects(() => generateImageToVideoClip({
 await assert.rejects(() => generateImageToVideoClip({
   image: source, prompt: '镜头缓慢推进，保持门店主体稳定', config,
   capabilities: unavailable, enabled: true, fetchImpl: async () => { throw new Error('must not call'); }
-}), /没有报告 /);
+}), /没有报告可用的图生视频能力/);
 
 
 import { readFileSync } from 'node:fs';

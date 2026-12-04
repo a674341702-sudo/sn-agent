@@ -81,3 +81,24 @@ async def proxy_upload(slot: str, upload: UploadFile, fields: Optional[dict] = N
     content_type = upstream.headers.get("content-type", "application/octet-stream")
     return Response(content=upstream.content, status_code=upstream.status_code, media_type=content_type.split(";")[0],
                     headers={k: v for k, v in upstream.headers.items() if k.lower() in {"x-music-license", "x-music-commercial-use", "retry-after", "x-job-id"}})
+
+
+def proxy_json_sync(slot: str, payload: dict, timeout: float = 240.0):
+    base, key, model, path = slot_config(slot)
+    body = dict(payload or {})
+    body.setdefault("model", model)
+    try:
+        with httpx.Client(timeout=timeout, follow_redirects=False) as client:
+            upstream = client.post(base + path, json=body, headers={
+                "Authorization": "Bearer " + key,
+                "Accept": "audio/*, application/json",
+                "Content-Type": "application/json",
+            })
+    except httpx.TimeoutException as exc:
+        raise HTTPException(status_code=504, detail="上游AI服务处理超时") from exc
+    except httpx.HTTPError as exc:
+        raise HTTPException(status_code=502, detail="无法连接上游AI服务：" + type(exc).__name__) from exc
+    if upstream.status_code >= 400:
+        raise HTTPException(status_code=upstream.status_code, detail="上游AI服务请求失败：" + upstream.text[:800])
+    content_type = upstream.headers.get("content-type", "application/octet-stream")
+    return Response(content=upstream.content, status_code=upstream.status_code, media_type=content_type.split(";")[0])

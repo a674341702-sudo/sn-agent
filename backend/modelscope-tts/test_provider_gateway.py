@@ -16,6 +16,7 @@ class ProviderGatewayTests(unittest.TestCase):
 
     def test_provider_endpoint_must_be_https(self):
         values = {
+            "SN_VIDEO_PROVIDER": "example",
             "SN_VIDEO_BASE_URL": "http://unsafe.example",
             "SN_VIDEO_API_KEY": "secret",
             "SN_VIDEO_MODEL": "video-model",

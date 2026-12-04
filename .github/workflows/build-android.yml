@@ -74,6 +74,8 @@ jobs:
         run: npx cap add android
       - name: Install Android system Chinese TTS plugin
         run: node scripts/install-android-system-tts.mjs
+      - name: Install Android native video saver
+        run: node scripts/install-android-media-saver.mjs
       - name: Sync native Android project
         run: npx cap sync android
       - name: Build debug APK

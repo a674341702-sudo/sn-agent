@@ -194,7 +194,7 @@ export async function createDefaultMusicFile({ industry = '', storyBeats = [], d
   const OfflineContext = globalThis.OfflineAudioContext || globalThis.webkitOfflineAudioContext;
   if (!OfflineContext || typeof globalThis.File !== 'function') return null;
   const sampleRate = DEFAULT_MUSIC_SAMPLE_RATE;
-  const duration = Math.max(5, Math.min(60, Number(durationSeconds) || DEFAULT_MUSIC_LOOP_SECONDS));
+  const duration = Math.max(5, Math.min(180, Number(durationSeconds) || DEFAULT_MUSIC_LOOP_SECONDS));
   const frameCount = Math.ceil(sampleRate * duration);
   const context = new OfflineContext(2, frameCount, sampleRate);
   const master = context.createGain();

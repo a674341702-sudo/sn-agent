@@ -359,7 +359,7 @@ function bindHomeDashboard() {
       const result = await transcribeMerchantAudio(selectedDirectorAudio, { language: 'zh' });
       if (promptInput) {
         const existing = promptInput.value.trim();
-        promptInput.value = existing ? existing + '\\n' + result.text : result.text;
+        promptInput.value = existing ? existing + '\n' + result.text : result.text;
         promptInput.dispatchEvent(new Event('input', { bubbles: true }));
       }
       if (directorAudioName) directorAudioName.textContent = '识别完成，文字已填入创作描述';

@@ -311,20 +311,34 @@ async def music_generate(payload: dict):
 async def video_generate(image: UploadFile = File(...), prompt: str = "", orientation: str = "portrait"):
     if orientation not in {"portrait", "landscape"}:
         raise HTTPException(status_code=400, detail="视频方向只支持 portrait 或 landscape")
-    response = await proxy_upload("image_to_video", image, {"prompt": prompt[:2000], "orientation": orientation}, timeout=600.0)
-    if "json" in (response.media_type or "").lower():
+    if (image.content_type or "").lower() not in {"image/jpeg", "image/png", "image/webp"}:
+        raise HTTPException(status_code=415, detail="图生视频只接受 JPG、PNG 或 WebP 图片")
+    clean_prompt = prompt.strip()
+    if len(clean_prompt) < 8 or len(clean_prompt) > 2000:
+        raise HTTPException(status_code=400, detail="动态镜头提示词长度必须为8到2000个字符")
+    image_bytes = await image.read()
+    if not image_bytes or len(image_bytes) > 20 * 1024 * 1024:
+        raise HTTPException(status_code=413 if image_bytes else 400, detail="图片为空或超过20MB，请先压缩")
+    await image.seek(0)
+    response = await proxy_upload("image_to_video", image, {"prompt": clean_prompt, "orientation": orientation}, timeout=600.0)
+    content_type = (response.media_type or "").lower()
+    if "json" in content_type:
         try:
             data = json.loads(response.body)
         except ValueError:
             raise HTTPException(status_code=502, detail="图生视频供应商返回的任务JSON无效")
         nested = data.get("data") if isinstance(data.get("data"), dict) else {}
         job_id = data.get("job_id") or data.get("id") or data.get("task_id") or nested.get("job_id") or nested.get("task_id") or nested.get("id") or response.headers.get("x-job-id")
-        if not job_id:
-            raise HTTPException(status_code=502, detail="图生视频供应商没有返回 job_id / task_id")
-        return {"success": True, "job_id": str(job_id), "status": data.get("status") or data.get("state") or "queued",
-                "provider_response": data}
-    if "video/mp4" not in (response.media_type or "").lower():
+        job_id = str(job_id or "").strip()
+        if not job_id or len(job_id) > 160 or not all(ch.isascii() and (ch.isalnum() or ch in "-_.") for ch in job_id):
+            raise HTTPException(status_code=502, detail="图生视频供应商没有返回有效任务编号")
+        state = data.get("status") or data.get("state") or nested.get("status") or nested.get("state") or "queued"
+        return {"success": True, "job_id": job_id, "status": str(state).lower()}
+    if "video/mp4" not in content_type:
         raise HTTPException(status_code=502, detail="图生视频供应商既未返回MP4，也未返回任务编号")
+    video_bytes = response.body
+    if len(video_bytes) < 1024 or len(video_bytes) > 250 * 1024 * 1024 or len(video_bytes) < 12 or video_bytes[4:8] != b"ftyp":
+        raise HTTPException(status_code=502, detail="图生视频供应商返回的 MP4 文件无效或大小异常")
     return response
 
 
@@ -373,7 +387,10 @@ async def video_job_result(job_id: str):
         raise HTTPException(status_code=upstream.status_code, detail="上游视频结果尚未就绪或下载失败：" + upstream.text[:800])
     if "video/mp4" not in upstream.headers.get("content-type", "").lower():
         raise HTTPException(status_code=502, detail="上游视频结果不是 MP4")
-    return Response(content=upstream.content, media_type="video/mp4", headers={"Cache-Control": "no-store"})
+    video_bytes = upstream.content
+    if len(video_bytes) < 1024 or len(video_bytes) > 250 * 1024 * 1024 or len(video_bytes) < 12 or video_bytes[4:8] != b"ftyp":
+        raise HTTPException(status_code=502, detail="上游视频结果文件无效或大小异常")
+    return Response(content=video_bytes, media_type="video/mp4", headers={"Cache-Control": "no-store"})
 
 
 @app.get("/v1/voices")

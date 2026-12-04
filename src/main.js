@@ -586,6 +586,12 @@ function bindHomeDashboard() {
       // TTS service is reachable. The film remains exportable with music and
       // subtitles if the remote service is temporarily unavailable.
       let narrationAdded = false;
+      if (!isRemoteTtsConfigured()) {
+        throw new Error('中文配音服务尚未配置，当前不能生成符合要求的带人声商家成片。');
+      }
+      if (!narrationLines.length) {
+        throw new Error('导演没有生成可用的中文旁白文案，请重新生成镜头方案。');
+      }
       if (isRemoteTtsConfigured() && narrationLines.length) {
         try {
           button.textContent = '正在生成中文导演旁白…';
@@ -630,13 +636,15 @@ function bindHomeDashboard() {
             cursor = voiceEnd;
           }
         } catch (voiceError) {
-          console.warn('[SN导演] 中文AI旁白暂不可用，保留字幕与原创配乐：', voiceError);
-          showToast('中文AI旁白暂时不可用，先继续生成画面、字幕和配乐。', 'warning', 6500);
+          console.warn('[SN导演] 中文AI旁白生成失败，停止自动成片：', voiceError);
+          showToast('中文AI旁白生成失败，已停止成片。请检查国内可访问的配音服务后重试。', 'error', 8000);
+          throw new Error('中文人声配音未能成功生成或加入时间线，已停止自动成片，避免交付无旁白视频：' + (voiceError?.message || '未知配音错误'));
         }
       }
 
       // Generate an original, locally synthesized music bed across the complete
       // visual + narration duration. This needs no paid music API or samples.
+      let directorMusicAdded = false;
       try {
         const actualDuration = Math.max(5, Math.min(180, cursor - sequenceStart));
         const storyBeats = shotPlan.slice(0, imported).map((shot, index) => ({
@@ -648,7 +656,10 @@ function bindHomeDashboard() {
         });
         if (musicFile) {
           const musicClip = await mediaManager.importFile(musicFile, { startTime: sequenceStart });
-          if (musicClip) musicClip.volume = narrationAdded ? 0.18 : 0.22;
+          if (musicClip) {
+            musicClip.volume = 0.18;
+            directorMusicAdded = true;
+          }
         }
       } catch (musicError) {
         console.warn('[SN导演] 本地原创配乐生成失败：', musicError);
@@ -661,8 +672,10 @@ function bindHomeDashboard() {
         const track = composition.getTrack(clip.trackId);
         return !(track && (track.muted || !track.visible)) && (clip.volume ?? 1) > 0;
       });
-      if (!hasDirectorAudioTrack) {
-        throw new Error('中文配音和背景音乐都没有成功加入时间线，已停止导出，避免生成无声 MP4。请检查配音服务或重新生成本地配乐后重试。');
+      if (!narrationAdded || !directorMusicAdded || !hasDirectorAudioTrack) {
+        throw new Error('中文人声和背景音乐必须都成功加入时间线，才允许生成商家成片。当前状态：人声 ' +
+          (narrationAdded ? '已加入' : '缺失') + '，音乐 ' + (directorMusicAdded ? '已加入' : '缺失') +
+          '。已停止导出，避免生成缺少声音的成片。');
       }
       onCompositionChanged();
       workspace.hidden = true;

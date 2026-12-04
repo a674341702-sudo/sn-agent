@@ -67,9 +67,9 @@ Add these GitHub Actions repository secrets before running **Actions → Deploy 
 | `TCB_SECRET_ID` | Tencent CloudBase deployment credential ID |
 | `TCB_SECRET_KEY` | Tencent CloudBase deployment credential key |
 | `SN_AI_TOKEN` | A separate random secret, at least 32 characters; this is the browser-to-function bearer token |
-| `SN_AI_API_KEY` | Bailian API Key; never put it in the web page |
-| `SN_AI_BASE_URL` | Optional; defaults to the Beijing compatible endpoint above |
-| `SN_AI_MODEL` | Optional; defaults to `qwen3-vl-plus` |
+| `SN_DIRECTOR_API_KEY` | Preferred shared provider registry key; never put it in the web page |\n| `SN_DIRECTOR_BASE_URL` | Preferred shared provider endpoint |\n| `SN_DIRECTOR_MODEL` | Preferred shared provider model ID |\n| `SN_DIRECTOR_PROVIDER` | Preferred provider label |\n| `SN_AI_API_KEY` | Legacy-compatible Bailian API Key; `SN_DIRECTOR_API_KEY` takes precedence |
+| `SN_AI_BASE_URL` | Legacy-compatible endpoint fallback; defaults to the Beijing compatible endpoint above |
+| `SN_AI_MODEL` | Legacy-compatible model fallback; defaults to `qwen3-vl-plus` |
 | `SN_AI_PROVIDER` | Optional display label |
 
 After deployment, obtain the HTTP function's HTTPS URL from CloudBase and enter that URL plus the `SN_AI_TOKEN` into the page's advanced AI settings. The browser token and model API key are different secrets. Never use the model API key as the browser token.

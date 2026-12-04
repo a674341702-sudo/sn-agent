@@ -28,10 +28,12 @@ def consume_provider_call(slot: str):
             "code": "remote_provider_calls_disabled",
             "message": "远程供应商调用默认关闭；管理员需明确启用并设置每日调用上限。",
         })
+    limit_name = "SN_PROVIDER_STATUS_DAILY_CALL_LIMIT" if slot in {"image_to_video_status", "image_to_video_result"} else "SN_PROVIDER_DAILY_CALL_LIMIT"
+    default_limit = "1000" if limit_name == "SN_PROVIDER_STATUS_DAILY_CALL_LIMIT" else "0"
     try:
-        daily_limit = max(0, int(os.getenv("SN_PROVIDER_DAILY_CALL_LIMIT", "0")))
+        daily_limit = max(0, int(os.getenv(limit_name, default_limit)))
     except ValueError as exc:
-        raise HTTPException(status_code=503, detail="SN_PROVIDER_DAILY_CALL_LIMIT 必须是非负整数") from exc
+        raise HTTPException(status_code=503, detail=limit_name + " 必须是非负整数") from exc
     if daily_limit < 1:
         raise HTTPException(status_code=403, detail={
             "code": "remote_provider_daily_limit_missing",

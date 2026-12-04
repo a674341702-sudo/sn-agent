@@ -55,6 +55,7 @@ assert.match(workflow, /voiceTrack.muted \|\| !voiceTrack.visible/);
 assert.match(workflow, /\[小智配音验收\] 已加入时间线/);
 assert.match(exportWorker, /\[小智音轨验收\] 解码完成/);
 assert.match(exportWorker, /sourceRms < 0\.00005/);
+assert.match(exportWorker, /旁白\|中文人声/, 'SN 导演生成的“普通话导演旁白”必须被导出引擎识别为人声并执行非静音验收');
 assert.match(exportWorker, /配音音轨已加入时间线，但解码后接近静音/);
 assert.match(workflow, /let voiceFile = \$\('xzw-voice'\)\.files\?\.\[0\] \|\| pendingVoiceFile/);
 assert.match(workflow, /voiceFile = createMerchantVoiceFile\(audioBlob\)/);

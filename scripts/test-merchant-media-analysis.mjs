@@ -8,6 +8,7 @@ const files = [
 let captured;
 const result = await analyzeMerchantMedia(files, {
   config: { mediaAnalysisEndpoint: 'https://vision.example.com' },
+  industry: '酒店民宿',
   fetchImpl: async (url, options) => {
     captured = { url, options };
     return {
@@ -28,6 +29,7 @@ assert.equal(captured.options.credentials, 'omit');
 assert.equal(captured.options.cache, 'no-store');
 assert.equal(captured.options.headers['Content-Type'], undefined, 'browser must set multipart boundary');
 assert.equal(captured.options.body.getAll('files').length, 2);
+assert.equal(captured.options.body.get('industry'), '酒店民宿');
 assert.deepEqual(result.map(item => item.asset_index), [0, 1]);
 assert.equal(result[0].role, '房间全景');
 assert.equal(result[0].focus_x, 0.63);

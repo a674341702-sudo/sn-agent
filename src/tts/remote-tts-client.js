@@ -62,7 +62,11 @@ async function readError(response) {
 }
 
 export async function getRemoteTtsVoiceCatalog({ signal } = {}) {
-  if (isAndroidSystemTtsAvailable()) {\n    const status = await getAndroidSystemTtsStatus();\n    if (!status.available) return [];\n    return [{ id: 'android_system_zh', name: status.voiceName || '手机中文语音', gender: '', style: status.offline ? '手机本地离线语音' : '手机系统在线语音' }];\n  }
+  if (isAndroidSystemTtsAvailable()) {
+    const status = await getAndroidSystemTtsStatus();
+    if (!status.available) return [];
+    return [{ id: 'android_system_zh', name: status.voiceName || '手机中文语音', gender: '', style: status.offline ? '手机本地离线语音' : '手机系统在线语音' }];
+  }
   const endpoint = getRemoteTtsEndpoint();
   if (!endpoint) return [];
   const payload = await fetchWithTimeout(endpoint + '/v1/voices', { method: 'GET', signal, cache: 'no-store' }, 45000, '中文配音音色目录连接或下载超时（45秒），请检查网络或服务状态', async response => {
@@ -83,7 +87,10 @@ export async function getRemoteTtsVoiceCatalog({ signal } = {}) {
 }
 
 export async function checkRemoteTtsHealth({ signal } = {}) {
-  if (isAndroidSystemTtsAvailable()) {\n    const status = await getAndroidSystemTtsStatus();\n    return { configured: true, ready: status.available === true, engine: status.engine || 'Android 系统中文语音', error: status.error || '', offline: status.offline === true, voiceName: status.voiceName || '' };\n  }
+  if (isAndroidSystemTtsAvailable()) {
+    const status = await getAndroidSystemTtsStatus();
+    return { configured: true, ready: status.available === true, engine: status.engine || 'Android 系统中文语音', error: status.error || '', offline: status.offline === true, voiceName: status.voiceName || '' };
+  }
   const endpoint = getRemoteTtsEndpoint();
   if (!endpoint) return { configured: false, ready: false };
   const payload = await fetchWithTimeout(endpoint + '/health', { method: 'GET', signal, cache: 'no-store' }, 60000, '中文配音服务启动、连接或响应超过60秒，请检查网络或服务状态', async response => {

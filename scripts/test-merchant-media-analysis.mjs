@@ -23,7 +23,7 @@ const result = await analyzeMerchantMedia(files, {
     };
   }
 });
-assert.equal(captured.url, 'https://vision.example.com/v1/media/analyze');
+assert.equal(captured.url, 'https://vision.example.com/v1/media/vision');
 assert.equal(captured.options.credentials, 'omit');
 assert.equal(captured.options.cache, 'no-store');
 assert.equal(captured.options.headers['Content-Type'], undefined, 'browser must set multipart boundary');

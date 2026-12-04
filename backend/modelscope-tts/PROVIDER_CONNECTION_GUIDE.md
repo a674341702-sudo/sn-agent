@@ -30,6 +30,12 @@ SN 的服务端统一网关已提供标准入口。后续接入 API 时，只需
 - 配乐必须返回音频，并带 X-Music-License 与 X-Music-Commercial-Use: true，否则 SN 拒绝导入。
 - 图生视频供应商必须提供任务创建、状态查询和结果下载流程。供应商字段不兼容时，需要单独写映射器；不能只填 Key 就假定已兼容。
 
+## 供应商字段映射
+- TTS：SN使用固定音色ID（xiaozhi_zh_f_warm等）；通过 SN_TTS_VOICE_MAP 将这些ID映射到供应商音色ID，例如 {"xiaozhi_zh_f_warm":"zh-CN-XiaoxiaoNeural"}。
+- 视觉/导演：使用 OpenAI 兼容 Chat Completions 多模态协议；视觉模型需支持 image_url data URL。
+- 配乐：需返回原始音频，或JSON字段 audio_base64 / b64_audio / audio（Base64），并提供明确可商用授权信息。
+- 图生视频：创建任务必须返回 job_id、id 或 task_id；状态接口返回 status/state/task_status；结果接口返回 MP4。
+
 ## 当前状态
 - SN后端统一代理路由和前端适配客户端已加入。
 - 未填写的供应商返回 503，不会尝试调用，也不会产生费用。

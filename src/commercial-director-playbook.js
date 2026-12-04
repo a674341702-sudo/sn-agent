@@ -5,7 +5,9 @@
  * This is a prompt contract for the existing SN director, not a replacement
  * editor or a claim that still photos become real camera footage.
  */
-export const COMMERCIAL_DIRECTOR_STANDARD_VERSION = '2026.12';
+import { buildViralCommercialDirection } from './viral-commercial-direction.js';
+
+export const COMMERCIAL_DIRECTOR_STANDARD_VERSION = '2026.12.1';
 
 const INDUSTRY_DIRECTION = {
   '餐饮探店': '先建立门店真实位置感，再用招牌菜/饮品作为欲望镜头，补充制作或上桌细节，最后回到门头或真实到店信息。食物镜头强调色泽、热气、质地和摆盘；不得虚构食材、口味、销量。',
@@ -30,6 +32,7 @@ export function buildCommercialDirectorBrief({
   const notes = String(referenceNotes || '').trim().slice(0, 3000);
   return [
     '【SN商业宣传片导演标准 v' + COMMERCIAL_DIRECTOR_STANDARD_VERSION + '】',
+    buildViralCommercialDirection({ industry, duration: seconds, ratio: format }),
     '最终交付必须像一条有明确创意、镜头设计和声音节奏的商业宣传片，不得做成照片轮播、模板字幕堆叠或全片同一种推拉。',
     '目标平台：抖音/视频号/小红书竖屏优先；画幅：' + format + '；总时长：' + seconds + '秒。',
     '第一帧必须直接给出视觉钩子：使用最有吸引力且真实的门店/产品画面，不要先放大Logo、黑场或片头标题卡。前1–2秒建立“这是什么/为什么值得看”。',

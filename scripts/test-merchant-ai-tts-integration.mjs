@@ -76,6 +76,12 @@ assert.match(music, /scheduleBass/);
 assert.doesNotMatch(music, /schedulePluck/, 'default merchant music must not schedule short electronic pluck tones');
 
 
+assert.match(snMain, /from '\.\/vision\/merchant-media-client\.js'/, 'SN director must load the merchant visual analysis client');
+assert.match(snMain, /analyzeMerchantMedia\(selectedFiles, \{ industry \}\)/, 'SN production must send merchant media to the vision endpoint');
+assert.match(snMain, /visualAnalysis\s*\n\s*\}\);/, 'SN production must pass visual analysis into the director bridge');
+assert.match(snMain, /from '\.\/music\/remote-music-client\.js'/, 'SN director must load the remote licensed music client');
+assert.match(snMain, /generateMerchantMusic\(\{[\s\S]*?commercial宣传片配乐|generateMerchantMusic\(\{[\s\S]*?industry, durationSeconds: actualDuration/, 'SN production must try the configured remote music provider');
+assert.match(snMain, /if \(!musicFile\)\s*\{[\s\S]*?createDefaultMusicFile/, 'SN production must retain the local original music fallback');
 assert.match(snMain, /from '\.\/tts\/remote-tts-client\.js'/,
   'SN director must use the existing verified Mandarin TTS client');
 assert.match(snMain, /await checkRemoteTtsHealth\(\)/,

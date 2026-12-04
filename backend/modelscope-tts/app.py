@@ -293,8 +293,27 @@ async def image_generate(payload: dict):
 
 
 @app.post("/v1/images/upscale")
-async def image_upscale(file: UploadFile = File(...), scale: str = "2"):
-    return await proxy_upload("upscale", file, {"scale": scale}, timeout=240.0)
+async def image_upscale(file: UploadFile = File(...), scale: str = Form("2")):
+    content_type = (file.content_type or "").lower()
+    if content_type not in {"image/jpeg", "image/png", "image/webp"}:
+        raise HTTPException(status_code=415, detail="图片增强只接受 JPG、PNG 或 WebP 图片")
+    if scale not in {"2", "4"}:
+        raise HTTPException(status_code=400, detail="图片增强倍率只支持2倍或4倍")
+    raw = await file.read()
+    if not raw or len(raw) > 20 * 1024 * 1024:
+        raise HTTPException(status_code=413 if raw else 400, detail="图片为空或超过20MB，请先压缩")
+    await file.seek(0)
+    response = await proxy_upload("upscale", file, {"scale": scale}, timeout=240.0)
+    result_type = (response.media_type or "").lower().split(";")[0]
+    data = response.body
+    valid = (
+        (result_type == "image/jpeg" and data.startswith(b"\\xff\\xd8\\xff")) or
+        (result_type == "image/png" and data.startswith(b"\\x89PNG\\r\\n\\x1a\\n")) or
+        (result_type == "image/webp" and len(data) >= 12 and data[:4] == b"RIFF" and data[8:12] == b"WEBP")
+    )
+    if not valid or len(data) < 128 or len(data) > 40 * 1024 * 1024:
+        raise HTTPException(status_code=502, detail="图片增强服务未返回有效图片文件")
+    return response
 
 
 @app.post("/v1/audio/transcriptions")

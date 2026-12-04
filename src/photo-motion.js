@@ -32,6 +32,16 @@ export function getPhotoMotionKeyframes(index, width, height, startTime, duratio
     return { ...keyframes, x: shift(keyframes.x, offsetX), y: shift(keyframes.y, offsetY) };
   };
 
+  const requestedShotSize = ['wide', 'medium', 'close_up', 'detail'].includes(shotSize) ? shotSize : 'medium';
+  const applyShotSize = keyframes => {
+    // Make the director's shot-size choice visible even when a camera path is explicit.
+    const multiplier = ({ wide: 1, medium: 1.015, close_up: 1.035, detail: 1.055 })[requestedShotSize];
+    return {
+      ...keyframes,
+      scale: keyframes.scale.map(frame => ({ ...frame, value: Math.min(1.24, frame.value * multiplier) }))
+    };
+  };
+
   const requestedMotion = String(motion || '').trim();
   const motionProfiles = {
     push_in: { scale: [1.045, 1.13], x: [0, 0], y: [0, 0] },
@@ -51,19 +61,19 @@ export function getPhotoMotionKeyframes(index, width, height, startTime, duratio
   };
   const cinematicProfile = cinematicProfiles[requestedMotion];
   if (cinematicProfile) {
-    return applyFocus({
+    return applyFocus(applyShotSize({
       scale: cinematic(...cinematicProfile.scale),
       x: cinematicProfile.x.every(value => value === 0) ? pair(0, 0) : cinematic(...cinematicProfile.x.map(value => value * frameWidth)),
       y: cinematicProfile.y.every(value => value === 0) ? pair(0, 0) : cinematic(...cinematicProfile.y.map(value => value * frameHeight))
-    });
+    }));
   }
   const profile = motionProfiles[requestedMotion];
   if (profile) {
-    return applyFocus({
+    return applyFocus(applyShotSize({
       scale: pair(...profile.scale),
       x: pair(profile.x[0] * frameWidth, profile.x[1] * frameWidth),
       y: pair(profile.y[0] * frameHeight, profile.y[1] * frameHeight)
-    });
+    }));
   }
 
   const shotRole = String(role || '');

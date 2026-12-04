@@ -25,6 +25,10 @@ assert.ok(worker.includes("args.push('-i', 'audio.wav')"),
   '混音 WAV 必须作为 MP4 的输入音轨');
 assert.ok(worker.includes("args.push('-c:a', 'aac'"),
   '最终 MP4 必须把混音编码为 AAC 音轨');
+assert.ok(worker.includes('hasActiveTimelineAudio(composition)'),
+  '若时间线上有可听音轨但没有成功混音，Mediabunny 与 FFmpeg 都必须拒绝静默导出');
+assert.ok(worker.includes('时间线上存在配音或背景音乐，但解码后没有有效混音数据'),
+  'FFmpeg 兼容引擎必须在混音为空时阻止静音 MP4');
 assert.ok(worker.includes('inspectAudioBufferSignal(mixed)'),
   '编码前必须检查混音信号，拒绝静音或无效采样');
 const audioInputIndex = worker.indexOf("args.push('-i', 'audio.wav')");

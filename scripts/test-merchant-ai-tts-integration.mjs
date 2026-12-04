@@ -91,6 +91,8 @@ assert.match(snMain, /lastVisualClip\.duration \+= extra/,
 assert.match(snMain, /narrationAdded \? '已加入中文人声、'/,
   'SN director must report whether the narration track was actually added');
 assert.match(snMain, /中文AI旁白暂时不可用，先继续生成画面、字幕和配乐/,
-  'TTS outage must not block otherwise valid MP4 export');
+  'TTS outage must not block otherwise valid MP4 export when local music exists');
+assert.match(snMain, /if \(!hasDirectorAudioTrack\)[\s\S]*?已停止导出，避免生成无声 MP4/,
+  '导演流程未能加入任何音轨时必须阻止静音成片');
 
 console.log('商家工作流六种已验证在线中文人声与自动配乐接入契约测试通过');

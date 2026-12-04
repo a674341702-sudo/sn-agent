@@ -13,6 +13,39 @@ import { cleanupFailedMediaElement } from './media-element-cleanup.js';
 
 // Mobile browsers can occasionally leave media metadata loading unresolved.
 // Bound the wait so the workflow can show a useful error instead of hanging forever.
+function readImageFileAsDataUrl(file, timeoutMs = 15000) {
+  return new Promise((resolve, reject) => {
+    if (typeof FileReader !== 'function') {
+      reject(new Error('当前手机浏览器不支持备用照片读取方式'));
+      return;
+    }
+    const reader = new FileReader();
+    let settled = false;
+    const timer = setTimeout(() => finish(new Error('备用照片读取超时')), timeoutMs);
+    const finish = (error, value) => {
+      if (settled) return;
+      settled = true;
+      clearTimeout(timer);
+      reader.onload = null;
+      reader.onerror = null;
+      reader.onabort = null;
+      if (error) reject(error);
+      else resolve(value);
+    };
+    reader.onload = () => {
+      const value = typeof reader.result === 'string' ? reader.result : '';
+      if (!value.startsWith('data:image/')) {
+        finish(new Error('照片备用读取结果无效'));
+        return;
+      }
+      finish(null, value);
+    };
+    reader.onerror = () => finish(reader.error || new Error('照片文件读取失败'));
+    reader.onabort = () => finish(new Error('照片文件读取已取消'));
+    try { reader.readAsDataURL(file); } catch (error) { finish(error); }
+  });
+}
+
 function waitForMediaReady(element, readyCheck, readyEvent, timeoutMs = 15000) {
   if (readyCheck()) return Promise.resolve(true);
   return new Promise((resolve) => {
@@ -257,23 +290,44 @@ export class MediaManager {
 
     const objectUrl = URL.createObjectURL(file);
     const img = new Image();
-    // Register load/error listeners before assigning src. On fast mobile devices,
-    // a cached image can finish (or fail) before listeners added afterward observe it.
+    // Android WebView's Photo Picker can hand the app a valid File while the
+    // object-URL image decoder occasionally stalls. Try the lightweight blob URL
+    // first, then read the same file as a data URL before declaring the asset bad.
     const imageReadyPromise = waitForMediaReady(
       img,
       () => img.complete && img.naturalWidth > 0,
       'load',
-      isMobileMediaDevice() ? 60000 : 20000
+      isMobileMediaDevice() ? 18000 : 20000
     );
     img.src = objectUrl;
-    const imageReady = await imageReadyPromise;
+    let imageSource = objectUrl;
+    let imageReady = await imageReadyPromise;
+    if (!imageReady && this.importGeneration.isCurrent(generation)) {
+      try {
+        const dataUrl = await readImageFileAsDataUrl(file);
+        const fallbackReadyPromise = waitForMediaReady(
+          img,
+          () => img.complete && img.naturalWidth > 0,
+          'load',
+          30000
+        );
+        img.src = dataUrl;
+        imageReady = await fallbackReadyPromise;
+        if (imageReady) {
+          imageSource = dataUrl;
+          URL.revokeObjectURL(objectUrl);
+        }
+      } catch (fallbackError) {
+        console.warn('[SN素材] Android 图片备用读取失败：', file?.name, fallbackError);
+      }
+    }
     if (!this.importGeneration.isCurrent(generation)) {
       cleanupFailedMediaElement(img, objectUrl, 'image');
       return null;
     }
     if (!imageReady) {
       cleanupFailedMediaElement(img, objectUrl, 'image');
-      const message = '照片读取失败或等待超时：' + file.name + '。请尝试单独上传这张照片；如果单独上传也失败，请将照片另存为 JPG 后重试。';
+      const message = '照片读取失败：' + file.name + '。系统已尝试备用读取仍未成功，请检查照片是否损坏或改用 JPG。';
       showToast(message, 'error');
       throw new Error(message);
     }
@@ -310,7 +364,7 @@ export class MediaManager {
       type: 'image',
       name: file.name,
       file: file,
-      src: objectUrl,
+      src: imageSource,
       element: img,
       startTime,
       duration: 5,
@@ -321,7 +375,7 @@ export class MediaManager {
       opacity: 1
     });
 
-    if (this.onMediaUrlRegistered) this.onMediaUrlRegistered(clip.id, objectUrl);
+    if (imageSource === objectUrl && this.onMediaUrlRegistered) this.onMediaUrlRegistered(clip.id, objectUrl);
     showToast(`已添加图片： ${file.name}`, 'success');
     if (this.onCompositionChanged) this.onCompositionChanged();
     return clip;

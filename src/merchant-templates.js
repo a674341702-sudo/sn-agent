@@ -64,7 +64,7 @@ export const MERCHANT_SHOT_TEMPLATES = {
 };
 
 const FALLBACK_STORY_BEATS = ['hook', 'reveal', 'setup', 'detail', 'proof', 'experience', 'detail', 'atmosphere', 'trust', 'cta'];
-const FALLBACK_SHOT_SIZES = ['wide', 'close_up', 'medium', 'detail', 'close_up', 'medium', 'detail', 'wide', 'medium', 'wide'];
+const FALLBACK_SHOT_SIZES = ['wide', 'close_up', 'medium', 'detail', 'close_up', 'wide', 'detail', 'wide', 'medium', 'wide'];
 const FALLBACK_CAMERA_MOTIONS = [
   'cinematic_push_in',
   'reveal_left_to_right',

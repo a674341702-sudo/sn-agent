@@ -404,6 +404,17 @@ async def capabilities():
         "image_to_video_reason": wan_status["reason"],
         "image_to_video_vram_gb": wan_status["vram_gb"],
         "music_generation": False,
+        "provider_slots": {
+            "director_llm": provider_status(configured, provider, settings.get("model") if settings else None, "模型未配置"),
+            "media_vision": provider_status(configured, provider, settings.get("model") if settings else None, "视觉模型未配置"),
+            "video_vision": provider_status(configured, provider, settings.get("model") if settings else None, "视频视觉模型未配置"),
+            "image_to_video": provider_status(wan_enabled, "wan2.2-ti2v-5b" if wan_enabled else None, "TI2V-5B" if wan_enabled else None, wan_status["reason"]),
+            "tts": provider_status(False, reason="TTS 适配器尚未接入"),
+            "music": provider_status(False, reason="商用授权配乐供应商尚未接入"),
+            "image_generation": provider_status(False, reason="图片生成适配器尚未接入"),
+            "asr": provider_status(False, reason="ASR 适配器尚未接入"),
+            "image_upscale": provider_status(False, reason="图片增强适配器尚未接入"),
+        },
         "model_provider": provider,
         "model_name": settings.get("model") if settings else None,
         "billing_mode": billing_mode,
@@ -412,6 +423,97 @@ async def capabilities():
     }
 
 
+
+
+def safe_model_settings():
+    """Return provider readiness without exposing credentials or breaking status endpoints."""
+    try:
+        return model_settings()
+    except HTTPException:
+        return None
+
+
+def provider_status(configured, provider=None, model=None, reason=None):
+    return {
+        "configured": bool(configured),
+        "available": bool(configured),
+        "status": "configured" if configured else "not_configured",
+        "provider": provider if configured else None,
+        "model": model if configured else None,
+        "reason": reason if not configured else None,
+    }
+
+
+@app.get("/v1/providers")
+async def providers():
+    settings = safe_model_settings()
+    model_ready = settings is not None
+    wan = wan_i2v_readiness()
+    return {
+        "success": True,
+        "providers": {
+            "director_llm": provider_status(model_ready, settings.get("provider") if settings else None, settings.get("model") if settings else None, "模型未配置或付费调用未明确启用"),
+            "media_vision": provider_status(model_ready, settings.get("provider") if settings else None, settings.get("model") if settings else None, "视觉模型未配置"),
+            "video_vision": provider_status(model_ready, settings.get("provider") if settings else None, settings.get("model") if settings else None, "视频视觉模型未配置"),
+            "tts": provider_status(False, reason="当前统一网关尚未接入可验证的 TTS 适配器"),
+            "music": provider_status(False, reason="当前没有已验证且明确商用授权的配乐供应商"),
+            "image_to_video": provider_status(wan["available"], "wan2.2-ti2v-5b" if wan["available"] else None, "TI2V-5B" if wan["available"] else None, wan["reason"]),
+            "image_generation": provider_status(False, reason="图片生成适配器尚未接入"),
+            "asr": provider_status(False, reason="语音识别适配器尚未接入"),
+            "image_upscale": provider_status(False, reason="图片增强适配器尚未接入"),
+        },
+        "billing": {
+            "paid_remote_calls_enabled": bool(settings and settings.get("provider") == "pai-token"),
+            "automatic_paid_fallback": False,
+        },
+    }
+
+
+@app.get("/v1/voices")
+async def voices():
+    return {
+        "success": True,
+        "configured": False,
+        "voices": [],
+        "message": "统一网关尚未接入可验证的中文语音合成供应商；请使用已验证的本机/系统语音能力。",
+    }
+
+
+def capability_not_configured(code, message):
+    raise HTTPException(status_code=501, detail={"code": code, "message": message})
+
+
+@app.post("/v1/tts")
+async def synthesize_speech_not_configured():
+    capability_not_configured("tts_provider_not_configured", "统一网关尚未接入可验证的中文 TTS 适配器；不会伪造音频或自动调用收费服务。")
+
+
+@app.get("/v1/video/jobs/{job_id}")
+async def image_to_video_job_not_configured(job_id: str):
+    capability_not_configured("video_job_not_supported", "当前图生视频引擎为同步 MP4 返回模式，不创建云端异步任务。")
+
+
+@app.get("/v1/video/jobs/{job_id}/result")
+async def image_to_video_result_not_configured(job_id: str):
+    capability_not_configured("video_job_result_not_supported", "当前图生视频引擎为同步 MP4 返回模式，没有异步任务结果可下载。")
+
+
+@app.post("/v1/images/generate")
+async def image_generation_not_configured():
+    capability_not_configured("image_generation_not_configured", "图片生成供应商尚未接入；为避免生成虚构商家素材，当前不提供此能力。")
+
+
+@app.post("/v1/audio/transcriptions")
+async def audio_transcription_not_configured():
+    capability_not_configured("asr_not_configured", "语音识别供应商尚未接入。")
+
+
+@app.post("/v1/images/upscale")
+async def image_upscale_not_configured():
+    capability_not_configured("image_upscale_not_configured", "图片增强供应商尚未接入。")
+
+
+@app.post("/v1/director/generate")
 @app.post("/v1/production/plan")
 async def production_plan(request: ProductionRequest):
     brief = request.brief
@@ -499,6 +601,7 @@ async def production_plan(request: ProductionRequest):
     }
 
 
+@app.post("/v1/media/vision")
 @app.post("/v1/media/analyze")
 async def analyze_media(files: list[UploadFile] = File(...)):
     if not files or len(files) > MAX_MEDIA_FILES:
@@ -568,6 +671,7 @@ async def analyze_media(files: list[UploadFile] = File(...)):
     return {"success": True, "assets": output}
 
 
+@app.post("/v1/video/vision")
 @app.post("/v1/video/analyze")
 async def analyze_video(
     keyframes: list[UploadFile] = File(...),

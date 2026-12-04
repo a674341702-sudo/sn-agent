@@ -17,6 +17,10 @@ assert.match(worker, /5 \* 60 \* 1000/);
 assert.match(css, /\.export-download-fallback\s*\{/);
 assert.match(css, /env\(safe-area-inset-bottom\)/);
 console.log('Mobile export download fallback tests passed.');
+assert.match(main, /Number\(saved\.bytes\) !== blob\.size/);
+assert.match(main, /视频已保存到手机相册：SN智能体相册/);
+assert.doesNotMatch(main, /document\.body\.classList\.remove\('home-mode'\)/, 'automatic video creation must not reveal the legacy editor after export');
+
 
 assert.match(main, /let exportDownloadFallbackTimer = null/);
 assert.match(main, /downloadFallback\.onclick = event =>/);

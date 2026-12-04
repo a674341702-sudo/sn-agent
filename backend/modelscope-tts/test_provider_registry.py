@@ -39,6 +39,25 @@ class ProviderRegistryTests(unittest.TestCase):
         self.assertIn("X-Music-License", cors.kwargs["expose_headers"])
         self.assertIn("X-Music-Commercial-Use", cors.kwargs["expose_headers"])
 
+
+    def test_remote_tts_uses_provider_voice_mapping(self):
+        from unittest.mock import patch
+        from fastapi.responses import Response
+        values = {
+            "SN_TTS_PROVIDER": "example",
+            "SN_TTS_BASE_URL": "https://tts.example.test",
+            "SN_TTS_API_KEY": "secret",
+            "SN_TTS_MODEL": "speech-model",
+            "SN_TTS_VOICE_MAP": '{"xiaozhi_zh_f_warm":"voice-zh-f-01"}',
+        }
+        with patch.dict("os.environ", values, clear=False), patch.object(
+            service, "proxy_json_sync", return_value=Response(content=b"RIFF", media_type="audio/wav")
+        ) as proxy:
+            response = self.client.post("/v1/tts", json={"text": "你好", "voice": "xiaozhi_zh_f_warm"})
+        self.assertEqual(response.status_code, 200)
+        self.assertEqual(proxy.call_args.args[0], "tts")
+        self.assertEqual(proxy.call_args.args[1]["voice"], "voice-zh-f-01")
+
     def test_all_required_provider_slots_exist(self):
         result = get_provider_registry({})
         self.assertEqual(

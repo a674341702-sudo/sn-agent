@@ -6,7 +6,7 @@ SN智能体参考以下公开项目的产品工作流与技术设计：
 - Pixelle-Video — https://github.com/ATH-MaaS/Pixelle-Video — Apache License 2.0.
 - 小智视频完整制作引擎（用户维护仓库）— https://github.com/a674341702-sudo/xiaozhi-video-studio — migrated into SN in this branch. Its README identifies the upstream Viz project (https://github.com/zrnge/viz) and states that the editor follows the upstream MIT License. Preserve the upstream MIT copyright and license notices when redistributing the imported code.
 
-SN now includes the full editor source, production modules, tests, public runtime files and backend modules from the user-maintained Xiaozhi video repository. The 32 MB FFmpeg WASM binary is regenerated from the npm dependency during build, rather than copied as a Git blob. Existing SN-only CloudBase AI/TTS backend directories and docs are retained. Any separately sourced music, models, fonts or other assets remain subject to their own licenses and attribution terms.
+SN now includes the full editor source, production modules, tests, public runtime files and backend modules from the user-maintained Xiaozhi video repository. The 32 MB FFmpeg WASM binary is regenerated from the npm dependency during build, rather than copied as a Git blob. The SN-only CloudBase AI director backend and docs are retained; the duplicate Tencent Cloud TTS adapter was retired in favor of the imported ModelScope/Edge TTS interface. Any separately sourced music, models, fonts or other assets remain subject to their own licenses and attribution terms.
 
 
 ## CC0 background music

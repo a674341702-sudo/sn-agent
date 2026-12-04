@@ -11,7 +11,7 @@ SN 采用“AI 导演 + 完整制作引擎”的结构，不再重复开发已�
 
 ## SN 独有部分
 
-SN 原有 `backend/cloudbase-ai`、`backend/cloudbase-tts`、部署工作流、AI 栈决策、国内部署说明和测试继续保留。两套服务并存，前端按已配置的端点调用；未部署的服务不会显示为可用。
+SN 原有 `backend/cloudbase-ai`、部署工作流、AI 栈决策、国内部署说明和测试继续保留。重复的 `backend/cloudbase-tts` 腾讯云 TTS 适配器已移除，前端恢复使用小智视频原有 ModelScope/Edge TTS 接口。
 
 ## 模块职责
 

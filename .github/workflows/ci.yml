@@ -25,5 +25,3 @@ jobs:
         run: node tests/check_ai_backend.js
       - name: Check AI CloudBase deployment wiring
         run: python3 tests/check_ai_deploy.py
-      - name: Check TTS backend
-        run: node tests/check_tts_backend.js

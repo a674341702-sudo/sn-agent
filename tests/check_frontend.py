@@ -80,8 +80,6 @@ for index, script in enumerate(scripts, start=1):
 for path in [
     "backend/cloudbase-ai/index.js",
     "backend/cloudbase-ai/server.js",
-    "backend/cloudbase-tts/index.js",
-    "backend/cloudbase-tts/server.js",
     "backend/modelscope-tts/app.py"
 ]:
     assert Path(path).exists(), f"backend file missing: {path}"
@@ -89,8 +87,6 @@ for path in [
 for path in [
     "backend/cloudbase-ai/index.js",
     "backend/cloudbase-ai/server.js",
-    "backend/cloudbase-tts/index.js",
-    "backend/cloudbase-tts/server.js"
 ]:
     result = subprocess.run(["node", "--check", path], capture_output=True, text=True)
     assert result.returncode == 0, f"{path} syntax error:\n{result.stderr}"

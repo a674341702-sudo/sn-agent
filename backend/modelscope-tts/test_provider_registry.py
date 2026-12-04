@@ -51,7 +51,7 @@ class ProviderRegistryTests(unittest.TestCase):
         slot = result["providers"]["image_to_video"]
         self.assertTrue(slot["configured"])
         self.assertTrue(slot["api_key_configured"])
-        self.assertEqual(slot["status"], "configured_adapter_pending")
+        self.assertEqual(slot["status"], "configured_adapter_ready_unverified")
 
     def test_capabilities_do_not_claim_unimplemented_video_generation(self):
         result = get_capabilities({}, tts_ready=True)

@@ -4,6 +4,30 @@ const MAX_FILES = 12;
 const MAX_FILE_BYTES = 40 * 1024 * 1024;
 const MAX_TOTAL_BYTES = 120 * 1024 * 1024;
 
+async function prepareVisionUpload(file) {
+  if (!String(file?.type || '').startsWith('image/') || file.size <= 6 * 1024 * 1024 ||
+      typeof createImageBitmap !== 'function' || typeof document === 'undefined') return file;
+  let bitmap;
+  try {
+    bitmap = await createImageBitmap(file);
+    const scale = Math.min(1, 1600 / Math.max(bitmap.width, bitmap.height));
+    const canvas = document.createElement('canvas');
+    canvas.width = Math.max(1, Math.round(bitmap.width * scale));
+    canvas.height = Math.max(1, Math.round(bitmap.height * scale));
+    const context = canvas.getContext('2d', { alpha: false });
+    if (!context) return file;
+    context.drawImage(bitmap, 0, 0, canvas.width, canvas.height);
+    const blob = await new Promise(resolve => canvas.toBlob(resolve, 'image/jpeg', 0.82));
+    if (!blob || !blob.size || blob.size >= file.size) return file;
+    const safeName = String(file.name || 'merchant-image').replace(/\\.[^.]+$/, '') + '.jpg';
+    return new File([blob], safeName, { type: 'image/jpeg', lastModified: 0 });
+  } catch {
+    return file;
+  } finally {
+    bitmap?.close?.();
+  }
+}
+
 function cleanText(value, maxLength = 240) {
   return typeof value === 'string' ? value.trim().slice(0, maxLength) : '';
 }
@@ -30,9 +54,10 @@ export async function analyzeMerchantMedia(files, {
   }
   if (totalBytes > MAX_TOTAL_BYTES) throw new Error('本次素材总大小超过120MB，请分批处理');
 
+  const uploadMedia = await Promise.all(media.map(prepareVisionUpload));
   const form = new FormData();
   form.append('industry', cleanText(industry, 40));
-  media.forEach((file, index) => form.append('files', file, file.name || ('merchant-media-' + index)));
+  uploadMedia.forEach((file, index) => form.append('files', file, file.name || ('merchant-media-' + index)));
   const response = await fetchImpl(endpoint, {
     method: 'POST',
     headers: { Accept: 'application/json' },

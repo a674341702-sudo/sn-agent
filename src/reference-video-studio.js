@@ -154,6 +154,7 @@ export function initReferenceVideoStudio(workflowModal) {
 
   $('xzw-reference-analyze').addEventListener('click', async () => {
     const button = $('xzw-reference-analyze');
+    const referenceFile = fileInput.files?.[0];
     button.disabled = true;
     clearFrames();
     plan.textContent = '正在提取参考画面的样本……';
@@ -194,7 +195,7 @@ export function initReferenceVideoStudio(workflowModal) {
       plan.textContent = '已提取 ' + frameUrls.length + ' 张样本画面，正在尝试 AI 分析镜头结构……';
       const [analysisResult, cutResult] = await Promise.allSettled([
         analyzeReferenceVideoKeyframes(analysisFrames, analysisTimes, duration),
-        analyzeReferenceVideoCuts(file)
+        analyzeReferenceVideoCuts(referenceFile)
       ]);
       const analysis = analysisResult.status === 'fulfilled' ? analysisResult.value : null;
       const cuts = cutResult.status === 'fulfilled' ? cutResult.value : null;

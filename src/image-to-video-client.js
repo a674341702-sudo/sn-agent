@@ -15,9 +15,7 @@ function isImageBlob(file) {
 export async function getImageToVideoCapabilities({
   fetchImpl = globalThis.fetch,
   config,
-  signal,
-  pollIntervalMs = 4000,
-  maxWaitMs = 15 * 60 * 1000
+  signal
 } = {}) {
   const endpoint = getAiServiceUrl('capabilities', config);
   if (!endpoint) return { configured: false, available: false, engine: null };
@@ -64,7 +62,9 @@ export async function generateImageToVideoClip({
   capabilities,
   fetchImpl = globalThis.fetch,
   config,
-  signal
+  signal,
+  pollIntervalMs = 4000,
+  maxWaitMs = 15 * 60 * 1000
 } = {}) {
   if (enabled !== true) throw new Error('图片转视频尚未由用户明确启用');
   if (capabilities?.available !== true || capabilities?.engine !== 'wan2.2-ti2v-5b') {
@@ -87,7 +87,7 @@ export async function generateImageToVideoClip({
   form.append('orientation', orientation);
   const response = await fetchImpl(endpoint, {
     method: 'POST',
-    headers: { Accept: 'video/mp4' },
+    headers: { Accept: 'application/json, video/mp4' },
     body: form,
     signal,
     cache: 'no-store',

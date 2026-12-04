@@ -28,7 +28,8 @@ class ProviderRegistryTests(unittest.TestCase):
             })
             self.assertEqual(response.status_code, 200)
             self.assertEqual(response.headers.get("access-control-allow-origin"), origin)
-        exposed = response.headers.get("access-control-expose-headers", "")
+        actual = self.client.get("/v1/providers", headers={"Origin": "https://localhost"})
+        exposed = actual.headers.get("access-control-expose-headers", "")
         self.assertIn("X-Music-License", exposed)
         self.assertIn("X-Music-Commercial-Use", exposed)
 

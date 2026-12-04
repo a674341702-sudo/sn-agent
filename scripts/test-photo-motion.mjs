@@ -135,3 +135,13 @@ assert.equal(getShotTransitionDuration({
   nextMediaType: 'image'
 }), 0, 'video-to-image cuts should not add a dissolve by default');
 console.log('Merchant spatial shot continuity tests passed.');
+
+const directedWide = getPhotoMotionKeyframes(0, 1000, 1600, 0, 4, '空间展示', 'cinematic_push_in', null, 'wide');
+const directedMedium = getPhotoMotionKeyframes(0, 1000, 1600, 0, 4, '空间展示', 'cinematic_push_in', null, 'medium');
+const directedClose = getPhotoMotionKeyframes(0, 1000, 1600, 0, 4, '空间展示', 'cinematic_push_in', null, 'close_up');
+const directedDetail = getPhotoMotionKeyframes(0, 1000, 1600, 0, 4, '空间展示', 'cinematic_push_in', null, 'detail');
+assert.ok(directedWide.scale[0].value < directedMedium.scale[0].value);
+assert.ok(directedMedium.scale[0].value < directedClose.scale[0].value);
+assert.ok(directedClose.scale[0].value < directedDetail.scale[0].value);
+assert.ok(directedDetail.scale.every(frame => frame.value <= 1.24), 'shot-size framing must stay within the crop safety cap');
+console.log('Director shot-size framing tests passed.');

@@ -53,6 +53,19 @@ class ProviderRegistryTests(unittest.TestCase):
         self.assertTrue(slot["api_key_configured"])
         self.assertEqual(slot["status"], "configured_adapter_ready_unverified")
 
+
+    def test_configured_video_adapter_is_reported_but_unverified(self):
+        env = {
+            "SN_VIDEO_PROVIDER": "example",
+            "SN_VIDEO_BASE_URL": "https://video.example.test",
+            "SN_VIDEO_API_KEY": "secret",
+            "SN_VIDEO_MODEL": "video-model",
+        }
+        result = get_capabilities(env)
+        self.assertTrue(result["image_to_video"])
+        self.assertEqual(result["image_to_video_engine"], "example")
+        self.assertEqual(result["provider_slots"]["image_to_video"]["status"], "configured_adapter_ready_unverified")
+
     def test_capabilities_do_not_claim_unimplemented_video_generation(self):
         result = get_capabilities({}, tts_ready=True)
         self.assertTrue(result["tts"])

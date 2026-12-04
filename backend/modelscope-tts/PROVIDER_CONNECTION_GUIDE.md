@@ -6,6 +6,7 @@ SN 的服务端统一网关已提供标准入口。后续接入 API 时，只需
 |---|---|---|
 | AI导演/文案/分镜 | SN_DIRECTOR_* | POST /v1/director/generate |
 | 图片生成 | SN_IMAGE_* | POST /v1/images/generate |
+| 视觉理解（商家素材、参考视频关键帧） | SN_VISION_* | POST /v1/media/vision；POST /v1/video/vision |
 | 图生视频 | SN_VIDEO_* | POST /v1/video/generate；GET /v1/video/jobs/{job_id} |
 | 中文配音 | SN_TTS_* | POST /v1/tts（当前 Edge TTS 可继续作为默认引擎） |
 | 语音识别/字幕 | SN_ASR_* | POST /v1/audio/transcriptions |

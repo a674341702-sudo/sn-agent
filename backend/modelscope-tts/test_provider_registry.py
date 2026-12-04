@@ -65,6 +65,28 @@ class ProviderRegistryTests(unittest.TestCase):
         self.assertEqual(proxy.call_args.args[0], "tts")
         self.assertEqual(proxy.call_args.args[1]["voice"], "voice-zh-f-01")
 
+
+    def test_configured_unverified_tts_is_not_reported_ready_but_voices_remain_testable(self):
+        from unittest.mock import patch
+        values = {
+            "SN_TTS_PROVIDER": "example",
+            "SN_TTS_BASE_URL": "https://tts.example.test",
+            "SN_TTS_API_KEY": "secret",
+            "SN_TTS_MODEL": "speech-model",
+            "SN_PROVIDER_CALLS_ENABLED": "true",
+            "SN_PROVIDER_DAILY_CALL_LIMIT": "10",
+            "XIAOZHI_TTS_ENGINE": "edge",
+        }
+        with patch.dict("os.environ", values, clear=False):
+            health = self.client.get("/health").json()
+            voices = self.client.get("/v1/voices").json()
+        self.assertFalse(health["ready"])
+        self.assertFalse(health["provider_verified"])
+        self.assertEqual(health["status"], "configured_unverified")
+        self.assertFalse(voices["ready"])
+        self.assertEqual(len(voices["voices"]), 6)
+        self.assertEqual(voices["status"], "configured_unverified")
+
     def test_all_required_provider_slots_exist(self):
         result = get_provider_registry({})
         self.assertEqual(

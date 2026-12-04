@@ -16,6 +16,7 @@ from fastapi.middleware.cors import CORSMiddleware
 from fastapi.responses import Response
 from pydantic import BaseModel, Field
 from scenedetect import AdaptiveDetector, detect
+from provider_registry import get_capabilities, get_provider_registry
 
 try:
     import edge_tts
@@ -216,6 +217,20 @@ def health():
                 {"id": "hojo_zh_f_02", "name": "清晰女声", "gender": "female", "style": "清晰自然"},
             ],
             "error": _model_error}
+
+
+
+
+@app.get("/v1/providers")
+def list_provider_slots():
+    """Expose provider readiness only; never expose server credentials."""
+    return get_provider_registry()
+
+
+@app.get("/v1/capabilities")
+def capabilities():
+    """Report only capabilities that this service can actually execute."""
+    return get_capabilities(tts_ready=bool(health().get("ready")))
 
 
 @app.get("/v1/voices")

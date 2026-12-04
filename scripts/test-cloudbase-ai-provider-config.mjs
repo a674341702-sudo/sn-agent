@@ -11,6 +11,6 @@ assert.match(source, /creativeDirection \? creativeDirection \+ "\\n"/);
 assert.match(source, /modelConfigured: Boolean\(process\.env\.SN_DIRECTOR_API_KEY/);
 console.log('CloudBase director shared provider configuration tests passed.');
 
-assert.match(workflow, /SN_DIRECTOR_API_KEY: \\$\{\\{ secrets\\.SN_DIRECTOR_API_KEY \\}\\}/);
-assert.match(workflow, /process\\.env\\.SN_DIRECTOR_API_KEY \\|\\| process\\.env\\.SN_AI_API_KEY/);
-assert.match(workflow, /test -n "\\$SN_DIRECTOR_API_KEY" \\|\\| test -n "\\$SN_AI_API_KEY"/);
+assert.ok(workflow.includes("SN_DIRECTOR_API_KEY: ${{ secrets.SN_DIRECTOR_API_KEY }}"));
+assert.ok(workflow.includes("process.env.SN_DIRECTOR_API_KEY || process.env.SN_AI_API_KEY"));
+assert.ok(workflow.includes('test -n "$SN_DIRECTOR_API_KEY" || test -n "$SN_AI_API_KEY"'));

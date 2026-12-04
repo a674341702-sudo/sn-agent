@@ -21,9 +21,9 @@ PROVIDER_ENV = {
 }
 
 SLOT_ENV = {
-    "director_llm": ("SN_DIRECTOR_BASE_URL", "SN_DIRECTOR_API_KEY", "SN_DIRECTOR_MODEL", "SN_DIRECTOR_API_PATH", "/chat/completions"),
-    "image_generation": ("SN_IMAGE_BASE_URL", "SN_IMAGE_API_KEY", "SN_IMAGE_MODEL", "SN_IMAGE_API_PATH", "/images/generations"),
-    "vision_analysis": ("SN_VISION_BASE_URL", "SN_VISION_API_KEY", "SN_VISION_MODEL", "SN_VISION_API_PATH", "/chat/completions"),
+    "director_llm": ("SN_DIRECTOR_BASE_URL", "SN_DIRECTOR_API_KEY", "SN_DIRECTOR_MODEL", "SN_DIRECTOR_API_PATH", "/v1/chat/completions"),
+    "image_generation": ("SN_IMAGE_BASE_URL", "SN_IMAGE_API_KEY", "SN_IMAGE_MODEL", "SN_IMAGE_API_PATH", "/v1/images/generations"),
+    "vision_analysis": ("SN_VISION_BASE_URL", "SN_VISION_API_KEY", "SN_VISION_MODEL", "SN_VISION_API_PATH", "/v1/chat/completions"),
     "image_to_video": ("SN_VIDEO_BASE_URL", "SN_VIDEO_API_KEY", "SN_VIDEO_MODEL", "SN_VIDEO_API_PATH", "/v1/video/generate"),
     "tts": ("SN_TTS_BASE_URL", "SN_TTS_API_KEY", "SN_TTS_MODEL", "SN_TTS_API_PATH", "/v1/audio/speech"),
     "asr": ("SN_ASR_BASE_URL", "SN_ASR_API_KEY", "SN_ASR_MODEL", "SN_ASR_API_PATH", "/v1/audio/transcriptions"),

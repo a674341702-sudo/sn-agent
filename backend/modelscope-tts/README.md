@@ -8,6 +8,15 @@
 - Edge 在线引擎当前公开 6 个普通话音色 ID：3 女声、3 男声；`GET /v1/voices` 返回当前引擎实际可用目录。音色名称是产品展示标签，仍需逐个试听确认实际音色差异和发音效果。
 - 浏览器端通过 `src/tts/remote-tts-client.js` 调用服务；AI 配音 WAV 会导入成片时间线，背景音乐使用现有浏览器端原创配乐逻辑。
 
+## 多供应商适配配置槽位
+
+服务端已预留统一供应商注册表，覆盖 AI 导演/文案、图片生成与增强、图生视频/文生视频、中文 TTS、ASR/字幕、音乐/音效、画质增强/降噪/抠图。配置变量模板见 `.env.example`。
+
+- `GET /v1/providers` 只返回供应商名称、模型、配置状态和所需环境变量名，不返回 API Key 或 Authorization。
+- `GET /v1/capabilities` 只报告当前真实可执行的能力。配置了视频供应商密钥不等于视频适配器已完成，因此在真正实现并通过接口验收前，`image_to_video` 仍明确返回 false。
+- 当前 `configured_adapter_pending` 代表供应商信息和凭据已填，但具体供应商适配器尚未接通/验收；不会偷偷调用或产生费用。
+- API Key 必须填写在后端托管平台的环境变量/密钥管理中，不能放进公开前端配置、APK 或 GitHub 仓库。
+
 ## 重要限制（上线前必须解决）
 
 1. **前端已配置 ModelScope Studio HTTPS 地址**（见 `public/xiaozhi-config.js`），但仓库代码无法证明该地址当前可访问或已持续运行；必须实测 `/health`、`/v1/voices` 和 `/v1/tts`。

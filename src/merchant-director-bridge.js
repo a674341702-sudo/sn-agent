@@ -49,6 +49,7 @@ export async function requestMerchantDirectorPlan({
   signal,
   ratio = '9:16',
   referenceNotes = '',
+  visualAnalysis = [],
   getAccessToken = getCloudBaseAccessToken
 } = {}) {
   const unifiedBase = getAiServiceBaseUrl({ aiEndpoint: config.aiEndpoint || '' });
@@ -85,6 +86,13 @@ export async function requestMerchantDirectorPlan({
     duration: [30, 45, 60].includes(Number(duration)) ? Number(duration) : 30,
     creativeDirection: buildCommercialDirectorBrief({ industry, duration, ratio, brief, referenceNotes }),
     media,
+    assets: selected.map((file, assetIndex) => ({
+      asset_index: assetIndex,
+      name: String(file.name || '商家素材').slice(0, 80),
+      media_type: String(file.type || '').startsWith('image/') ? 'image' : 'video',
+      size: Number(file.size) || 0
+    })),
+    visual_analysis: Array.isArray(visualAnalysis) ? visualAnalysis : [],
     ratio,
     referenceNotes
   });

@@ -53,7 +53,13 @@ const response = await requestMerchantDirectorPlan({
   industry: '餐饮探店',
   duration: 30,
   visualAnalysis: [{ asset_index: 0, scene: '门头', role: '门店外观', confidence: 0.93 }],
-  config: { directorEndpoint: 'https://example.invalid/sn-agent-ai', cloudBasePublishableKey: 'publishable-test-key' },
+  // Even with the legacy shared gateway configured, director requests must use
+  // the dedicated CloudBase endpoint and must not query the legacy provider registry.
+  config: {
+    aiEndpoint: 'https://legacy-gateway.example.test',
+    directorEndpoint: 'https://example.invalid/sn-agent-ai',
+    cloudBasePublishableKey: 'publishable-test-key'
+  },
   getAccessToken: async () => 'cloudbase-user-jwt',
   fetchImpl: async (url, options) => {
     assert.equal(url, 'https://example.invalid/sn-agent-ai');

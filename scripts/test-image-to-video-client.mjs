@@ -30,6 +30,9 @@ assert.equal(unavailable.providerConfigured, false);
 assert.equal(unavailable.providerEnabled, false);
 assert.equal(unavailable.providerStatus, 'awaiting_credentials');
 
+
+const source = new Blob([new Uint8Array([1, 2, 3])], { type: 'image/jpeg' });
+source.name = 'shop.jpg';
 const configuredButDisabled = await getImageToVideoCapabilities({
   config,
   fetchImpl: async () => ({ ok: true, status: 200, json: async () => ({
@@ -46,8 +49,6 @@ await assert.rejects(() => generateImageToVideoClip({
   fetchImpl: async () => { throw new Error('must not call'); }
 }), /没有报告可用的图生视频能力/);
 
-const source = new Blob([new Uint8Array([1, 2, 3])], { type: 'image/jpeg' });
-source.name = 'shop.jpg';
 let request;
 await assert.rejects(() => generateImageToVideoClip({
   image: source, prompt: '镜头缓慢推进，保持门店主体稳定', config,

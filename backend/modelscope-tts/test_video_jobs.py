@@ -81,7 +81,7 @@ class VideoJobApiTests(unittest.TestCase):
         self.assertIn("MP4", response.json()["detail"])
 
     def test_video_result_returns_valid_mp4_container(self):
-        mp4 = b"\\x00\\x00\\x00\\x18ftypisom" + b"\\x00" * 1200
+        mp4 = bytes([0, 0, 0, 24]) + b"ftypisom" + bytes(1200)
         FakeAsyncClient.response = FakeUpstreamResponse(payload={}, content=mp4, content_type="video/mp4")
         with patch("provider_gateway.slot_config", return_value=("https://video.example", "secret", "model", "/generate")), \
              patch.object(service, "consume_provider_call"), \

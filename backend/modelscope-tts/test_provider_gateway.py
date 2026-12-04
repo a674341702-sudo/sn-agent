@@ -40,7 +40,7 @@ class ProviderGatewayTests(unittest.TestCase):
 
     def test_director_response_parser_accepts_json_fences(self):
         from provider_gateway import _parse_model_json
-        self.assertEqual(_parse_model_json(' ```json\\n{"script":"hello"}\\n``` '), {"script": "hello"})
+        self.assertEqual(_parse_model_json(' ```json\n{"script":"hello"}\n``` '), {"script": "hello"})
 
     def test_director_adapter_normalizes_chat_completion(self):
         from provider_gateway import proxy_director

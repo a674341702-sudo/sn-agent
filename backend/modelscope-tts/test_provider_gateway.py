@@ -61,6 +61,39 @@ class ProviderGatewayTests(unittest.TestCase):
         self.assertEqual(result["content"]["captions"], ["门头"])
         self.assertEqual(result["storyboard"][0]["asset_index"], 0)
 
+    def test_director_adapter_normalizes_camel_case_asset_indices_and_duration(self):
+        from provider_gateway import proxy_director
+        values = {
+            "SN_DIRECTOR_BASE_URL": "https://director.example",
+            "SN_DIRECTOR_API_KEY": "secret",
+            "SN_DIRECTOR_MODEL": "director-model",
+            "SN_DIRECTOR_PROVIDER": "openai-compatible"
+        }
+        with patch.dict("os.environ", values, clear=True), patch("provider_gateway._chat_completion", new=AsyncMock(return_value={
+            "shots": [{"assetIndex": 1, "role": "产品特写", "seconds": 4, "tip": "展示细节"}]
+        })):
+            result = asyncio.run(proxy_director({"brief": {}, "assets": [{"name": "a.jpg"}, {"name": "b.jpg"}]}))
+        self.assertEqual(result["storyboard"][0]["asset_index"], 1)
+        self.assertEqual(result["storyboard"][0]["duration_seconds"], 4.0)
+        self.assertEqual(result["storyboard"][0]["caption"], "展示细节")
+        self.assertNotIn("assetIndex", result["storyboard"][0])
+
+    def test_director_adapter_rejects_out_of_range_asset_index(self):
+        from provider_gateway import proxy_director
+        values = {
+            "SN_DIRECTOR_BASE_URL": "https://director.example",
+            "SN_DIRECTOR_API_KEY": "secret",
+            "SN_DIRECTOR_MODEL": "director-model",
+            "SN_DIRECTOR_PROVIDER": "openai-compatible"
+        }
+        with patch.dict("os.environ", values, clear=True), patch("provider_gateway._chat_completion", new=AsyncMock(return_value={
+            "storyboard": [{"asset_index": 3, "role": "无效素材"}]
+        })):
+            with self.assertRaises(HTTPException) as ctx:
+                asyncio.run(proxy_director({"brief": {}, "assets": [{"name": "only.jpg"}]}))
+        self.assertEqual(ctx.exception.status_code, 502)
+        self.assertIn("不存在", ctx.exception.detail)
+
     def test_vision_adapter_keeps_video_asset_and_returns_normalized_assets(self):
         from provider_gateway import proxy_vision_files
         import io

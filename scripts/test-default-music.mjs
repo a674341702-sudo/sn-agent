@@ -50,6 +50,11 @@ assert.equal(storyPlan[1].section, '铺垫');
 assert.equal(storyPlan[2].section, '细节');
 assert.equal(storyPlan[3].section, '收束');
 assert.equal(storyPlan.at(-1).end, 15);
+const longStoryPlan = getDefaultMusicChordPlan('酒店民宿', [], 82.7);
+assert.equal(longStoryPlan.at(-1).end, 82.7,
+  'the original music bed must cover a long merchant video rather than silently stopping at 60 seconds');
+assert.ok(longStoryPlan.length > storyPlan.length,
+  'longer merchant videos should receive enough evolving music sections');
 assert.ok(storyPlan[0].energy > storyPlan[1].energy, 'the hook should have more musical energy than the setup');
 assert.ok(storyPlan[1].energy < storyPlan[2].energy, 'the reveal/detail should lift energy after the setup');
 assert.ok(storyPlan[3].energy < storyPlan[2].energy, 'the call to action should settle the score');

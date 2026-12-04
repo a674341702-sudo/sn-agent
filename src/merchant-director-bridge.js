@@ -1,6 +1,7 @@
 import { buildCommercialDirectorBrief } from './commercial-director-playbook.js';
 import { applyDirectorStoryboard } from './director-storyboard.js';
 import { getCloudBaseAccessToken } from './cloudbase-storage-client.js';
+import { getAiServiceBaseUrl } from './ai-service-client.js';
 
 const DEFAULT_DIRECTOR_ENDPOINTS = [
   'https://soft-octopus-d2gtilapfb63a731c.service.tcloudbase.com/sn-agent-ai',
@@ -50,12 +51,16 @@ export async function requestMerchantDirectorPlan({
   referenceNotes = '',
   getAccessToken = getCloudBaseAccessToken
 } = {}) {
-  const endpoints = config.directorEndpoint ? [String(config.directorEndpoint).trim()] : DEFAULT_DIRECTOR_ENDPOINTS;
-  if (!config.cloudBasePublishableKey || typeof getAccessToken !== 'function') {
-    return { configured: false, reason: 'CloudBase 登录配置尚未就绪' };
+  const unifiedBase = getAiServiceBaseUrl({ aiEndpoint: config.aiEndpoint || config.directorEndpoint || '' });
+  const useUnifiedGateway = Boolean(unifiedBase);
+  const endpoints = useUnifiedGateway
+    ? [unifiedBase + '/v1/director/generate']
+    : (config.directorEndpoint ? [String(config.directorEndpoint).trim()] : DEFAULT_DIRECTOR_ENDPOINTS);
+  if (!useUnifiedGateway && (!config.cloudBasePublishableKey || typeof getAccessToken !== 'function')) {
+    return { configured: false, reason: '统一AI服务地址或旧版CloudBase登录配置尚未就绪' };
   }
-  const accessToken = String(await getAccessToken()).trim();
-  if (!accessToken) throw new Error('CloudBase 登录态无效，无法请求云端导演服务');
+  const accessToken = useUnifiedGateway ? '' : String(await getAccessToken()).trim();
+  if (!useUnifiedGateway && !accessToken) throw new Error('CloudBase 登录态无效，无法请求云端导演服务');
   if (typeof fetchImpl !== 'function') throw new Error('当前环境不支持网络请求');
   const selected = Array.from(files || []).slice(0, 10);
   if (selected.length < 5 || selected.length > 10) throw new Error('请提供 5–10 张照片');
@@ -68,7 +73,9 @@ export async function requestMerchantDirectorPlan({
     requirements: String(brief).slice(0, 1500),
     duration: [30, 45, 60].includes(Number(duration)) ? Number(duration) : 30,
     creativeDirection: buildCommercialDirectorBrief({ industry, duration, ratio, brief, referenceNotes }),
-    media
+    media,
+    ratio,
+    referenceNotes
   });
   let response = null;
   let payload = null;
@@ -80,7 +87,7 @@ export async function requestMerchantDirectorPlan({
         headers: {
           Accept: 'application/json',
           'Content-Type': 'application/json',
-          Authorization: 'Bearer ' + accessToken
+          ...(accessToken ? { Authorization: 'Bearer ' + accessToken } : {})
         },
         body: requestBody,
         signal,

@@ -155,20 +155,20 @@ export async function requestMerchantDirectorPlan({
 export function applyMerchantDirectorPlan({
   result,
   fallbackShotPlan,
-  assetCount
+  assetCount,
+  visualAnalysis = []
 } = {}) {
-  if (!result?.configured) {
-    return {
-      shotPlan: Array.from(fallbackShotPlan || [], shot => ({ ...shot })),
-      orderedAssignments: Array.from({ length: assetCount || 0 }, (_, index) => ({ fileIndex: index, shotIndex: index })),
-      applied: false,
-      reordered: false
-    };
-  }
+  const fallbackAssignments = Array.from(
+    { length: assetCount || 0 },
+    (_, index) => ({ fileIndex: index, shotIndex: index })
+  );
+  // Keep vision useful even when the cloud director is not configured: local
+  // shot roles, focus points and camera moves can still be grounded in assets.
   return applyDirectorStoryboard({
-    storyboard: result.storyboard,
+    storyboard: result?.configured ? result.storyboard : null,
     fallbackShotPlan,
-    fallbackAssignments: Array.from({ length: assetCount || 0 }, (_, index) => ({ fileIndex: index, shotIndex: index })),
+    fallbackAssignments,
+    visualAnalysis,
     assetCount
   });
 }

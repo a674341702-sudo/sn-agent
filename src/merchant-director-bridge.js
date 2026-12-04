@@ -1,3 +1,4 @@
+import { buildCommercialDirectorBrief } from './commercial-director-playbook.js';
 import { applyDirectorStoryboard } from './director-storyboard.js';
 import { getCloudBaseAccessToken } from './cloudbase-storage-client.js';
 
@@ -45,6 +46,8 @@ export async function requestMerchantDirectorPlan({
   config = globalThis.XIAOZHI_CONFIG || {},
   fetchImpl = globalThis.fetch,
   signal,
+  ratio = '9:16',
+  referenceNotes = '',
   getAccessToken = getCloudBaseAccessToken
 } = {}) {
   const endpoints = config.directorEndpoint ? [String(config.directorEndpoint).trim()] : DEFAULT_DIRECTOR_ENDPOINTS;
@@ -64,6 +67,7 @@ export async function requestMerchantDirectorPlan({
     selling: String(brief).slice(0, 500),
     requirements: String(brief).slice(0, 1500),
     duration: [30, 45, 60].includes(Number(duration)) ? Number(duration) : 30,
+    creativeDirection: buildCommercialDirectorBrief({ industry, duration, ratio, brief, referenceNotes }),
     media
   });
   let response = null;

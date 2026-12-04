@@ -29,8 +29,8 @@ export async function generateMerchantProductionPlan({ brief, assets, visualAnal
     throw new Error(detail || '统一制作计划服务返回错误（HTTP ' + response.status + '）');
   }
   const payload = await response.json();
-  if (payload?.success !== true || !payload.content || !payload.storyboard) {
+  if (payload?.success !== true || !(payload.content || payload.script) || !Array.isArray(payload.storyboard || payload.shots)) {
     throw new Error('统一制作计划服务返回的数据不完整');
   }
-  return payload;
+  return { ...payload, content: payload.content || payload.script, storyboard: payload.storyboard || payload.shots };
 }

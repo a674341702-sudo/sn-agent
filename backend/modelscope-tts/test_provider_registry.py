@@ -14,6 +14,7 @@ class ProviderRegistryTests(unittest.TestCase):
         self.assertEqual(providers.status_code, 200)
         self.assertEqual(capabilities.status_code, 200)
         self.assertFalse(providers.json()['security']['secrets_exposed'])
+        self.assertFalse(providers.json()['remote_calls_enabled'])
         self.assertFalse(capabilities.json()['image_to_video'])
         self.assertIn('image_to_video', capabilities.json()['provider_slots'])
         self.assertIn('vision_analysis', capabilities.json()['provider_slots'])
@@ -134,6 +135,30 @@ class ProviderRegistryTests(unittest.TestCase):
         self.assertEqual(registry["providers"]["director_llm"]["status"], "disabled_by_admin")
         self.assertFalse(caps["director"])
         self.assertFalse(registry["remote_calls_enabled"])
+
+
+    def test_unified_frontend_route_contract_is_present(self):
+        routes = {(route.path, method) for route in service.app.routes
+                  for method in (getattr(route, "methods", None) or set())}
+        expected = {
+            ("/health", "GET"),
+            ("/v1/providers", "GET"),
+            ("/v1/capabilities", "GET"),
+            ("/v1/director/generate", "POST"),
+            ("/v1/media/vision", "POST"),
+            ("/v1/video/vision", "POST"),
+            ("/v1/video/analyze", "POST"),
+            ("/v1/video/generate", "POST"),
+            ("/v1/video/jobs/{job_id}", "GET"),
+            ("/v1/video/jobs/{job_id}/result", "GET"),
+            ("/v1/voices", "GET"),
+            ("/v1/tts", "POST"),
+            ("/v1/music/generate", "POST"),
+            ("/v1/images/generate", "POST"),
+            ("/v1/audio/transcriptions", "POST"),
+            ("/v1/images/upscale", "POST"),
+        }
+        self.assertTrue(expected.issubset(routes))
 
 if __name__ == "__main__":
     unittest.main()

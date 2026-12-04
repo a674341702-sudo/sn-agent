@@ -27,6 +27,7 @@ class ProviderGatewayTests(unittest.TestCase):
 
     def test_server_side_path_override_is_supported(self):
         values = {
+            "SN_VIDEO_PROVIDER": "example",
             "SN_VIDEO_BASE_URL": "https://provider.example/v1",
             "SN_VIDEO_API_KEY": "secret",
             "SN_VIDEO_MODEL": "video-model",

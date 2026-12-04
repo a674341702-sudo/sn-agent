@@ -12,11 +12,11 @@ const capability = await getImageToVideoCapabilities({
     assert.equal(options.method, 'GET');
     assert.equal(options.credentials, 'omit');
     return { ok: true, status: 200, json: async () => ({
-      success: true, image_to_video: true, image_to_video_engine: 'wan2.2-ti2v-5b', provider_slots: { image_to_video: { configured: true, status: 'configured_adapter_pending', provider: 'example', model: 'video-model' } }
+      success: true, image_to_video: true, image_to_video_engine: 'wan2.2-ti2v-5b', provider_slots: { image_to_video: { configured: true, status: 'configured_adapter_ready_unverified', provider: 'example', model: 'video-model' } }
     }) };
   }
 });
-assert.deepEqual(capability, { configured: true, available: true, engine: 'wan2.2-ti2v-5b', reason: null, providerConfigured: true, providerStatus: 'configured_adapter_pending', provider: 'example', model: 'video-model', vramGb: null });
+assert.deepEqual(capability, { configured: true, available: true, engine: 'wan2.2-ti2v-5b', reason: null, providerConfigured: true, providerStatus: 'configured_adapter_ready_unverified', provider: 'example', model: 'video-model', vramGb: null });
 
 const unavailable = await getImageToVideoCapabilities({
   config: { aiEndpoint: 'https://sn.example.com' },

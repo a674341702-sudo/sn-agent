@@ -59,9 +59,20 @@ export async function requestMerchantDirectorPlan({
   if (!useUnifiedGateway && (!config.cloudBasePublishableKey || typeof getAccessToken !== 'function')) {
     return { configured: false, reason: '统一AI服务地址或旧版CloudBase登录配置尚未就绪' };
   }
+  if (typeof fetchImpl !== 'function') throw new Error('当前环境不支持网络请求');
+  if (useUnifiedGateway) {
+    const statusResponse = await fetchImpl(unifiedBase + '/v1/providers', {
+      method: 'GET', headers: { Accept: 'application/json' }, signal,
+      cache: 'no-store', credentials: 'omit'
+    });
+    if (!statusResponse.ok) throw new Error('无法读取 SN 供应商状态（HTTP ' + statusResponse.status + '）');
+    const status = await statusResponse.json().catch(() => null);
+    if (status?.providers?.director_llm?.configured !== true) {
+      return { configured: false, reason: 'AI导演供应商尚未配置，已跳过照片上传' };
+    }
+  }
   const accessToken = useUnifiedGateway ? '' : String(await getAccessToken()).trim();
   if (!useUnifiedGateway && !accessToken) throw new Error('CloudBase 登录态无效，无法请求云端导演服务');
-  if (typeof fetchImpl !== 'function') throw new Error('当前环境不支持网络请求');
   const selected = Array.from(files || []).slice(0, 10);
   if (selected.length < 5 || selected.length > 10) throw new Error('请提供 5–10 张照片');
   const media = [];

@@ -32,27 +32,41 @@ export function applyDirectorStoryboard({
     };
   });
 
-  for (const item of normalized) {
-    if (!shotPlan[item.shotIndex]) continue;
-    if (item.role) shotPlan[item.shotIndex].role = item.role;
-    if (item.caption) {
-      shotPlan[item.shotIndex].caption = item.caption;
-      // Keep an explicit marker so the timeline can distinguish a director-authored
-      // caption from the generic industry fallback caption.
-      shotPlan[item.shotIndex].director_caption = item.caption;
-    }
-    if (item.narration) shotPlan[item.shotIndex].narration = item.narration;
-    if (item.shot_size) shotPlan[item.shotIndex].shot_size = item.shot_size;
-    if (item.story_beat) shotPlan[item.shotIndex].story_beat = item.story_beat;
-    if (item.tip) shotPlan[item.shotIndex].tip = item.tip;
-    if (item.motion) shotPlan[item.shotIndex].motion = item.motion;
-    if (item.transitionOut) shotPlan[item.shotIndex].transition_out = item.transitionOut;
-    if (item.focus) shotPlan[item.shotIndex].focus = item.focus;
-    if (item.durationSeconds) shotPlan[item.shotIndex].duration_seconds = item.durationSeconds;
-  }
-
   const count = Math.max(0, Math.floor(Number(assetCount) || 0));
   const indices = normalized.map(item => item.assetIndex);
+  const completeUniqueMapping = count > 0 && normalized.length === count &&
+    indices.every(index => Number.isInteger(index) && index >= 0 && index < count) &&
+    new Set(indices).size === count;
+
+  // A complete storyboard may reorder media, so its fields belong to the
+  // storyboard position. A partial/invalid storyboard cannot reorder files:
+  // attach each valid shot to its original asset index instead, never to a
+  // different photo merely because it appeared at that array position.
+  const appliedDirectorTargets = new Set();
+  for (const item of normalized) {
+    const targetShotIndex = completeUniqueMapping ? item.shotIndex : item.assetIndex;
+    if (!Number.isInteger(targetShotIndex) || targetShotIndex < 0 ||
+        targetShotIndex >= shotPlan.length || appliedDirectorTargets.has(targetShotIndex)) continue;
+    appliedDirectorTargets.add(targetShotIndex);
+    item.targetShotIndex = targetShotIndex;
+    const target = shotPlan[targetShotIndex];
+    if (item.role) target.role = item.role;
+    if (item.caption) {
+      target.caption = item.caption;
+      // Keep an explicit marker so the timeline can distinguish a director-authored
+      // caption from the generic industry fallback caption.
+      target.director_caption = item.caption;
+    }
+    if (item.narration) target.narration = item.narration;
+    if (item.shot_size) target.shot_size = item.shot_size;
+    if (item.story_beat) target.story_beat = item.story_beat;
+    if (item.tip) target.tip = item.tip;
+    if (item.motion) target.motion = item.motion;
+    if (item.transitionOut) target.transition_out = item.transitionOut;
+    if (item.focus) target.focus = item.focus;
+    if (item.durationSeconds) target.duration_seconds = item.durationSeconds;
+  }
+
   const visualByAsset = new Map((Array.isArray(visualAnalysis) ? visualAnalysis : []).map(item => [Number(item?.asset_index), item]).filter(([index]) => Number.isInteger(index) && index >= 0));
   const classifyVisualStoryRole = visual => {
     const sceneText = typeof visual?.scene === 'string' ? visual.scene.toLowerCase() : '';
@@ -82,7 +96,6 @@ export function applyDirectorStoryboard({
       default: return '';
     }
   };
-  const completeUniqueMapping = count > 0 && normalized.length === count && indices.every(index => Number.isInteger(index) && index >= 0 && index < count) && new Set(indices).size === count;
   let visualAssignments = completeUniqueMapping ? normalized.map(item => ({ fileIndex: item.assetIndex, shotIndex: item.shotIndex })) : assignments;
   let visualOnlyReordered = false;
   if (!normalized.length && count > 2 && visualByAsset.size >= count && assignments.length === count) {
@@ -99,9 +112,9 @@ export function applyDirectorStoryboard({
       if (visualOnlyReordered) visualAssignments = sorted.map((item, shotIndex) => ({ fileIndex: item.fileIndex, shotIndex }));
     }
   }
-  const directorRoleShots = new Set(normalized.filter(item => item.role).map(item => item.shotIndex));
-  const directorFocusShots = new Set(normalized.filter(item => item.focus).map(item => item.shotIndex));
-  const directorMotionShots = new Set(normalized.filter(item => item.motion).map(item => item.shotIndex));
+  const directorRoleShots = new Set(normalized.filter(item => item.role && Number.isInteger(item.targetShotIndex)).map(item => item.targetShotIndex));
+  const directorFocusShots = new Set(normalized.filter(item => item.focus && Number.isInteger(item.targetShotIndex)).map(item => item.targetShotIndex));
+  const directorMotionShots = new Set(normalized.filter(item => item.motion && Number.isInteger(item.targetShotIndex)).map(item => item.targetShotIndex));
   const supportedMotions = new Set(['push_in','pull_out','pan_left_to_right','pan_right_to_left','tilt_up','tilt_down','cinematic_push_in','cinematic_pull_out','reveal_left_to_right','reveal_right_to_left','tilt_reveal_up','tilt_reveal_down']);
   const inferMotion = hint => {
     const value = String(hint || '').trim();

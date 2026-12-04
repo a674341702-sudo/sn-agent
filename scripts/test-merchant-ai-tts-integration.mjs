@@ -84,20 +84,24 @@ assert.match(snMain, /generateMerchantMusic\(\{[\s\S]*?commercial宣传片配乐
 assert.match(snMain, /if \(!musicFile\)\s*\{[\s\S]*?createDefaultMusicFile/, 'SN production must retain the local original music fallback');
 assert.match(snMain, /from '\.\/tts\/remote-tts-client\.js'/,
   'SN director must use the existing verified Mandarin TTS client');
-assert.match(snMain, /await checkRemoteTtsHealth\(\)/,
-  'SN director must check TTS service health before requesting narration');
-assert.match(snMain, /await getRemoteTtsVoiceCatalog\(\)/,
-  'SN director must use the verified server voice catalog');
-assert.match(snMain, /synthesizeMerchantVoice\(\{ text: narration, voice: voiceId, signal: controller\.signal \}\)/,
-  'SN director must synthesize the generated narration');
+assert.match(snMain, /remoteHealth: checkRemoteTtsHealth/,
+  'SN director must pass the remote TTS health check into the narration selector');
+assert.match(snMain, /remoteVoices: getRemoteTtsVoiceCatalog/,
+  'SN director must pass the verified server voice catalog into the narration selector');
+assert.match(snMain, /remoteSynthesize: async \(\{ text, voice, signal \}\)/,
+  'SN director must synthesize remote narration through the shared selector');
+assert.match(snMain, /androidSynthesize: synthesizeWithAndroidSystemTts/,
+  'SN Android must have a system Chinese TTS fallback');
 assert.match(snMain, /trackIndex: 5/,
   'SN director narration must be routed to a separate audio track');
 assert.match(snMain, /lastVisualClip\.duration \+= extra/,
   'SN director must hold the final photo if narration is longer than the visuals');
 assert.match(snMain, /narrationAdded \? '已加入中文人声、'/,
   'SN director must report whether the narration track was actually added');
-assert.match(snMain, /中文AI旁白生成失败，已停止成片/,
-  'TTS outage must not silently produce a merchant film without the promised Mandarin narration');
+assert.match(snMain, /中文旁白生成失败，已停止成片/,
+  'TTS outage must not silently produce a merchant film without Mandarin narration');
+assert.match(snMain, /这不是云端 AI 音色/,
+  'Android system speech must not be mislabeled as cloud AI voice');
 assert.match(snMain, /if \(!narrationAdded \|\| !directorMusicAdded \|\| !hasDirectorAudioTrack\)/,
   'merchant auto-film export requires both narration and music tracks');
 assert.match(snMain, /if \(!narrationAdded \|\| !directorMusicAdded \|\| !hasDirectorAudioTrack\)[\s\S]*?已停止导出，避免生成缺少声音的成片/,

@@ -21,7 +21,8 @@ export async function generateMerchantProductionPlan({ brief, assets, visualAnal
       target_seconds: targetSeconds
     }),
     signal,
-    cache: 'no-store'
+    cache: 'no-store',
+    credentials: 'omit'
   });
   if (!response.ok) {
     let detail = '';

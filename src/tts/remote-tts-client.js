@@ -3,7 +3,7 @@ import { getAiServiceBaseUrl } from '../ai-service-client.js';
 const MAX_TTS_AUDIO_BYTES = 40 * 1024 * 1024;
 const FALLBACK_CHINESE_VOICES = new Set(['xiaozhi_zh_f_warm','xiaozhi_zh_f_clear','xiaozhi_zh_f_soft','xiaozhi_zh_m_steady','xiaozhi_zh_m_bright','xiaozhi_zh_m_deep']);
 let remoteChineseVoiceIds = new Set(FALLBACK_CHINESE_VOICES);
-async function fetchWithTimeout(url, options, timeoutMs, timeoutMessage) {
+async function fetchWithTimeout(url, options, timeoutMs, timeoutMessage, consumeResponse = response => response) {
   const controller = new AbortController();
   const externalSignal = options?.signal;
   let timedOut = false;
@@ -15,7 +15,10 @@ async function fetchWithTimeout(url, options, timeoutMs, timeoutMessage) {
     controller.abort(new DOMException(timeoutMessage, 'TimeoutError'));
   }, timeoutMs);
   try {
-    return await fetch(url, { ...options, signal: controller.signal });
+    const response = await fetch(url, { ...options, signal: controller.signal });
+    // Keep the timeout active while JSON/audio bodies are consumed. Some mobile
+    // networks deliver headers promptly but stall while downloading the payload.
+    return await consumeResponse(response);
   } catch (error) {
     if (timedOut) throw new Error(timeoutMessage);
     throw error;
@@ -59,9 +62,10 @@ async function readError(response) {
 export async function getRemoteTtsVoiceCatalog({ signal } = {}) {
   const endpoint = getRemoteTtsEndpoint();
   if (!endpoint) return [];
-  const response = await fetchWithTimeout(endpoint + '/v1/voices', { method: 'GET', signal, cache: 'no-store' }, 30000, '中文配音音色目录连接超时（30秒），请检查网络或服务状态');
-  if (!response.ok) throw new Error('配音音色目录读取失败（HTTP ' + response.status + '）');
-  const payload = await response.json();
+  const payload = await fetchWithTimeout(endpoint + '/v1/voices', { method: 'GET', signal, cache: 'no-store' }, 45000, '中文配音音色目录连接或下载超时（45秒），请检查网络或服务状态', async response => {
+    if (!response.ok) throw new Error('配音音色目录读取失败（HTTP ' + response.status + '）');
+    return response.json();
+  });
   const voices = Array.isArray(payload.voices) ? payload.voices : [];
   const verified = voices.filter(item =>
     item && typeof item.id === 'string' && FALLBACK_CHINESE_VOICES.has(item.id) && /^[a-zA-Z0-9_-]{2,64}$/.test(item.id)
@@ -78,9 +82,10 @@ export async function getRemoteTtsVoiceCatalog({ signal } = {}) {
 export async function checkRemoteTtsHealth({ signal } = {}) {
   const endpoint = getRemoteTtsEndpoint();
   if (!endpoint) return { configured: false, ready: false };
-  const response = await fetchWithTimeout(endpoint + '/health', { method: 'GET', signal, cache: 'no-store' }, 45000, '中文配音服务启动或连接超过45秒，请检查网络或服务状态');
-  if (!response.ok) throw new Error('配音服务健康检查失败（HTTP ' + response.status + '）');
-  const payload = await response.json();
+  const payload = await fetchWithTimeout(endpoint + '/health', { method: 'GET', signal, cache: 'no-store' }, 60000, '中文配音服务启动、连接或响应超过60秒，请检查网络或服务状态', async response => {
+    if (!response.ok) throw new Error('配音服务健康检查失败（HTTP ' + response.status + '）');
+    return response.json();
+  });
   const ready = payload.ready === true || payload.status === 'ready' || payload.status === 'ok';
   return { configured: true, ready, engine: payload.engine || 'ModelScope xiaozhi-tts', error: payload.error || '' };
 }
@@ -138,24 +143,23 @@ export async function synthesizeMerchantVoice({ text, voice = 'xiaozhi_zh_f_warm
   if (narration.length > 600) throw new Error('配音文案超过600字，请先精简');
   if (!remoteChineseVoiceIds.has(voice)) throw new Error('所选音色不在服务端已验证的中文音色目录中，请刷新音色列表');
 
-  const response = await fetchWithTimeout(endpoint + '/v1/tts', {
+  const { blob, isWav } = await fetchWithTimeout(endpoint + '/v1/tts', {
     method: 'POST',
     headers: { 'Content-Type': 'application/json', 'Accept': 'audio/wav, audio/mpeg' },
     body: JSON.stringify({ text: narration, voice, rate: '+0%', pitch: '+0Hz' }),
     signal,
     cache: 'no-store'
-  }, 90000, '中文人声生成超过90秒仍未响应，已停止本次请求；请稍后重试');
-  if (!response.ok) {
-    const detail = await readError(response);
-    throw new Error(detail || ('AI 配音服务返回错误（HTTP ' + response.status + '）'));
-  }
-  const contentType = (response.headers.get('content-type') || '').toLowerCase();
-  const isMp3 = contentType.includes('audio/mpeg') || contentType.includes('audio/mp3');
-  const isWav = contentType.includes('audio/wav') || contentType.includes('audio/x-wav');
-  if (!isMp3 && !isWav) {
-    throw new Error('AI 配音服务没有返回受支持的 MP3/WAV 音频');
-  }
-  const blob = await response.blob();
+  }, 240000, '中文人声生成或音频下载超过240秒，已停止本次请求；请稍后重试', async response => {
+    if (!response.ok) {
+      const detail = await readError(response);
+      throw new Error(detail || ('AI 配音服务返回错误（HTTP ' + response.status + '）'));
+    }
+    const contentType = (response.headers.get('content-type') || '').toLowerCase();
+    const isMp3 = contentType.includes('audio/mpeg') || contentType.includes('audio/mp3');
+    const isWav = contentType.includes('audio/wav') || contentType.includes('audio/x-wav');
+    if (!isMp3 && !isWav) throw new Error('AI 配音服务没有返回受支持的 MP3/WAV 音频');
+    return { blob: await response.blob(), isWav };
+  });
   if (blob.size < 1024 || blob.size > MAX_TTS_AUDIO_BYTES) {
     throw new Error('AI 配音文件大小异常，已停止导入');
   }

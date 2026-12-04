@@ -17,5 +17,9 @@ const uploadFetch = async (url, options) => {
   return { ok: true, status: 200, headers: { get: () => 'image/png' }, blob: async () => new Blob(['png'], { type: 'image/png' }) };
 };
 assert.equal((await transcribeMerchantAudio(file, { config, fetchImpl: uploadFetch })).text, '你好');
+assert.rejects(() => transcribeMerchantAudio(new Blob([], { type: 'audio/wav' }), { config, fetchImpl: uploadFetch }), /有效的录音/);
+assert.rejects(() => transcribeMerchantAudio(new Blob(['x'], { type: 'text/plain' }), { config, fetchImpl: uploadFetch }), /仅支持/);
+const emptyTranscriptFetch = async () => ({ ok: true, status: 200, headers: { get: () => 'application/json' }, blob: async () => new Blob(['{"success":true,"text":"  "}']) });
+await assert.rejects(() => transcribeMerchantAudio(file, { config, fetchImpl: emptyTranscriptFetch }), /没有返回有效文字/);
 assert.equal((await upscaleMerchantImage(file, { config, fetchImpl: uploadFetch })).type, 'image/png');
 console.log('SN provider adapter client tests passed.');

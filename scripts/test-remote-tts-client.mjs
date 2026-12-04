@@ -74,7 +74,8 @@ try {
   globalThis.fetch = async (url, options) => {
     assert.equal(url, 'https://tts.example.test/v1/tts');
     assert.equal(options.method, 'POST');
-    assert.equal(options.headers.Accept, 'audio/mpeg');
+    assert.equal(options.headers.Accept, 'audio/wav, audio/mpeg');
+    assert.ok(options.signal instanceof AbortSignal, 'TTS requests must be abortable by the timeout guard');
     const request = JSON.parse(options.body);
     assert.ok(['欢迎来到小智视频。', '静音测试。'].includes(request.text));
     assert.equal(request.voice, 'xiaozhi_zh_f_warm');

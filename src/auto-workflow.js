@@ -27,7 +27,7 @@ import { generateMerchantProductionPlan } from './merchant-production-client.js'
 import { getImageToVideoCapabilities, generateImageToVideoClip } from './image-to-video-client.js';
 import { selectImageToVideoHeroShot, buildImageToVideoPrompt, resolveAssignedMerchantFile, isStillImageFile } from './image-to-video-director.js';
 import { applyDirectorStoryboard } from './director-storyboard.js';
-import { getDedicatedAiServiceUrl, getAiServiceUrl } from './ai-service-client.js';
+import { getAiServiceUrl, getAiProviderRegistry } from './ai-service-client.js';
 import { analyzeMerchantMedia } from './vision/merchant-media-client.js';
 import { isRemoteTtsConfigured, checkRemoteTtsHealth, getRemoteTtsVoiceCatalog, synthesizeMerchantVoice } from './tts/remote-tts-client.js';
 import { getVoiceCoverageNote, getVoiceClipDuration } from './voice-coverage.js';
@@ -921,9 +921,20 @@ export function initAutoWorkflow({ composition, mediaManager, canvasPreview, onC
         throw new Error('制作过程中商家资料或素材发生变化，已停止旧任务。请重新确认后生成。');
       }
     };
+    let providerRegistry = null;
+    if (getAiServiceUrl('providers')) {
+      try {
+        providerRegistry = await getAiProviderRegistry();
+        assertGenerationCurrent();
+      } catch (registryError) {
+        if (productionRequestVersion !== productionGeneration) throw registryError;
+        console.warn('[SN供应商状态] 暂时无法读取供应商配置，跳过未确认的远程模型调用：', registryError);
+      }
+    }
+    const providerIsConfigured = slot => providerRegistry?.providers?.[slot]?.configured === true;
     let remoteProductionPlan = null;
     let remoteMediaAnalysis = null;
-    if (getAiServiceUrl('mediaVision')) {
+    if (providerIsConfigured('vision_analysis')) {
       setStatus('正在识别门头、客房、环境、商品和菜品素材……');
       try {
         remoteMediaAnalysis = await analyzeMerchantMedia(files, { industry: profile.industry || '' });
@@ -937,7 +948,7 @@ export function initAutoWorkflow({ composition, mediaManager, canvasPreview, onC
         setStatus('素材理解服务暂不可用，正在使用本地规则继续制作：' + (analysisError?.message || '未知错误'));
       }
     }
-    if (getAiServiceUrl('director')) {
+    if (providerIsConfigured('director_llm')) {
       setStatus('正在生成统一制作计划：整理商家文案、素材镜头和行业配乐……');
       try {
         remoteProductionPlan = await generateMerchantProductionPlan({
@@ -1371,7 +1382,7 @@ export function initAutoWorkflow({ composition, mediaManager, canvasPreview, onC
 
       let usingDefaultMusic = false;
       let usingRemoteMusic = false;
-      if (!musicFile && getAiServiceUrl('music')) {
+      if (!musicFile && providerIsConfigured('music')) {
         setStatus('正在检查免费额度并请求原创配乐……');
         try {
           musicFile = await generateMerchantMusic({

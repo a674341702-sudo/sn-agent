@@ -37,13 +37,11 @@ assert.ok(audioInputIndex >= 0 && aacCodecIndex > audioInputIndex,
   '存在配音或配乐时，最终 MP4 必须实际挂载 AAC 音轨');
 
 const productionExport = worker.slice(worker.indexOf('export async function exportComposition'));
-assert.match(productionExport, /Prefer the bundled Mediabunny \+ WebCodecs engine/);
-assert.match(productionExport, /exportWithMediabunny\(/,
-  '正式 MP4 导出应优先使用已打包进站点的 Mediabunny/WebCodecs 引擎');
-assert.match(productionExport, /hardwareResult\?\.blob\?\.size > 0/);
-assert.match(productionExport, /硬件编码不可用，正在启动本地兼容导出引擎/);
-assert.match(productionExport, /await loadFFmpeg\(undefined, abortSignal\)/,
-  '硬件编码失败时必须回退到项目内自托管的 FFmpeg 引擎');
+assert.match(productionExport, /Mainland-first production route: use the proven, self-hosted FFmpeg\\/WASM/);
+assert.doesNotMatch(productionExport, /exportWithMediabunny\\(/,
+  '正式商家 MP4 导出必须直接走国内自托管 FFmpeg，不应先尝试设备 WebCodecs 编码');
+assert.match(productionExport, /await loadFFmpeg\\(undefined, abortSignal\\)/,
+  '正式 MP4 导出必须加载项目内自托管的 FFmpeg 引擎');
 
 const fallbackExport = worker.slice(
   worker.indexOf('export async function exportWithMediabunny'),

@@ -52,7 +52,7 @@ const video = await generateImageToVideoClip({
 assert.equal(request.url, 'https://sn.example.com/v1/video/generate');
 assert.equal(request.options.method, 'POST');
 assert.equal(request.options.credentials, 'omit');
-assert.equal(request.options.headers.Accept, 'video/mp4');
+assert.equal(request.options.headers.Accept, 'application/json, video/mp4');
 assert.equal(request.options.body.get('prompt'), '镜头缓慢推进，保持门店主体稳定');
 assert.equal(request.options.body.get('orientation'), 'portrait');
 assert.equal(video.type, 'video/mp4');

@@ -51,7 +51,7 @@ export async function requestMerchantDirectorPlan({
   referenceNotes = '',
   getAccessToken = getCloudBaseAccessToken
 } = {}) {
-  const unifiedBase = getAiServiceBaseUrl({ aiEndpoint: config.aiEndpoint || config.directorEndpoint || '' });
+  const unifiedBase = getAiServiceBaseUrl({ aiEndpoint: config.aiEndpoint || '' });
   const useUnifiedGateway = Boolean(unifiedBase);
   const endpoints = useUnifiedGateway
     ? [unifiedBase + '/v1/director/generate']

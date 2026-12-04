@@ -25,19 +25,19 @@ globalThis.XIAOZHI_CONFIG = {
 | 服务健康 | GET `/health` | `ai-service-client.js` | 启动诊断 |
 | Provider 状态 | GET `/v1/providers` | `ai-service-client.js` | 导演调用前检查 |
 | 能力清单 | GET `/v1/capabilities` | `image-to-video-client.js` | 图生视频调用前检查 |
-| AI 导演/文案/分镜 | POST `/v1/director/generate` | `merchant-director-bridge.js` | **已接入主制作流程** |
-| 商家素材视觉理解 | POST `/v1/media/vision` | `vision/merchant-media-client.js` | **已接入主制作流程** |
-| 参考片视觉拆解 | POST `/v1/video/vision` | `vision/reference-video-client.js` | 参考视频研究室已接入 |
+| AI 导演/文案/分镜 | POST `/v1/director/generate`（兼容 `/v1/production/plan`） | `merchant-director-bridge.js` | 路由已实现；需配置模型并完成线上联调 |
+| 商家素材视觉理解 | POST `/v1/media/vision`（兼容 `/v1/media/analyze`） | `vision/merchant-media-client.js` | 路由已实现；需配置模型并完成线上联调 |
+| 参考片视觉拆解 | POST `/v1/video/vision`（兼容 `/v1/video/analyze`） | `vision/reference-video-client.js` | 关键帧分析路由已实现；需线上联调 |
 | 参考片镜头切点 | POST `/v1/video/analyze` | `vision/reference-video-client.js` | 参考视频研究室已接入 |
 | 图生视频任务创建 | POST `/v1/video/generate` | `image-to-video-client.js` | 主镜头增强，用户明确勾选后调用 |
 | 图生视频任务状态 | GET `/v1/video/jobs/{job_id}` | `image-to-video-client.js` | 图生视频轮询 |
 | 图生视频结果下载 | GET `/v1/video/jobs/{job_id}/result` | `image-to-video-client.js` | 图生视频轮询完成后下载 |
-| 中文音色目录 | GET `/v1/voices` | `tts/remote-tts-client.js` | **已接入主制作流程** |
-| 中文语音合成 | POST `/v1/tts` | `tts/remote-tts-client.js` | **已接入主制作流程** |
-| 原创配乐 | POST `/v1/music/generate` | `music/remote-music-client.js` | **已接入主制作流程，失败回退本地原创配乐** |
-| 图片生成 | POST `/v1/images/generate` | `provider-adapter-client.js` | 可调用的增强能力，暂不自动生成虚构商家素材 |
-| 语音识别/字幕 | POST `/v1/audio/transcriptions` | `provider-adapter-client.js` | 可调用的辅助能力，不是旁白生成的前置条件 |
-| 图片增强/放大 | POST `/v1/images/upscale` | `provider-adapter-client.js` | 可调用的辅助能力，待加入用户主动选择的增强步骤 |
+| 中文音色目录 | GET `/v1/voices` | `tts/remote-tts-client.js` | 统一网关返回空目录和未配置状态；本地/系统语音另行使用 |
+| 中文语音合成 | POST `/v1/tts` | `tts/remote-tts-client.js` | 统一网关返回明确 501；真实 TTS 适配器待接入 |
+| 原创配乐 | POST `/v1/music/generate` | `music/remote-music-client.js` | 返回明确 501；前端使用本机原创配乐，不自动切换收费服务 |
+| 图片生成 | POST `/v1/images/generate` | `provider-adapter-client.js` | 路由占位已实现，返回 501；供应商适配器待接入 |
+| 语音识别/字幕 | POST `/v1/audio/transcriptions` | `provider-adapter-client.js` | 路由占位已实现，返回 501；供应商适配器待接入 |
+| 图片增强/放大 | POST `/v1/images/upscale` | `provider-adapter-client.js` | 路由占位已实现，返回 501；供应商适配器待接入 |
 
 旧的 `/v1/production/plan`、`/v1/media/analyze` 和 `/v1/storyboard/generate` 属于规则化兼容接口，不是当前云端视觉导演主链路。
 
@@ -75,6 +75,11 @@ globalThis.XIAOZHI_CONFIG = {
 - 图片/视频上传应采用短期授权 URL；默认不长期保存商家原始素材。
 - 每次调用记录 provider、模型、耗时、字节数、免费额度消耗估算和失败原因，不记录不必要的商家隐私内容。
 
-## 当前真实状态
+## 当前真实状态（2026-12-04）
 
-当前代码已将商家素材视觉理解、AI导演、中文TTS、远程原创配乐（失败时本地原创配乐回退）、参考视频分析及显式启用的图生视频连接到 SN 主流程。图片生成、ASR、图片增强已有网关路由和客户端适配器，但尚未进入自动制作主流程，避免无用户确认地生成虚构素材或触发额外调用。所有远程供应商仍须在后端填写凭据并进行真实服务端/手机端联调；路由存在不代表供应商已配置、可访问或已验收。
+- GPU AI 服务已补充统一网关兼容路由：导演、素材视觉、参考视频视觉、Provider 状态与能力状态。
+- `/v1/providers` 不返回任何 API Key 或 Secret；能力清单区分“已配置”和“未接入”。
+- TTS、远程配乐、图片生成、ASR、图片增强及异步任务结果目前返回明确未配置/不支持状态，不会伪造成功，也不会自动切换收费供应商。
+- `backend/gpu-ai-service` 的单元测试与 Python 编译检查已由 GitHub Actions 通过。
+- **线上部署尚未完成**：当前 `aiEndpoint` 仍指向旧的 ModelScope TTS 服务域名；该域名不能因为路径已在代码中实现就视为统一网关。不要在真实 GPU 服务部署并逐路由验证之前，将前端配置改指向该域名。
+- 所有模型供应商仍须在后端配置凭据并进行真实服务端/手机端联调；路由存在不代表供应商已配置、可访问或已验收。

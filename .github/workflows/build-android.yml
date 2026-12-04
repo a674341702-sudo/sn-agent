@@ -110,6 +110,20 @@ jobs:
         run: |
           chmod +x gradlew
           ./gradlew assembleDebug
+      - name: Verify APK uses the cached debug keystore
+        run: |
+          set -euo pipefail
+          echo "--- Gradle signing report ---"
+          (cd android && ./gradlew :app:signingReport)
+          KEY_CERT="$(keytool -list -v -keystore "$HOME/.android/debug.keystore" -storepass android -alias androiddebugkey | awk -F': ' '/SHA256:/{print $2; exit}' | tr -d ':' | tr '[:upper:]' '[:lower:]')"
+          APK_CERT="$("$ANDROID_HOME/build-tools/35.0.0/apksigner" verify --print-certs android/app/build/outputs/apk/debug/app-debug.apk | awk -F': ' '/Signer #1 certificate SHA-256 digest:/{print $2; exit}' | tr -d ':' | tr '[:upper:]' '[:lower:]')"
+          echo "Cached keystore certificate: $KEY_CERT"
+          echo "Built APK certificate:       $APK_CERT"
+          test -n "$KEY_CERT" && test -n "$APK_CERT"
+          if [ "$KEY_CERT" != "$APK_CERT" ]; then
+            echo "ERROR: APK is not signed by the cached debug keystore."
+            exit 1
+          fi
       - name: Verify APK signature
         run: |
           "$ANDROID_HOME/build-tools/35.0.0/apksigner" verify --verbose --print-certs android/app/build/outputs/apk/debug/app-debug.apk

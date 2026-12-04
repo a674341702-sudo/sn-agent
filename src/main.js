@@ -39,6 +39,7 @@ import { selectImageToVideoHeroShot, buildImageToVideoPrompt } from './image-to-
 import { isRemoteTtsConfigured, checkRemoteTtsHealth, getRemoteTtsVoiceCatalog, synthesizeMerchantVoice } from './tts/remote-tts-client.js';
 import { analyzeMerchantMedia } from './vision/merchant-media-client.js';
 import { generateMerchantMusic } from './music/remote-music-client.js';
+import { enhanceMerchantHeroImage } from './image-enhancement-client.js';
 
 // --- Global State ---
 let composition = null;
@@ -489,6 +490,25 @@ function bindHomeDashboard() {
       }
       if (directorApplied.applied) {
         showToast('云端导演已完成故事编排：' + shotPlan.length + ' 个镜头将按导演顺序进入时间线。', 'success', 6500);
+      }
+      const imageEnhancementOptIn = document.getElementById('sn-image-enhance-optin')?.checked === true;
+      if (imageEnhancementOptIn) {
+        const heroImageIndex = selectedFiles.findIndex(file => String(file?.type || '').startsWith('image/'));
+        if (heroImageIndex >= 0) {
+          try {
+            button.textContent = '正在检查主视觉图片增强能力…';
+            const enhancement = await enhanceMerchantHeroImage(selectedFiles[heroImageIndex], { enabled: true });
+            if (enhancement.status === 'enhanced') {
+              selectedFiles[heroImageIndex] = enhancement.file;
+              showToast('首张主视觉照片已完成 2 倍画质增强，并将进入成片。', 'success', 5500);
+            } else {
+              showToast(enhancement.reason || '图片增强供应商尚未启用，本次保留原图，不会产生图片增强调用。', 'info', 6500);
+            }
+          } catch (enhancementError) {
+            console.warn('[SN画质增强] 主视觉图片增强失败，保留原图继续制作：', enhancementError);
+            showToast('图片增强暂不可用，已保留原图继续制作：' + (enhancementError?.message || '服务暂时不可用'), 'warning', 6500);
+          }
+        }
       }
       const imageMotionOptIn = document.getElementById('sn-image-motion-optin')?.checked === true;
       if (imageMotionOptIn) {

@@ -1,4 +1,4 @@
-import { getDedicatedAiServiceUrl } from '../ai-service-client.js';
+import { getAiServiceUrl } from '../ai-service-client.js';
 
 const MAX_FILES = 12;
 const MAX_FILE_BYTES = 40 * 1024 * 1024;
@@ -13,7 +13,7 @@ export async function analyzeMerchantMedia(files, {
   fetchImpl = globalThis.fetch,
   config
 } = {}) {
-  const endpoint = getDedicatedAiServiceUrl('mediaVision', config);
+  const endpoint = getAiServiceUrl('mediaVision', config);
   if (!endpoint) return null;
   const media = Array.from(files || []);
   if (!media.length || media.length > MAX_FILES) {

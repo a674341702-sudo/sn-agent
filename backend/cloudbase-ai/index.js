@@ -190,7 +190,7 @@ exports.main = async (event = {}) => {
     service: "sn-agent-cloudbase-ai",
     status: "ready",
     authentication: "cloudbase-user-session",
-    modelConfigured: Boolean(process.env.SN_AI_API_KEY || process.env.TOKENHUB_API_KEY)
+    modelConfigured: Boolean(process.env.SN_DIRECTOR_API_KEY || process.env.SN_AI_API_KEY || process.env.TOKENHUB_API_KEY)
   }, origin);
   if (method !== "POST") return json(405, { error: "method_not_allowed" }, origin);
   if (!origin || !allowedOrigins.has(origin)) return json(403, { error: "origin_required", message: "请从 SN 官方页面发起请求" }, origin);
@@ -225,11 +225,11 @@ exports.main = async (event = {}) => {
   if (!allowRequest("ip:" + clientIp) || !allowRequest("user:" + identity.uid)) {
     return json(429, { error: "rate_limited", message: "请求过于频繁，请稍后再试" }, origin);
   }
-  const apiKey = process.env.SN_AI_API_KEY || process.env.TOKENHUB_API_KEY;
+  const apiKey = process.env.SN_DIRECTOR_API_KEY || process.env.SN_AI_API_KEY || process.env.TOKENHUB_API_KEY;
   if (!apiKey) return json(503, { error: "ai_not_configured", message: "尚未配置模型服务 API Key；自托管模型可设置 SN_AI_BASE_URL 与 SN_AI_API_KEY" }, origin);
-  const baseUrl = process.env.SN_AI_BASE_URL || process.env.TOKENHUB_BASE_URL || "https://tokenhub.tencentmaas.com/v1";
-  const model = process.env.SN_AI_MODEL || process.env.TOKENHUB_MODEL || "hy4-flash";
-  const provider = process.env.SN_AI_PROVIDER || (process.env.SN_AI_BASE_URL ? "Self-hosted OpenAI-compatible model" : "Tencent Cloud TokenHub");
+  const baseUrl = process.env.SN_DIRECTOR_BASE_URL || process.env.SN_AI_BASE_URL || process.env.TOKENHUB_BASE_URL || "https://tokenhub.tencentmaas.com/v1";
+  const model = process.env.SN_DIRECTOR_MODEL || process.env.SN_AI_MODEL || process.env.TOKENHUB_MODEL || "hy4-flash";
+  const provider = process.env.SN_DIRECTOR_PROVIDER || process.env.SN_AI_PROVIDER || ((process.env.SN_DIRECTOR_BASE_URL || process.env.SN_AI_BASE_URL) ? "Self-hosted OpenAI-compatible model" : "Tencent Cloud TokenHub");
   const content = [{
     type: "text",
     text: "你是专业的中国本地商家短视频导演。只根据商家文字和真实素材生成可执行的竖屏短视频脚本。不得臆造价格、销量、资质、效果、地址、顾客评价或不存在的商品。素材无法确认的内容写“需商家确认”。\n" +

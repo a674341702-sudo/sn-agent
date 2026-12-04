@@ -13,14 +13,14 @@ import {
 assert.equal(getAiServiceBaseUrl({ aiEndpoint: 'https://ai.example.com/' }), 'https://ai.example.com');
 assert.equal(getAiServiceBaseUrl({ ttsEndpoint: 'https://legacy.example.com' }), 'https://legacy.example.com');
 assert.equal(getAiServiceBaseUrl({}), '');
-assert.equal(getAiServiceUrl('director', { directorEndpoint: 'https://director-only.example.com' }), 'https://director-only.example.com/v1/production/plan');
-assert.equal(getDedicatedAiServiceUrl('director', { directorEndpoint: 'https://director-only.example.com' }), 'https://director-only.example.com/v1/production/plan');
+assert.equal(getAiServiceUrl('director', { directorEndpoint: 'https://director-only.example.com' }), 'https://director-only.example.com/v1/director/generate');
+assert.equal(getDedicatedAiServiceUrl('director', { directorEndpoint: 'https://director-only.example.com' }), 'https://director-only.example.com/v1/director/generate');
 globalThis.XIAOZHI_CONFIG = { aiEndpoint: 'https://ai.example.com/' };
 assert.equal(getRemoteTtsEndpoint(), 'https://ai.example.com');
 globalThis.XIAOZHI_CONFIG = { ttsEndpoint: 'https://legacy.example.com/' };
 assert.equal(getRemoteTtsEndpoint(), 'https://legacy.example.com');
 globalThis.XIAOZHI_CONFIG = { aiEndpoint: 'https://director.example.com', ttsEndpoint: 'https://tts.example.com' };
-assert.equal(getAiServiceUrl('director'), 'https://director.example.com/v1/production/plan');
+assert.equal(getAiServiceUrl('director'), 'https://director.example.com/v1/director/generate');
 assert.equal(getAiServiceUrl('tts'), 'https://tts.example.com/v1/tts');
 assert.equal(getAiServiceUrl('capabilities'), 'https://director.example.com/v1/capabilities');
 assert.equal(getAiServiceUrl('imageToVideo', { aiEndpoint: 'https://director.example.com' }), 'https://director.example.com/v1/video/generate');
@@ -36,8 +36,10 @@ assert.equal(getAiServiceUrl('capabilities', { aiEndpoint: 'https://gpu.example.
 assert.equal(getAiServiceUrl('imageToVideo', { aiEndpoint: 'https://gpu.example.com', ttsEndpoint: 'https://tts.example.com' }), 'https://gpu.example.com/v1/video/generate');
 assert.equal(getRemoteTtsEndpoint(), 'https://tts.example.com');
 globalThis.XIAOZHI_CONFIG = {};
-assert.equal(getAiServiceUrl('director', { aiEndpoint: 'https://ai.example.com' }), 'https://ai.example.com/v1/production/plan');
+assert.equal(getAiServiceUrl('director', { aiEndpoint: 'https://ai.example.com' }), 'https://ai.example.com/v1/director/generate');
 assert.equal(getAiServiceUrl('mediaAnalysis', { aiEndpoint: 'https://ai.example.com' }), 'https://ai.example.com/v1/media/analyze');
+assert.equal(getAiServiceUrl('mediaVision', { aiEndpoint: 'https://ai.example.com' }), 'https://ai.example.com/v1/media/vision');
+assert.equal(getAiServiceUrl('videoVision', { aiEndpoint: 'https://ai.example.com' }), 'https://ai.example.com/v1/video/vision');
 assert.equal(getAiServiceUrl('videoAnalysis', { aiEndpoint: 'https://ai.example.com' }), 'https://ai.example.com/v1/video/analyze');
 assert.equal(getDedicatedAiServiceUrl('mediaAnalysis', { mediaAnalysisEndpoint: 'https://vision.example.com' }), 'https://vision.example.com/v1/media/analyze');
 assert.equal(getDedicatedAiServiceUrl('mediaAnalysis', { aiEndpoint: 'https://ai.example.com' }), '');
@@ -57,7 +59,7 @@ const payload = await requestAiServiceJson('director', {
   }
 });
 assert.equal(payload.success, true);
-assert.equal(captured.url, 'https://ai.example.com/v1/production/plan');
+assert.equal(captured.url, 'https://ai.example.com/v1/director/generate');
 assert.equal(captured.options.credentials, 'omit');
 assert.equal(captured.options.cache, 'no-store');
 assert.equal(captured.options.headers.Accept, 'application/json');

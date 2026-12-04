@@ -3,6 +3,28 @@ import { getAiServiceBaseUrl } from '../ai-service-client.js';
 const MAX_TTS_AUDIO_BYTES = 40 * 1024 * 1024;
 const FALLBACK_CHINESE_VOICES = new Set(['xiaozhi_zh_f_warm','xiaozhi_zh_f_clear','xiaozhi_zh_f_soft','xiaozhi_zh_m_steady','xiaozhi_zh_m_bright','xiaozhi_zh_m_deep']);
 let remoteChineseVoiceIds = new Set(FALLBACK_CHINESE_VOICES);
+async function fetchWithTimeout(url, options, timeoutMs, timeoutMessage) {
+  const controller = new AbortController();
+  const externalSignal = options?.signal;
+  let timedOut = false;
+  const abortFromCaller = () => controller.abort(externalSignal?.reason);
+  if (externalSignal?.aborted) abortFromCaller();
+  else externalSignal?.addEventListener('abort', abortFromCaller, { once: true });
+  const timer = setTimeout(() => {
+    timedOut = true;
+    controller.abort(new DOMException(timeoutMessage, 'TimeoutError'));
+  }, timeoutMs);
+  try {
+    return await fetch(url, { ...options, signal: controller.signal });
+  } catch (error) {
+    if (timedOut) throw new Error(timeoutMessage);
+    throw error;
+  } finally {
+    clearTimeout(timer);
+    externalSignal?.removeEventListener('abort', abortFromCaller);
+  }
+}
+
 const KNOWN_VOICE_LABELS = Object.freeze({
   xiaozhi_zh_f_warm: '温柔女声',
   xiaozhi_zh_f_clear: '清晰女声',
@@ -37,7 +59,7 @@ async function readError(response) {
 export async function getRemoteTtsVoiceCatalog({ signal } = {}) {
   const endpoint = getRemoteTtsEndpoint();
   if (!endpoint) return [];
-  const response = await fetch(endpoint + '/v1/voices', { method: 'GET', signal, cache: 'no-store' });
+  const response = await fetchWithTimeout(endpoint + '/v1/voices', { method: 'GET', signal, cache: 'no-store' }, 15000, '中文配音音色目录连接超时（15秒），请检查网络或服务状态');
   if (!response.ok) throw new Error('配音音色目录读取失败（HTTP ' + response.status + '）');
   const payload = await response.json();
   const voices = Array.isArray(payload.voices) ? payload.voices : [];
@@ -56,7 +78,7 @@ export async function getRemoteTtsVoiceCatalog({ signal } = {}) {
 export async function checkRemoteTtsHealth({ signal } = {}) {
   const endpoint = getRemoteTtsEndpoint();
   if (!endpoint) return { configured: false, ready: false };
-  const response = await fetch(endpoint + '/health', { method: 'GET', signal, cache: 'no-store' });
+  const response = await fetchWithTimeout(endpoint + '/health', { method: 'GET', signal, cache: 'no-store' }, 12000, '中文配音服务连接超时（12秒），请检查网络或服务状态');
   if (!response.ok) throw new Error('配音服务健康检查失败（HTTP ' + response.status + '）');
   const payload = await response.json();
   const ready = payload.ready === true || payload.status === 'ready' || payload.status === 'ok';
@@ -116,13 +138,13 @@ export async function synthesizeMerchantVoice({ text, voice = 'xiaozhi_zh_f_warm
   if (narration.length > 600) throw new Error('配音文案超过600字，请先精简');
   if (!remoteChineseVoiceIds.has(voice)) throw new Error('所选音色不在服务端已验证的中文音色目录中，请刷新音色列表');
 
-  const response = await fetch(endpoint + '/v1/tts', {
+  const response = await fetchWithTimeout(endpoint + '/v1/tts', {
     method: 'POST',
-    headers: { 'Content-Type': 'application/json', 'Accept': 'audio/mpeg' },
+    headers: { 'Content-Type': 'application/json', 'Accept': 'audio/wav, audio/mpeg' },
     body: JSON.stringify({ text: narration, voice, rate: '+0%', pitch: '+0Hz' }),
     signal,
     cache: 'no-store'
-  });
+  }, 90000, '中文人声生成超过90秒仍未响应，已停止本次请求；请稍后重试');
   if (!response.ok) {
     const detail = await readError(response);
     throw new Error(detail || ('AI 配音服务返回错误（HTTP ' + response.status + '）'));

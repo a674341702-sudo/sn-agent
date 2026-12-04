@@ -77,9 +77,10 @@ globalThis.XIAOZHI_CONFIG = {
 
 ## 当前真实状态（2026-12-04）
 
-- GPU AI 服务已补充统一网关兼容路由：导演、素材视觉、参考视频视觉、Provider 状态与能力状态。
-- `/v1/providers` 不返回任何 API Key 或 Secret；能力清单区分“已配置”和“未接入”。
-- TTS、远程配乐、图片生成、ASR、图片增强及异步任务结果目前返回明确未配置/不支持状态，不会伪造成功，也不会自动切换收费供应商。
-- `backend/gpu-ai-service` 的单元测试与 Python 编译检查已由 GitHub Actions 通过。
-- **线上部署尚未完成**：当前 `aiEndpoint` 仍指向旧的 ModelScope TTS 服务域名；该域名不能因为路径已在代码中实现就视为统一网关。不要在真实 GPU 服务部署并逐路由验证之前，将前端配置改指向该域名。
-- 所有模型供应商仍须在后端配置凭据并进行真实服务端/手机端联调；路由存在不代表供应商已配置、可访问或已验收。
+- SN 的统一网关主服务是 `backend/modelscope-tts`，不是单独的 `backend/gpu-ai-service`。它已经包含 `/v1/providers`、`/v1/capabilities`、导演、商家视觉、参考视频视觉、图片生成、图片增强、ASR、配乐、图生视频任务、音色目录和 TTS 路由。
+- `backend/modelscope-tts/provider_registry.py` 与 `provider_gateway.py` 提供服务端密钥注册和通用代理适配。API Key 只从服务端环境变量读取，不从浏览器传入。
+- 通用代理要求供应商遵循约定协议；若供应商字段、任务状态或音频返回格式不同，仍需增加对应厂商映射器。配置完整仅代表适配器可尝试调用，不等于上游真实调用已经验收。
+- `backend/modelscope-tts` 的 Docker/语音冒烟工作流会构建镜像、检查 Provider 路由并测试六种中文音色；本轮已把 Provider Gateway 单元测试纳入该工作流。
+- **线上服务当前需要重新部署核对**：前端配置仍指向 `https://a674341702-xiaozhi-tts.ms.show`，但此前访问该域名的 `/v1/providers` 返回 404，而仓库当前 `backend/modelscope-tts/app.py` 已有该路由。这说明线上部署版本与仓库代码不一致，不能只改前端地址来解决。
+- 下一步应将 `backend/modelscope-tts` 目录重新部署到现有 ModelScope Docker 创空间，先验证 `/health`、`/v1/providers`、`/v1/capabilities`、`/v1/voices`，再逐项填写 API Key 并做真实调用。不要覆盖或改动其他独立服务空间。
+- `backend/gpu-ai-service` 是另一套本地/自托管模型服务实验后端，不作为当前统一网关的首选入口。

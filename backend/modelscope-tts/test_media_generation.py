@@ -87,13 +87,13 @@ class MediaGenerationTests(unittest.TestCase):
             wrong_type = self.client.post("/v1/images/upscale",
                 files={"file": ("song.mp3", b"audio", "audio/mpeg")}, data={"scale": "2"})
             wrong_scale = self.client.post("/v1/images/upscale",
-                files={"file": ("photo.jpg", b"\\xff\\xd8\\xff" + bytes(200), "image/jpeg")}, data={"scale": "8"})
+                files={"file": ("photo.jpg", b"\xff\xd8\xff" + bytes(200), "image/jpeg")}, data={"scale": "8"})
         self.assertEqual(wrong_type.status_code, 415)
         self.assertEqual(wrong_scale.status_code, 400)
         proxy.assert_not_awaited()
 
     def test_upscale_requires_valid_image_result(self):
-        source = b"\\xff\\xd8\\xff" + bytes(200)
+        source = b"\xff\xd8\xff" + bytes(200)
         with patch.object(service, "proxy_upload", new=AsyncMock(return_value=Response(
             content=b"not-an-image" + bytes(200), media_type="image/png"
         ))):
@@ -102,8 +102,8 @@ class MediaGenerationTests(unittest.TestCase):
         self.assertEqual(response.status_code, 502)
 
     def test_upscale_returns_valid_image_result(self):
-        source = b"\\xff\\xd8\\xff" + bytes(200)
-        output = b"\\x89PNG\\r\\n\\x1a\\n" + bytes(200)
+        source = b"\xff\xd8\xff" + bytes(200)
+        output = b"\x89PNG\r\n\x1a\n" + bytes(200)
         with patch.object(service, "proxy_upload", new=AsyncMock(return_value=Response(
             content=output, media_type="image/png"
         ))):
@@ -125,7 +125,7 @@ class MediaGenerationTests(unittest.TestCase):
         self.assertEqual(bad_result.status_code, 502)
 
     def test_image_generation_accepts_valid_base64_png_result(self):
-        png = b"\\x89PNG\\r\\n\\x1a\\n" + bytes(200)
+        png = b"\x89PNG\r\n\x1a\n" + bytes(200)
         payload = {"data": [{"b64_json": base64.b64encode(png).decode("ascii")}]}
         with patch.object(service, "proxy_json", new=AsyncMock(return_value=Response(
             content=json.dumps(payload).encode(), media_type="application/json"

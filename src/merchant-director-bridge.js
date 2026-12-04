@@ -68,8 +68,8 @@ export async function requestMerchantDirectorPlan({
     });
     if (!statusResponse.ok) throw new Error('无法读取 SN 供应商状态（HTTP ' + statusResponse.status + '）');
     const status = await statusResponse.json().catch(() => null);
-    if (status?.providers?.director_llm?.configured !== true) {
-      return { configured: false, reason: 'AI导演供应商尚未配置，已跳过照片上传' };
+    if (status?.providers?.director_llm?.enabled !== true) {
+      return { configured: false, reason: 'AI导演供应商尚未启用或未配置，已跳过照片上传' };
     }
   }
   const accessToken = useUnifiedGateway ? '' : String(await getAccessToken()).trim();

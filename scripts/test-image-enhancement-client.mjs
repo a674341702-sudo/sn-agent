@@ -1,4 +1,5 @@
 import assert from 'node:assert/strict';
+import { readFileSync } from 'node:fs';
 import { enhanceMerchantHeroImage } from '../src/image-enhancement-client.js';
 
 const config = { aiEndpoint: 'https://sn.example.com' };
@@ -43,5 +44,13 @@ assert.equal(enhanced.status, 'enhanced');
 assert.equal(enhanced.file.type, 'image/png');
 assert.equal(enhanced.file.name, '门店门头-增强.png');
 assert.equal(calls, 3);
+
+const mainSource = readFileSync(new URL('../src/main.js', import.meta.url), 'utf8');
+const htmlSource = readFileSync(new URL('../index.html', import.meta.url), 'utf8');
+assert.match(mainSource, /enhanceMerchantHeroImage/);
+assert.match(mainSource, /sn-image-enhance-optin/);
+assert.match(mainSource, /selectedFiles\[heroImageIndex\] = enhancement\.file/);
+assert.match(htmlSource, /id="sn-image-enhance-optin" type="checkbox"/);
+assert.doesNotMatch(htmlSource.match(/<input id="sn-image-enhance-optin"[^>]*>/)?.[0] || '', /checked/);
 
 console.log('SN image enhancement opt-in tests passed.');

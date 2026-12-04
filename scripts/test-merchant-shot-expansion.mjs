@@ -14,7 +14,7 @@ for (const industry of Object.keys(MERCHANT_SHOT_TEMPLATES)) {
 }
 const food = getMerchantShotPlan('餐饮探店', 10);
 assert.match(food[0].role, /开场/);
-assert.match(food[6].role, /用餐体验/);
+assert.match(food[7].role, /用餐体验/);
 assert.match(food[9].role, /品牌收尾/);
 const five = getMerchantShotPlan('酒店民宿', 5);
 assert.equal(five.length, 5);

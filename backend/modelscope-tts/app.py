@@ -300,7 +300,20 @@ async def music_generate(payload: dict):
 async def video_generate(image: UploadFile = File(...), prompt: str = "", orientation: str = "portrait"):
     if orientation not in {"portrait", "landscape"}:
         raise HTTPException(status_code=400, detail="视频方向只支持 portrait 或 landscape")
-    return await proxy_upload("image_to_video", image, {"prompt": prompt[:2000], "orientation": orientation}, timeout=600.0)
+    response = await proxy_upload("image_to_video", image, {"prompt": prompt[:2000], "orientation": orientation}, timeout=600.0)
+    if "json" in (response.media_type or "").lower():
+        try:
+            data = json.loads(response.body)
+        except ValueError:
+            raise HTTPException(status_code=502, detail="图生视频供应商返回的任务JSON无效")
+        job_id = data.get("job_id") or data.get("id") or data.get("task_id") or (data.get("data") or {}).get("id")
+        if not job_id:
+            raise HTTPException(status_code=502, detail="图生视频供应商没有返回 job_id / task_id")
+        return {"success": True, "job_id": str(job_id), "status": data.get("status") or data.get("state") or "queued",
+                "provider_response": data}
+    if "video/mp4" not in (response.media_type or "").lower():
+        raise HTTPException(status_code=502, detail="图生视频供应商既未返回MP4，也未返回任务编号")
+    return response
 
 
 @app.get("/v1/video/jobs/{job_id}")
@@ -318,7 +331,12 @@ async def video_job_status(job_id: str):
         raise HTTPException(status_code=502, detail="视频任务状态查询失败：" + type(exc).__name__) from exc
     if upstream.status_code >= 400:
         raise HTTPException(status_code=upstream.status_code, detail="上游视频任务查询失败：" + upstream.text[:800])
-    return Response(content=upstream.content, media_type="application/json")
+    try:
+        data = upstream.json()
+    except ValueError:
+        raise HTTPException(status_code=502, detail="视频任务状态JSON无效")
+    state = data.get("status") or data.get("state") or data.get("task_status") or (data.get("data") or {}).get("status") or "processing"
+    return {"success": True, "job_id": job_id, "status": str(state).lower(), "provider_response": data}
 
 
 

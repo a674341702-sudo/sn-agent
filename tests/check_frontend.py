@@ -62,7 +62,7 @@ for path, tokens in checks.items():
         assert token in source, f"{path} missing required production capability token: {token}"
 
 config = Path("public/xiaozhi-config.js").read_text(encoding="utf-8")
-assert "ttsEndpoint" in config and "cloudBasePublishableKey" in config, "runtime TTS and CloudBase config must exist"
+assert "aiEndpoint" in config and "ttsEndpoint" in config and "cloudBasePublishableKey" in config, "runtime TTS and CloudBase config must exist"
 assert "a674341702-xiaozhi-tts.ms.show" in config, "legacy Chinese voice service endpoint must be preserved"
 assert "/sn-agent/" in Path("vite.config.js").read_text(encoding="utf-8"), "GitHub Pages base path must match SN repository"
 assert "CLOUDBASE_PUBLISHABLE_KEY" in Path(".github/workflows/pages.yml").read_text(encoding="utf-8"), "optional CloudBase publishable key injection must remain"

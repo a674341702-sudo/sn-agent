@@ -52,7 +52,7 @@ function resolveStoryEnergy(beat = {}) {
 export function getDefaultMusicChordPlan(industry = '', storyBeats = [], durationSeconds = DEFAULT_MUSIC_LOOP_SECONDS) {
   const style = MUSIC_STYLES[resolveMerchantMusicStyle(industry)];
   const duration = Number.isFinite(Number(durationSeconds))
-    ? Math.max(5, Math.min(60, Number(durationSeconds)))
+    ? Math.max(5, Math.min(180, Number(durationSeconds)))
     : DEFAULT_MUSIC_LOOP_SECONDS;
   const count = Math.max(2, Math.ceil(duration / 3));
   const segmentDuration = duration / count;

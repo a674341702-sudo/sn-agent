@@ -11,7 +11,7 @@ const brief = buildCommercialDirectorBrief({
 assert.equal(COMMERCIAL_DIRECTOR_STANDARD_VERSION, '2026.12.1');
 assert.match(brief, /照片轮播/);
 assert.match(brief, /短视频留存与商业广告导演层/);
-assert.match(brief, /0–2秒钩子/);
+assert.match(brief, /开头0–2秒/);
 assert.match(brief, /每1.5–2.5秒/);
 assert.match(brief, /assetIndex必须引用实际素材索引/);
 assert.match(brief, /2条可替换的开场钩子文案/);

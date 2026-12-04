@@ -2,7 +2,8 @@
 
 ## 当前实现
 
-- FastAPI 提供 `GET /health`、`GET /v1/voices`、`POST /v1/tts` 和商家制作计划接口。
+- FastAPI 提供 `GET /health`、`GET /v1/voices`、`POST /v1/tts`、商家制作计划接口，以及 `POST /v1/video/analyze` 参考片切点分析接口。
+- 参考片分析集成 PySceneDetect（BSD-3-Clause）：识别镜头切点、镜头数量和平均镜头时长；它不识别具体景别或摄影机运动，后者仍需视觉模型分析。
 - 当前 Docker 默认引擎为 `edge`，通过 Python `edge-tts` 请求 Microsoft Edge 在线神经语音服务，再用 ffmpeg 转成 24kHz WAV。
 - Edge 在线引擎当前公开 6 个普通话音色 ID：3 女声、3 男声；`GET /v1/voices` 返回当前引擎实际可用目录。音色名称是产品展示标签，仍需逐个试听确认实际音色差异和发音效果。
 - 浏览器端通过 `src/tts/remote-tts-client.js` 调用服务；AI 配音 WAV 会导入成片时间线，背景音乐使用现有浏览器端原创配乐逻辑。
@@ -53,6 +54,10 @@ Docker 默认监听容器端口 7860。容器需要安装 ffmpeg，依赖清单�
 ```
 
 成功响应为 WAV 音频。文案最长 600 字；服务端默认每个 IP 每分钟最多 5 次请求。
+
+## 参考片镜头切点分析
+
+`POST /v1/video/analyze` 使用 multipart 字段 `video` 上传 MP4、MOV、WebM 或 MKV，最大 100MB。返回 PySceneDetect 的镜头段落起止时间、镜头数量和平均镜头时长。该接口只负责 cut/fade 节奏统计，不会凭空推断推拉摇移、景别或主体内容；SN 网页端会将切点统计与已有视觉模型的关键帧分析合并为导演参考笔记。依赖与许可说明见 `THIRD_PARTY_NOTICES.md`。
 
 ## 验收清单
 

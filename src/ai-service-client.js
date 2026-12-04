@@ -1,6 +1,7 @@
 const SERVICE_PATHS = Object.freeze({
   health: '/health',
   capabilities: '/v1/capabilities',
+  providers: '/v1/providers',
   director: '/v1/production/plan',
   mediaAnalysis: '/v1/media/analyze',
   videoAnalysis: '/v1/video/analyze',
@@ -102,4 +103,14 @@ export async function requestAiServiceJson(service, {
     throw new Error('AI 服务返回的数据格式不正确');
   }
   return payload;
+}
+
+/** Read safe provider readiness metadata. No secret values are returned. */
+export function getAiProviderRegistry(options = {}) {
+  return requestAiServiceJson('providers', { method: 'GET', ...options });
+}
+
+/** Read executable capabilities; configuration alone never implies availability. */
+export function getAiCapabilities(options = {}) {
+  return requestAiServiceJson('capabilities', { method: 'GET', ...options });
 }

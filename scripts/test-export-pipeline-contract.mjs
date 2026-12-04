@@ -77,7 +77,7 @@ assert.match(main, /exportWidthEl\) exportWidthEl\.value = String\(dims\.width\)
   '选择竖屏或方形画幅后，MP4导出尺寸必须同步，不能沿用旧画幅');
 assert.match(main, /clip\.startTime = cursor;[\\s\\S]*?clip\.duration = shotDuration/,
   '导演生成的画面必须按导演游标连续放置，不能因轨道自动避让产生黑屏空档');
-assert.match(main, /downloadBlob\\(blob, filename\\)/,
+assert.match(main, /downloadBlob\(blob, filename\)/,
   '主工作台必须将完成的MP4交给浏览器下载');
 assert.match(main, /signal\.aborted/,
   '主工作台必须处理用户取消导出');

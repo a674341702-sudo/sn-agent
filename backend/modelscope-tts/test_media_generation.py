@@ -80,7 +80,7 @@ class MediaGenerationTests(unittest.TestCase):
                 import asyncio
                 asyncio.run(proxy_music_audio({"duration_seconds": 180}))
         self.assertEqual(ctx.exception.status_code, 400)
-        client_type.assert_not_called()
+        self.assertIsNone(FakeMusicClient.request_body)
 
     def test_upscale_rejects_non_image_and_invalid_scale(self):
         with patch.object(service, "proxy_upload", new=AsyncMock()) as proxy:

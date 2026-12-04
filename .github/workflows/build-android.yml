@@ -78,6 +78,12 @@ jobs:
         run: node scripts/install-android-media-saver.mjs
       - name: Sync native Android project
         run: npx cap sync android
+      # Reuse one debug signing key across CI builds so Android accepts APK updates.
+      - name: Restore stable Android debug signing key
+        uses: actions/cache@v4
+        with:
+          path: ~/.android/debug.keystore
+          key: sn-android-debug-signing-v1
       - name: Build debug APK
         working-directory: android
         run: |

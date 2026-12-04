@@ -40,6 +40,12 @@ SN 的服务端统一网关已提供标准入口。后续接入 API 时，只需
 - 配乐：需返回原始音频，或JSON字段 audio_base64 / b64_audio / audio（Base64），并提供明确可商用授权信息。
 - 图生视频：创建任务必须返回 job_id、id 或 task_id；状态接口返回 status/state/task_status；结果接口返回 MP4。
 
+## 部署提醒
+- GitHub Pages 只部署前端静态资源。
+- Docker 工作流目前只构建镜像并做回归/语音测试，不会自动推送或替换现有 ModelScope Studio 服务。
+- 后端源码更新后，需将本目录 Dockerfile 重新部署到现有服务；再在该服务的 Secrets 中填写供应商变量。
+- 先完成服务端配置和 `/health`、`/v1/providers` 检查，再从 SN 页面做真实请求测试。
+
 ## 当前状态
 - SN后端统一代理路由和前端适配客户端已加入。
 - 未填写的供应商返回 503，不会尝试调用，也不会产生费用。

@@ -79,13 +79,13 @@ const FALLBACK_TRANSITIONS = ['cut', 'crossfade', 'cut', 'cut', 'crossfade', 'cu
 
 // Match the camera move to what the shot is trying to communicate.
 // These are restrained 2D moves; they do not invent unseen room geometry.
-function getFallbackCameraMotion(role, shotSize, beatIndex) {
+function getFallbackCameraMotion(role, shotSize, beatIndex, finalBeatIndex = 5) {
   const label = String(role || '');
   if (/门头|店招|招牌|外观|门店亮相|开场吸引/.test(label)) {
     return beatIndex % 2 === 0 ? 'reveal_left_to_right' : 'reveal_right_to_left';
   }
   // Finish by widening back out to the complete venue or its booking cue.
-  if (/结尾|引导|优惠|到店|行动|预订|预约/.test(label) || beatIndex === FALLBACK_STORY_BEATS.length - 1) {
+  if (/结尾|引导|优惠|到店|行动|预订|预约/.test(label) || beatIndex === finalBeatIndex) {
     return 'cinematic_pull_out';
   }
   if (/房间|客房|空间|环境|公共区域|大厅|全景|交通|周边|位置/.test(label) || shotSize === 'wide') {
@@ -98,11 +98,11 @@ function getFallbackCameraMotion(role, shotSize, beatIndex) {
   return beatIndex % 2 === 0 ? 'cinematic_push_in' : 'reveal_right_to_left';
 }
 
-function varyRepeatedFallbackMotion(motion, role, shotSize, beatIndex, previousMotion) {
+function varyRepeatedFallbackMotion(motion, role, shotSize, beatIndex, previousMotion, finalBeatIndex = 5) {
   if (!motion || motion !== previousMotion) return motion;
   const label = String(role || '');
   // Keep the final pull-back as a deliberate visual landing for the CTA.
-  if (/结尾|引导|优惠|到店|行动|预订|预约/.test(label) || beatIndex === FALLBACK_STORY_BEATS.length - 1) return motion;
+  if (/结尾|引导|优惠|到店|行动|预订|预约/.test(label) || beatIndex === finalBeatIndex) return motion;
   // Consecutive close details should not feel like the same digital zoom.
   if (/细节|菜品|产品|设施|制作|操作|材质/.test(label) || shotSize === 'detail' || shotSize === 'close_up') {
     return beatIndex % 2 === 0 ? 'tilt_reveal_up' : 'reveal_left_to_right';
@@ -118,9 +118,14 @@ function varyRepeatedFallbackMotion(motion, role, shotSize, beatIndex, previousM
 export function getMerchantShotPlan(industry, count = 6) {
   const base = MERCHANT_SHOT_TEMPLATES[industry] || MERCHANT_SHOT_TEMPLATES['其他门店'];
   const source = [...base, ...(MERCHANT_SHOT_EXTENSIONS[industry] || MERCHANT_SHOT_EXTENSIONS['其他门店'])];
-  const plan = Array.from({ length: Math.max(1, count) }, (_, index) => {
+  const requestedCount = Math.max(1, Math.min(10, Math.floor(Number(count) || 1)));
+  // Preserve the proven six-photo story. Only use the extended beats when
+  // the merchant has supplied seven to ten photos.
+  const storyBeats = requestedCount > 6 ? FALLBACK_STORY_BEATS : ['hook', 'reveal', 'setup', 'detail', 'proof', 'cta'];
+  const finalBeatIndex = storyBeats.length - 1;
+  const plan = Array.from({ length: requestedCount }, (_, index) => {
     const item = source[index % source.length];
-    const beatIndex = index % FALLBACK_STORY_BEATS.length;
+    const beatIndex = index % storyBeats.length;
     const shotSize = item.shot_size || (/门头|外观|全景|空间|环境|房间/.test(item.role) ? 'wide' :
       /细节|特写|菜品|产品|设施/.test(item.role) ? 'detail' : FALLBACK_SHOT_SIZES[beatIndex]);
     return {
@@ -128,9 +133,9 @@ export function getMerchantShotPlan(industry, count = 6) {
       role: item.role + (index >= source.length ? '（补充镜头）' : ''),
       // Even without a remote director service, fallback shots follow a
       // recognizable hook → reveal → setup → detail → proof → CTA rhythm.
-      story_beat: item.story_beat || FALLBACK_STORY_BEATS[beatIndex],
+      story_beat: item.story_beat || storyBeats[beatIndex],
       shot_size: shotSize,
-      motion: item.motion || getFallbackCameraMotion(item.role, shotSize, beatIndex),
+      motion: item.motion || getFallbackCameraMotion(item.role, shotSize, beatIndex, finalBeatIndex),
       transition_out: item.transition_out || FALLBACK_TRANSITIONS[beatIndex]
     };
   });
@@ -139,13 +144,13 @@ export function getMerchantShotPlan(industry, count = 6) {
   return plan.map((shot, index) => {
     const previous = plan[index - 1];
     if (shot.motion !== previous?.motion || shot.motion !== getFallbackCameraMotion(
-      shot.role.replace('（补充镜头）', ''), shot.shot_size, index % FALLBACK_STORY_BEATS.length
+      shot.role.replace('（补充镜头）', ''), shot.shot_size, index % storyBeats.length, finalBeatIndex
     ) || shot.motion === 'cinematic_pull_out' && (index % storyBeats.length) === finalBeatIndex) return shot;
     return {
       ...shot,
       motion: varyRepeatedFallbackMotion(
         shot.motion, shot.role, shot.shot_size,
-        index % FALLBACK_STORY_BEATS.length, previous.motion
+        index % storyBeats.length, previous.motion, finalBeatIndex
       )
     };
   });

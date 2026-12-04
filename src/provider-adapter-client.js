@@ -43,7 +43,9 @@ export async function generateAiImage(payload = {}, options = {}) {
   if (!Array.isArray(result?.data) || !result.data.length) throw new Error('图片生成接口没有返回图片');
   const images = result.data.map(item => {
     if (typeof item?.b64_json === 'string' && item.b64_json.length > 100) {
-      return { src: 'data:image/png;base64,' + item.b64_json, revisedPrompt: item.revised_prompt || '' };
+      const mime = item.b64_json.startsWith('/9j/') ? 'image/jpeg'
+        : item.b64_json.startsWith('UklGR') ? 'image/webp' : 'image/png';
+      return { src: 'data:' + mime + ';base64,' + item.b64_json, revisedPrompt: item.revised_prompt || '' };
     }
     if (typeof item?.url === 'string' && item.url.startsWith('https://')) {
       return { src: item.url, revisedPrompt: item.revised_prompt || '' };

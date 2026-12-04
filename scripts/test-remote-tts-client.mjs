@@ -11,6 +11,7 @@ import {
 const originalConfig = globalThis.XIAOZHI_CONFIG;
 const originalFetch = globalThis.fetch;
 const originalAudioContext = globalThis.AudioContext;
+const originalSetTimeout = globalThis.setTimeout;
 let fakeAudioIsSilent = false;
 class FakeAudioContext {
   async decodeAudioData() {
@@ -94,6 +95,29 @@ try {
   fakeAudioIsSilent = true;
   await assert.rejects(() => synthesizeMerchantVoice({ text: '静音测试。' }), /接近静音/);
   fakeAudioIsSilent = false;
+
+  // A response may deliver headers quickly and then stall while its audio body
+  // downloads. The request timeout must remain active until blob() completes.
+  globalThis.setTimeout = (callback, delay, ...args) => {
+    if (delay === 240000) {
+      queueMicrotask(() => callback(...args));
+      return 0;
+    }
+    return originalSetTimeout(callback, delay, ...args);
+  };
+  globalThis.fetch = async (url, options) => ({
+    ok: true,
+    headers: { get: name => name === 'content-type' ? 'audio/wav' : null },
+    blob: () => new Promise((resolve, reject) => {
+      options.signal.addEventListener('abort', () => reject(new Error('body download aborted')), { once: true });
+    })
+  });
+  await assert.rejects(
+    () => synthesizeMerchantVoice({ text: '下载超时测试。' }),
+    /超过240秒/
+  );
+  globalThis.setTimeout = originalSetTimeout;
+
   const decodedCheck = await inspectDecodedTtsAudio(mp3, FakeAudioContext);
   assert.equal(decodedCheck.checked, true);
   assert.equal(decodedCheck.duration, 1);
@@ -120,6 +144,7 @@ try {
   assert.throws(() => getRemoteTtsEndpoint(), /HTTPS/);
 } finally {
   globalThis.fetch = originalFetch;
+  globalThis.setTimeout = originalSetTimeout;
   if (originalAudioContext === undefined) delete globalThis.AudioContext;
   else globalThis.AudioContext = originalAudioContext;
   if (originalConfig === undefined) delete globalThis.XIAOZHI_CONFIG;

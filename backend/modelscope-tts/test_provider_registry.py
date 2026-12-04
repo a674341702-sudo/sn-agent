@@ -9,6 +9,10 @@ class ProviderRegistryTests(unittest.TestCase):
         self.client = TestClient(service.app)
 
     def test_http_endpoints_expose_safe_registry_and_truthful_capabilities(self):
+        health = self.client.get('/health')
+        self.assertEqual(health.status_code, 200)
+        self.assertTrue(health.json().get('success'))
+        self.assertIn('service', health.json())
         providers = self.client.get('/v1/providers')
         capabilities = self.client.get('/v1/capabilities')
         self.assertEqual(providers.status_code, 200)

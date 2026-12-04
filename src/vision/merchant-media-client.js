@@ -13,7 +13,7 @@ export async function analyzeMerchantMedia(files, {
   fetchImpl = globalThis.fetch,
   config
 } = {}) {
-  const endpoint = getDedicatedAiServiceUrl('mediaAnalysis', config);
+  const endpoint = getDedicatedAiServiceUrl('mediaVision', config);
   if (!endpoint) return null;
   const media = Array.from(files || []);
   if (!media.length || media.length > MAX_FILES) {

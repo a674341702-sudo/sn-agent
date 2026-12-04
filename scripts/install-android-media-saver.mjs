@@ -31,7 +31,8 @@ public class MediaSaverPlugin extends Plugin {
             call.reject("安卓版本过低，暂不支持安全保存到视频目录");
             return;
         }
-        String filename = call.getString("filename", "SN宣传视频.mp4").replaceAll("[\\\\/:*?<>|]", "_").replace((char)34, '_');
+        String filename = call.getString("filename", "SN宣传视频.mp4");
+        filename = filename.replace('/', '_').replace((char)92, '_').replace(':', '_').replace('*', '_').replace('?', '_').replace((char)34, '_').replace('<', '_').replace('>', '_').replace('|', '_');
         if (!filename.toLowerCase().endsWith(".mp4")) filename += ".mp4";
         String id = UUID.randomUUID().toString();
         File file = new File(getContext().getCacheDir(), "sn-video-" + id + ".mp4");

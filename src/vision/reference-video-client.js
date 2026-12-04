@@ -1,4 +1,4 @@
-import { getDedicatedAiServiceUrl, getAiServiceBaseUrl } from '../ai-service-client.js';
+import { getAiServiceUrl, getAiServiceBaseUrl } from '../ai-service-client.js';
 
 const MAX_KEYFRAMES = 5;
 const MAX_FRAME_BYTES = 1024 * 1024;
@@ -8,7 +8,7 @@ export async function analyzeReferenceVideoKeyframes(frames, timestamps, duratio
   fetchImpl = globalThis.fetch,
   config
 } = {}) {
-  const endpoint = getDedicatedAiServiceUrl('videoVision', config);
+  const endpoint = getAiServiceUrl('videoVision', config);
   if (!endpoint) return null;
   const samples = Array.from(frames || []);
   const times = Array.from(timestamps || []);

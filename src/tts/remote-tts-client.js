@@ -1,4 +1,5 @@
 import { getAiServiceBaseUrl } from '../ai-service-client.js';
+import { isAndroidSystemTtsAvailable, synthesizeWithAndroidSystemTts } from './android-system-tts.js';
 
 const MAX_TTS_AUDIO_BYTES = 40 * 1024 * 1024;
 const FALLBACK_CHINESE_VOICES = new Set(['xiaozhi_zh_f_warm','xiaozhi_zh_f_clear','xiaozhi_zh_f_soft','xiaozhi_zh_m_steady','xiaozhi_zh_m_bright','xiaozhi_zh_m_deep']);
@@ -43,6 +44,7 @@ export function getRemoteTtsEndpoint() {
 }
 
 export function isRemoteTtsConfigured() {
+  if (isAndroidSystemTtsAvailable()) return true;
   try {
     return Boolean(getRemoteTtsEndpoint());
   } catch {
@@ -60,6 +62,7 @@ async function readError(response) {
 }
 
 export async function getRemoteTtsVoiceCatalog({ signal } = {}) {
+  if (isAndroidSystemTtsAvailable()) return [{ id: 'android_system_zh', name: '手机中文语音', gender: '', style: '使用手机已安装的中文语音引擎' }];
   const endpoint = getRemoteTtsEndpoint();
   if (!endpoint) return [];
   const payload = await fetchWithTimeout(endpoint + '/v1/voices', { method: 'GET', signal, cache: 'no-store' }, 45000, '中文配音音色目录连接或下载超时（45秒），请检查网络或服务状态', async response => {
@@ -80,6 +83,7 @@ export async function getRemoteTtsVoiceCatalog({ signal } = {}) {
 }
 
 export async function checkRemoteTtsHealth({ signal } = {}) {
+  if (isAndroidSystemTtsAvailable()) return { configured: true, ready: true, engine: 'Android 系统中文语音' };
   const endpoint = getRemoteTtsEndpoint();
   if (!endpoint) return { configured: false, ready: false };
   const payload = await fetchWithTimeout(endpoint + '/health', { method: 'GET', signal, cache: 'no-store' }, 60000, '中文配音服务启动、连接或响应超过60秒，请检查网络或服务状态', async response => {
@@ -136,6 +140,11 @@ export async function inspectDecodedTtsAudio(blob, AudioContextClass = globalThi
 }
 
 export async function synthesizeMerchantVoice({ text, voice = 'xiaozhi_zh_f_warm', signal } = {}) {
+  if (isAndroidSystemTtsAvailable()) {
+    const localBlob = await synthesizeWithAndroidSystemTts(text);
+    await inspectDecodedTtsAudio(localBlob);
+    return localBlob;
+  }
   const endpoint = getRemoteTtsEndpoint();
   if (!endpoint) throw new Error('统一中文配音服务尚未配置');
   const narration = String(text || '').trim();

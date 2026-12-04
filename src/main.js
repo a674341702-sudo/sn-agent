@@ -41,7 +41,7 @@ import { analyzeMerchantMedia } from './vision/merchant-media-client.js';
 import { generateMerchantMusic } from './music/remote-music-client.js';
 import { enhanceMerchantHeroImage } from './image-enhancement-client.js';
 import { synthesizeMerchantNarration } from './tts/merchant-narration.js';
-import { transcribeMerchantAudio } from './provider-adapter-client.js';
+import { transcribeMerchantAudio, generateAiImage } from './provider-adapter-client.js';
 import { isAndroidSystemTtsAvailable, getAndroidSystemTtsStatus, synthesizeWithAndroidSystemTts } from './tts/android-system-tts.js';
 
 // --- Global State ---
@@ -334,6 +334,46 @@ function bindHomeDashboard() {
       assetList.append(item);
     });
     if (resultPanel) resultPanel.hidden = true;
+  });
+
+  const inspirationPrompt = document.getElementById('sn-director-inspiration-prompt');
+  const inspirationGenerate = document.getElementById('sn-director-inspiration-generate');
+  const inspirationResults = document.getElementById('sn-director-inspiration-results');
+  inspirationGenerate?.addEventListener('click', async () => {
+    const prompt = inspirationPrompt?.value.trim() || '';
+    if (prompt.length < 4) {
+      showToast('请先写下想生成的视觉灵感描述。', 'warning');
+      inspirationPrompt?.focus();
+      return;
+    }
+    inspirationGenerate.disabled = true;
+    inspirationGenerate.textContent = '正在生成参考图…';
+    if (inspirationResults) inspirationResults.textContent = '正在请求图片生成服务；生成图只用于灵感参考，不会加入商家真实素材或成片。';
+    try {
+      const result = await generateAiImage({ prompt, n: 1 });
+      if (!inspirationResults) return;
+      inspirationResults.replaceChildren();
+      result.images.forEach((item, index) => {
+        const figure = document.createElement('figure');
+        figure.className = 'sn-director-inspiration-image';
+        const image = document.createElement('img');
+        image.src = item.src;
+        image.alt = 'AI 视觉灵感参考图 ' + (index + 1);
+        image.loading = 'lazy';
+        const caption = document.createElement('figcaption');
+        caption.textContent = 'AI 生成参考图 · 不会自动加入成片';
+        figure.append(image, caption);
+        inspirationResults.append(figure);
+      });
+      showToast('视觉灵感参考图已生成；它不会替代商家真实商品照片。', 'success', 5500);
+    } catch (error) {
+      const message = String(error?.message || '图片生成失败').slice(0, 180);
+      if (inspirationResults) inspirationResults.textContent = '参考图生成未完成：' + message;
+      showToast('图片生成暂不可用：' + message, 'error', 6500);
+    } finally {
+      inspirationGenerate.disabled = false;
+      inspirationGenerate.textContent = '生成视觉灵感参考图';
+    }
   });
 
   const directorAudioInput = document.getElementById('sn-director-audio');

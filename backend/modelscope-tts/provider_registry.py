@@ -23,7 +23,7 @@ PROVIDER_SLOTS = {
         "base_url_env": "SN_IMAGE_BASE_URL",
         "api_key_env": "SN_IMAGE_API_KEY",
         "model_env": "SN_IMAGE_MODEL",
-        "protocol": "openai-compatible-image",
+        "protocol": "openai-compatible-image-generation",
         "capability": "image_generation",
         "api_path_env": "SN_IMAGE_API_PATH",
     },

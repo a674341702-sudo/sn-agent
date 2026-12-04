@@ -4,6 +4,8 @@ const SERVICE_PATHS = Object.freeze({
   providers: '/v1/providers',
   director: '/v1/production/plan',
   mediaAnalysis: '/v1/media/analyze',
+  mediaVision: '/v1/media/vision',
+  videoVision: '/v1/video/vision',
   videoAnalysis: '/v1/video/analyze',
   voices: '/v1/voices',
   tts: '/v1/tts',
@@ -41,6 +43,8 @@ export function getDedicatedAiServiceUrl(service, config = globalThis.XIAOZHI_CO
   const key = ({
     director: 'directorEndpoint',
     mediaAnalysis: 'mediaAnalysisEndpoint',
+    mediaVision: 'mediaAnalysisEndpoint',
+    videoVision: 'videoAnalysisEndpoint',
     videoAnalysis: 'videoAnalysisEndpoint',
     voices: 'ttsEndpoint',
     tts: 'ttsEndpoint',
@@ -58,6 +62,8 @@ export function getAiServiceUrl(service, config) {
   const serviceEndpoint = ({
     director: settings.directorEndpoint,
     mediaAnalysis: settings.mediaAnalysisEndpoint,
+    mediaVision: settings.mediaAnalysisEndpoint,
+    videoVision: settings.videoAnalysisEndpoint,
     videoAnalysis: settings.videoAnalysisEndpoint,
     voices: settings.ttsEndpoint,
     tts: settings.ttsEndpoint,

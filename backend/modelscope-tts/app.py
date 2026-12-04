@@ -4,16 +4,18 @@ import os
 import subprocess
 import threading
 import time
+import tempfile
 from collections import defaultdict, deque
 from pathlib import Path
 
 import numpy as np
 import soundfile as sf
 import httpx
-from fastapi import FastAPI, HTTPException, Request
+from fastapi import FastAPI, HTTPException, Request, UploadFile, File
 from fastapi.middleware.cors import CORSMiddleware
 from fastapi.responses import Response
 from pydantic import BaseModel, Field
+from scenedetect import AdaptiveDetector, detect
 
 try:
     import edge_tts
@@ -117,6 +119,71 @@ def _kokoro_status():
         return True, None
     except Exception as exc:
         return False, "Kokoro 推理服务连接失败：" + type(exc).__name__
+
+
+MAX_REFERENCE_VIDEO_BYTES = 100 * 1024 * 1024
+REFERENCE_VIDEO_EXTENSIONS = {".mp4", ".mov", ".webm", ".mkv"}
+
+
+@app.post("/v1/video/analyze")
+def analyze_reference_video(video: UploadFile = File(...)):
+    """Detect reference-video cut rhythm with PySceneDetect (BSD-3-Clause)."""
+    suffix = Path(video.filename or "reference.mp4").suffix.lower()
+    if suffix not in REFERENCE_VIDEO_EXTENSIONS:
+        raise HTTPException(status_code=400, detail="参考视频仅支持 MP4、MOV、WebM 或 MKV")
+    temp_path = None
+    try:
+        with tempfile.NamedTemporaryFile(prefix="sn-reference-", suffix=suffix, delete=False) as temp:
+            temp_path = temp.name
+            total = 0
+            while True:
+                chunk = video.file.read(1024 * 1024)
+                if not chunk:
+                    break
+                total += len(chunk)
+                if total > MAX_REFERENCE_VIDEO_BYTES:
+                    raise HTTPException(status_code=413, detail="参考视频超过100MB，请先压缩或截取片段")
+                temp.write(chunk)
+        if total < 1024:
+            raise HTTPException(status_code=400, detail="参考视频文件为空或损坏")
+        scenes = detect(temp_path, AdaptiveDetector(min_scene_len=15))
+        cuts = []
+        for index, scene in enumerate(scenes[:120]):
+            start = max(0.0, float(scene[0].get_seconds()))
+            end = max(start, float(scene[1].get_seconds()))
+            if end <= start:
+                continue
+            cuts.append({
+                "index": index + 1,
+                "start_seconds": round(start, 3),
+                "end_seconds": round(end, 3),
+                "duration_seconds": round(end - start, 3)
+            })
+        duration = cuts[-1]["end_seconds"] if cuts else 0.0
+        average = sum(item["duration_seconds"] for item in cuts) / len(cuts) if cuts else 0.0
+        return {
+            "success": True,
+            "engine": "PySceneDetect",
+            "license": "BSD-3-Clause",
+            "duration_seconds": round(duration, 3),
+            "shot_count": len(cuts),
+            "average_shot_seconds": round(average, 3),
+            "cuts": cuts
+        }
+    except HTTPException:
+        raise
+    except Exception as exc:
+        raise HTTPException(status_code=422, detail="参考视频镜头切点分析失败：" + type(exc).__name__) from exc
+    finally:
+        if temp_path and os.path.exists(temp_path):
+            try:
+                os.unlink(temp_path)
+            except OSError:
+                pass
+        try:
+            video.file.close()
+        except Exception:
+            pass
 
 
 @app.get("/health")

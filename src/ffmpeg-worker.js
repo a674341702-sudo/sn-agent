@@ -181,7 +181,7 @@ export async function decodeAudioData(arrayBuffer, AudioContextClass = (window.A
 
 /** Identify narration by its semantic clip name, never by a hard-coded track ID. */
 export function isNarrationAudioClip(clip) {
-  return /配音|voice|narration/i.test(String(clip?.name || ''));
+  return /配音|旁白|中文人声|voice|narration|\btts\b/i.test(String(clip?.name || ''));
 }
 
 /**

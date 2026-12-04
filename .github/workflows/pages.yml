@@ -1,7 +1,9 @@
-name: Deploy SN智能体 to GitHub Pages
+name: Build and deploy SN with the complete Xiaozhi video engine
 
 on:
   push:
+    branches: [main, integration/xiaozhi-full-migration]
+  pull_request:
     branches: [main]
   workflow_dispatch:
 
@@ -23,68 +25,49 @@ jobs:
       - name: Set up Node.js
         uses: actions/setup-node@v4
         with:
-          node-version: 22
-      - name: Download verified CC0 background music
+          node-version: 20
+          cache: npm
+      - name: Install complete editor dependencies
+        run: ONNXRUNTIME_NODE_INSTALL=skip npm install --no-audit --no-fund
+      - name: Run full regression suite and production build
+        env:
+          BASE_PATH: /sn-agent/
+        run: npm run build
+      - name: Inject optional CloudBase publishable key
+        env:
+          CLOUDBASE_PUBLISHABLE_KEY: ${{ secrets.CLOUDBASE_PUBLISHABLE_KEY }}
         run: |
-          mkdir -p assets/music
-          BASE="https://raw.githubusercontent.com/farmmer938-lgtm/aeris-cc0-music/51ab767ca32558ae5686344fc3b29c7a4498b145/tracks"
-          curl --fail --location --retry 3 "$BASE/quiet-room.mp3" -o assets/music/quiet-room.mp3
-          curl --fail --location --retry 3 "$BASE/horizon-monolith.mp3" -o assets/music/horizon-monolith.mp3
-          test -s assets/music/quiet-room.mp3
-          test -s assets/music/horizon-monolith.mp3
-          KEYNATA_BASE="https://raw.githubusercontent.com/carf-coder/keynata-commons/f4b3d0582c7a1ecb725634383ccd41379d2587a2/release/tracks"
-          curl --fail --location --retry 3 "$KEYNATA_BASE/classical_piano_5702/classical_piano_5702.mp3" -o assets/music/keynata-piano.mp3
-          curl --fail --location --retry 3 "$KEYNATA_BASE/classical_duo_24016/classical_duo_24016.mp3" -o assets/music/keynata-strings.mp3
-          curl --fail --location --retry 3 "$KEYNATA_BASE/jpop_3piece_22007/jpop_3piece_22007.mp3" -o assets/music/keynata-pop.mp3
-          curl --fail --location --retry 3 "$KEYNATA_BASE/rock_standard_10020/rock_standard_10020.mp3" -o assets/music/keynata-rock.mp3
-          test -s assets/music/keynata-piano.mp3
-          test -s assets/music/keynata-strings.mp3
-          test -s assets/music/keynata-pop.mp3
-          test -s assets/music/keynata-rock.mp3
-          CLIPWRIGHT_BASE="https://github.com/OlegTestov/clipwright-music/releases/download/v2"
-          curl --fail --location --retry 3 "$CLIPWRIGHT_BASE/fma-holiznacc0-doodles-lofi-happy-mp3.mp3" -o assets/music/fma-doodles.mp3
-          echo "84db72387b14fa51294ba76a0bb3f72f39172527e5eb7964da8567596561ae72  assets/music/fma-doodles.mp3" | sha256sum --check --status
-          test -s assets/music/fma-doodles.mp3
-          curl --fail --location --retry 3 "$CLIPWRIGHT_BASE/fma-holiznacc0-going-home.mp3" -o assets/music/fma-going-home.mp3
-          echo "fd62a8ab5999c0b9d972b623156bf24126476ec754c7425e369d5a304d491651  assets/music/fma-going-home.mp3" | sha256sum --check --status
-          test -s assets/music/fma-going-home.mp3
-          curl --fail --location --retry 3 "$CLIPWRIGHT_BASE/fma-holiznacc0-infinite-echoes-lofi-dreamy-soft.mp3" -o assets/music/fma-infinite-echoes.mp3
-          echo "0e526a82107409f9937974100dd176e4f5b6c0af115ce6ad8f68d36dc2fd1702  assets/music/fma-infinite-echoes.mp3" | sha256sum --check --status
-          test -s assets/music/fma-infinite-echoes.mp3
-          curl --fail --location --retry 3 "$CLIPWRIGHT_BASE/fma-holiznacc0-saturation-lofi-calm-relaxed.mp3" -o assets/music/fma-saturation.mp3
-          echo "340a14dffd98001edbae1e7da16e2b9f8f54e0687cd215fa5dfc0b351f4777c2  assets/music/fma-saturation.mp3" | sha256sum --check --status
-          test -s assets/music/fma-saturation.mp3
-          curl --fail --location --retry 3 "$CLIPWRIGHT_BASE/fma-holiznacc0-tranquil-mindscape-lofi-happy-reflection.mp3" -o assets/music/fma-tranquil.mp3
-          echo "488d9693c13e44c5213c0647ee89ea91b21e17d9ac602225a78ee089720134c0  assets/music/fma-tranquil.mp3" | sha256sum --check --status
-          test -s assets/music/fma-tranquil.mp3
-          curl --fail --location --retry 3 "$CLIPWRIGHT_BASE/fma-holiznacc0-walking-away-lofi-peaceful-motivating.mp3" -o assets/music/fma-walking.mp3
-          echo "fd8a618a4076b76f02f69414d6beb4ad7ddf3b8c26164085bd6dc1a9fd2f7610  assets/music/fma-walking.mp3" | sha256sum --check --status
-          test -s assets/music/fma-walking.mp3
-          curl --fail --location --retry 3 "$CLIPWRIGHT_BASE/freepd-aquarium.mp3" -o assets/music/freepd-aquarium.mp3
-          echo "1f52f8d577c4ff6cc56c9acef25793c1d15c614dd2625f48772a9f4f63e8583d  assets/music/freepd-aquarium.mp3" | sha256sum --check --status
-          test -s assets/music/freepd-aquarium.mp3
-          curl --fail --location --retry 3 "$CLIPWRIGHT_BASE/freepd-energizing.mp3" -o assets/music/freepd-energizing.mp3
-          echo "6b6f002c9721debbdb4a870fd7a084ec920761a064ca0333ad603e6348a538a4  assets/music/freepd-energizing.mp3" | sha256sum --check --status
-          test -s assets/music/freepd-energizing.mp3
-          curl --fail --location --retry 3 "$CLIPWRIGHT_BASE/freepd-inspiration.mp3" -o assets/music/freepd-inspiration.mp3
-          echo "a254227da398809c79a0c753073a3a92c7341672abc92bb0166b6326e126f0b4  assets/music/freepd-inspiration.mp3" | sha256sum --check --status
-          test -s assets/music/freepd-inspiration.mp3
-          curl --fail --location --retry 3 "$CLIPWRIGHT_BASE/freepd-meditating-beat.mp3" -o assets/music/freepd-meditating.mp3
-          echo "e498c2015a413e6cba5ab8dbef2a60cdebf7c4d4a97f9edd84851752ff49d3b6  assets/music/freepd-meditating.mp3" | sha256sum --check --status
-          test -s assets/music/freepd-meditating.mp3
-      - name: Check frontend HTML and JavaScript
-        run: python3 tests/check_frontend.py
-      - name: Check AI backend behavior
-        run: node tests/check_ai_backend.js
-      - name: Check TTS backend behavior
-        run: node tests/check_tts_backend.js
+          if [ -z "${CLOUDBASE_PUBLISHABLE_KEY:-}" ]; then
+            echo "CloudBase publishable key is not configured; local editor and export remain available."
+            exit 0
+          fi
+          node --input-type=module <<'NODE'
+          import fs from 'node:fs';
+          const path = 'dist/xiaozhi-config.js';
+          if (!fs.existsSync(path)) process.exit(0);
+          let source = fs.readFileSync(path, 'utf8');
+          const marker = "cloudBasePublishableKey: ''";
+          if (source.includes(marker)) {
+            source = source.replace(marker, 'cloudBasePublishableKey: ' + JSON.stringify(process.env.CLOUDBASE_PUBLISHABLE_KEY));
+            fs.writeFileSync(path, source);
+          }
+          NODE
+      - name: Verify built application and local FFmpeg runtime
+        run: |
+          test -s dist/index.html
+          test -s dist/ffmpeg-core/ffmpeg-core.js
+          test -s dist/ffmpeg-core/ffmpeg-core.wasm
+          grep -q '/sn-agent/' dist/index.html
+          echo "SN full engine build artifacts verified."
       - name: Configure Pages
         uses: actions/configure-pages@v5
-      - name: Upload static site
+      - name: Upload Pages artifact
         uses: actions/upload-pages-artifact@v3
         with:
-          path: .
+          path: dist
+
   deploy:
+    if: github.event_name == 'push' && github.ref == 'refs/heads/main'
     environment:
       name: github-pages
       url: ${{ steps.deployment.outputs.page_url }}

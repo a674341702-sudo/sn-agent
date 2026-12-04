@@ -1,0 +1,117 @@
+name: Chinese TTS Docker Build and Real Voice Smoke Test
+
+on:
+  pull_request:
+    paths:
+      - "backend/modelscope-tts/**"
+      - ".github/workflows/kokoro-docker-build.yml"
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+jobs:
+  docker-build-and-smoke:
+    name: Build and generate six verified Mandarin voice samples
+    runs-on: ubuntu-latest
+    timeout-minutes: 35
+    steps:
+      - uses: actions/checkout@v4
+      - uses: docker/setup-buildx-action@v3
+      - name: Build TTS image
+        uses: docker/build-push-action@v6
+        with:
+          context: ./backend/modelscope-tts
+          file: ./backend/modelscope-tts/Dockerfile
+          push: false
+          load: true
+          tags: xiaozhi-tts:ci
+          cache-from: type=gha
+          cache-to: type=gha,mode=max
+      - name: Start service
+        run: |
+          docker run -d --name xiaozhi-tts-smoke -e XIAOZHI_TTS_RATE_LIMIT=20 -p 7860:7860 xiaozhi-tts:ci
+          cleanup() {
+            docker logs xiaozhi-tts-smoke 2>&1 | tail -n 120 || true
+            docker rm -f xiaozhi-tts-smoke >/dev/null 2>&1 || true
+          }
+          trap cleanup EXIT
+          ready=0
+          for attempt in $(seq 1 60); do
+            response="$(curl --connect-timeout 1 --max-time 3 -fsS http://127.0.0.1:7860/health 2>/dev/null || true)"
+            if [[ -n "$response" ]] && python -c 'import json,sys; d=json.loads(sys.argv[1]); assert d.get("ready") is True; assert len(d.get("voice_catalog", [])) == 6' "$response"; then
+              ready=1
+              break
+            fi
+            sleep 2
+          done
+          if [[ "$ready" -ne 1 ]]; then
+            echo "TTS service did not become ready with six verified voices" >&2
+            echo "Container status:" >&2
+            docker ps -a --filter name=xiaozhi-tts-smoke >&2 || true
+            echo "Recent container logs:" >&2
+            docker logs --tail 160 xiaozhi-tts-smoke >&2 || true
+            exit 1
+          fi
+          echo "Checking that all configured Mandarin voice IDs exist upstream"
+          docker exec xiaozhi-tts-smoke python - <<'PY'
+          import asyncio
+          import edge_tts
+          from app import EDGE_VOICES
+          async def main():
+              try:
+                  voices = await asyncio.wait_for(edge_tts.list_voices(), timeout=40)
+              except asyncio.TimeoutError:
+                  raise SystemExit("Edge TTS voice catalogue timed out after 40 seconds")
+              available = {item["ShortName"] for item in voices}
+              missing = sorted({item["voice"] for item in EDGE_VOICES.values()} - available)
+              print("Configured Mandarin voices:", len(EDGE_VOICES))
+              if missing:
+                  raise SystemExit("Unavailable upstream voice IDs: " + ", ".join(missing))
+              print("All configured voice IDs exist in the live Edge voice catalogue.")
+          asyncio.run(main())
+          PY
+          failures=()
+          for voice in xiaozhi_zh_f_warm xiaozhi_zh_f_clear xiaozhi_zh_f_soft xiaozhi_zh_m_steady xiaozhi_zh_m_bright xiaozhi_zh_m_deep; do
+            echo "Generating real Chinese voice: $voice"
+            if curl --fail-with-body --silent --show-error --max-time 240 --retry 1 --retry-all-errors --retry-delay 30 \
+              -H "Content-Type: application/json" -H "Accept: audio/wav" \
+              -d "{\"text\":\"你好，欢迎来到小智视频。这里是商家宣传视频配音测试。\",\"voice\":\"$voice\"}" \
+              "http://127.0.0.1:7860/v1/tts" -o "$RUNNER_TEMP/$voice.wav"; then
+              if python - "$RUNNER_TEMP/$voice.wav" <<'PY'
+          import math
+          import struct
+          import sys
+          import wave
+          with wave.open(sys.argv[1], "rb") as wav:
+              channels = wav.getnchannels()
+              rate = wav.getframerate()
+              width = wav.getsampwidth()
+              frames = wav.getnframes()
+              raw = wav.readframes(frames)
+          duration = frames / rate
+          assert rate >= 16000 and 1.0 < duration < 90.0, f"audio duration is invalid: {duration:.2f}s"
+          assert width == 2, f"expected 16-bit PCM WAV, got {width * 8}-bit"
+          samples = struct.unpack("<" + "h" * (len(raw) // 2), raw)
+          peak = max(abs(value) for value in samples)
+          rms = math.sqrt(sum(value * value for value in samples) / len(samples))
+          assert rms > 32 and peak > 300, "audio is silent"
+          print(f"VALID WAV: {rate} Hz, {frames/rate:.2f}s, channels={channels}, RMS={rms:.1f}")
+          PY
+              then
+                echo "VOICE PASS: $voice"
+              else
+                echo "VOICE FAIL: $voice (invalid or silent audio)"
+                failures+=("$voice")
+              fi
+            else
+              echo "VOICE FAIL: $voice (TTS request failed)"
+              failures+=("$voice")
+            fi
+            sleep 60
+          done
+          if [[ "${#failures[@]}" -gt 0 ]]; then
+            echo "Failed voices: ${failures[*]}" >&2
+            exit 1
+          fi
+          echo "All six verified Mandarin voices generated valid, non-silent WAV audio."

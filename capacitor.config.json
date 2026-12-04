@@ -1,0 +1,11 @@
+{
+  "appId": "com.sn.aidirector",
+  "appName": "SN智能体",
+  "webDir": "dist",
+  "server": {
+    "androidScheme": "https"
+  },
+  "android": {
+    "allowMixedContent": false
+  }
+}

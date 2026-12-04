@@ -1,0 +1,42 @@
+{
+  "schema_version": 1,
+  "description": "Built-in Kokoro Chinese speaker profiles. No reference recordings are needed. The IDs map to native Mandarin speakers in Kokoro-82M-v1.1-zh.",
+  "voices": [
+    {
+      "id": "xiaozhi_zh_f_warm",
+      "name": "温柔女声",
+      "gender": "female",
+      "style": "温柔亲切",
+      "model_id": "kokoro-1.1-zh-q8",
+      "speaker_id": "zf_001",
+      "enabled": true
+    },
+    {
+      "id": "xiaozhi_zh_f_clear",
+      "name": "清晰女声",
+      "gender": "female",
+      "style": "清晰知性",
+      "model_id": "kokoro-1.1-zh-q8",
+      "speaker_id": "zf_002",
+      "enabled": true
+    },
+    {
+      "id": "xiaozhi_zh_m_steady",
+      "name": "沉稳男声",
+      "gender": "male",
+      "style": "成熟稳重",
+      "model_id": "kokoro-1.1-zh-q8",
+      "speaker_id": "zm_009",
+      "enabled": true
+    },
+    {
+      "id": "xiaozhi_zh_m_bright",
+      "name": "阳光男声",
+      "gender": "male",
+      "style": "阳光活力",
+      "model_id": "kokoro-1.1-zh-q8",
+      "speaker_id": "zm_010",
+      "enabled": true
+    }
+  ]
+}

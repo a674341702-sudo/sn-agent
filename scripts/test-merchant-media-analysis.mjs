@@ -1,0 +1,50 @@
+import assert from 'node:assert/strict';
+import { analyzeMerchantMedia } from '../src/vision/merchant-media-client.js';
+
+const files = [
+  new File([new Uint8Array(4096)], 'hotel-room.jpg', { type: 'image/jpeg' }),
+  new File([new Uint8Array(4096)], 'hotel-lobby.jpg', { type: 'image/jpeg' })
+];
+let captured;
+const result = await analyzeMerchantMedia(files, {
+  config: { mediaAnalysisEndpoint: 'https://vision.example.com' },
+  fetchImpl: async (url, options) => {
+    captured = { url, options };
+    return {
+      ok: true,
+      status: 200,
+      json: async () => ({
+        success: true,
+        assets: [
+          { asset_index: 1, media_type: 'video', scene: '酒店大堂', role: '公共空间', subject: '前台与休息区', focus_x: 0.76, focus_y: 0.42, duration_seconds: 8.5, sampled_keyframes: 3, confidence: 1.4 },
+          { asset_index: 0, media_type: 'image', scene: '客房', role: '房间全景', ocr_text: 'Room 501', focus_x: 0.63, focus_y: 0.38, confidence: 0.87 }
+        ]
+      })
+    };
+  }
+});
+assert.equal(captured.url, 'https://vision.example.com/v1/media/analyze');
+assert.equal(captured.options.credentials, 'omit');
+assert.equal(captured.options.cache, 'no-store');
+assert.equal(captured.options.headers['Content-Type'], undefined, 'browser must set multipart boundary');
+assert.equal(captured.options.body.getAll('files').length, 2);
+assert.deepEqual(result.map(item => item.asset_index), [0, 1]);
+assert.equal(result[0].role, '房间全景');
+assert.equal(result[0].focus_x, 0.63);
+assert.equal(result[0].focus_y, 0.38);
+assert.equal(result[1].focus_x, 0.76);
+assert.equal(result[1].focus_y, 0.42);
+assert.equal(result[1].duration_seconds, 8.5);
+assert.equal(result[1].sampled_keyframes, 3);
+assert.equal(result[1].confidence, 1);
+
+assert.equal(await analyzeMerchantMedia(files, { config: {} }), null);
+await assert.rejects(() => analyzeMerchantMedia([], {
+  config: { mediaAnalysisEndpoint: 'https://vision.example.com' }
+}), /最多处理12个文件/);
+await assert.rejects(() => analyzeMerchantMedia(files, {
+  config: { mediaAnalysisEndpoint: 'https://vision.example.com' },
+  fetchImpl: async () => ({ ok: true, json: async () => ({ success: true, assets: [{ asset_index: 0 }] }) })
+}), /不完整/);
+
+console.log('Merchant media analysis tests passed');

@@ -189,7 +189,6 @@ def analyze_reference_video(video: UploadFile = File(...)):
             pass
 
 
-@app.get("/health")
 def _remote_provider_calls_enabled():
     if os.getenv("SN_PROVIDER_CALLS_ENABLED", "false").strip().lower() != "true":
         return False
@@ -199,6 +198,7 @@ def _remote_provider_calls_enabled():
         return False
 
 
+@app.get("/health")
 def health():
     if _remote_provider_calls_enabled() and all(os.getenv(name, "").strip() for name in ("SN_TTS_PROVIDER", "SN_TTS_BASE_URL", "SN_TTS_API_KEY", "SN_TTS_MODEL")):
         provider_voices = [

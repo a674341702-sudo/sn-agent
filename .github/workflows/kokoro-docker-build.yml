@@ -1,6 +1,11 @@
 name: Chinese TTS Docker Build and Real Voice Smoke Test
 
 on:
+  push:
+    branches: [main]
+    paths:
+      - "backend/modelscope-tts/**"
+      - ".github/workflows/kokoro-docker-build.yml"
   pull_request:
     paths:
       - "backend/modelscope-tts/**"
@@ -36,7 +41,7 @@ jobs:
             docker rm -f xiaozhi-tts-smoke >/dev/null 2>&1 || true
           }
           trap cleanup EXIT
-          docker exec xiaozhi-tts-smoke python -m unittest -v test_reference_analysis
+          docker exec xiaozhi-tts-smoke python -m unittest -v test_reference_analysis test_provider_registry
           ready=0
           for attempt in $(seq 1 60); do
             response="$(curl --connect-timeout 1 --max-time 3 -fsS http://127.0.0.1:7860/health 2>/dev/null || true)"

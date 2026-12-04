@@ -1,4 +1,4 @@
-import { analyzeReferenceVideoKeyframes } from './vision/reference-video-client.js';
+import { analyzeReferenceVideoKeyframes, analyzeReferenceVideoCuts } from './vision/reference-video-client.js';
 
 /**
  * Reference-video study mode.
@@ -192,25 +192,40 @@ export function initReferenceVideoStudio(workflowModal) {
       }
       player.pause();
       plan.textContent = '已提取 ' + frameUrls.length + ' 张样本画面，正在尝试 AI 分析镜头结构……';
-      try {
-        const analysis = await analyzeReferenceVideoKeyframes(analysisFrames, analysisTimes, duration);
+      const [analysisResult, cutResult] = await Promise.allSettled([
+        analyzeReferenceVideoKeyframes(analysisFrames, analysisTimes, duration),
+        analyzeReferenceVideoCuts(file)
+      ]);
+      const analysis = analysisResult.status === 'fulfilled' ? analysisResult.value : null;
+      const cuts = cutResult.status === 'fulfilled' ? cutResult.value : null;
+      if (analysis?.length || cuts?.cuts?.length) {
+        workflowModal.dataset.referenceAnalysis = JSON.stringify({ visual: analysis || [], cuts: cuts || null });
+        const sections = [];
+        if (cuts?.cuts?.length) {
+          sections.push('【PySceneDetect镜头切点】共识别 ' + cuts.shot_count + ' 个镜头段落，平均每镜头 ' + cuts.average_shot_seconds.toFixed(1) + ' 秒。');
+          sections.push(cuts.cuts.slice(0, 30).map(segment =>
+            segment.start_seconds.toFixed(1) + '–' + segment.end_seconds.toFixed(1) + '秒（' + segment.duration_seconds.toFixed(1) + '秒）'
+          ).join('；'));
+        }
         if (analysis?.length) {
-          workflowModal.dataset.referenceAnalysis = JSON.stringify(analysis);
-          const summary = analysis.map(segment =>
+          sections.push('【AI画面语义观察】');
+          sections.push(analysis.map(segment =>
             segment.start_seconds.toFixed(1) + '–' + segment.end_seconds.toFixed(1) + '秒｜' +
             [segment.scene, segment.shot_size, segment.camera_motion, segment.caption_rhythm].filter(Boolean).join('；') +
             (segment.notes ? '。' + segment.notes : '')
-          );
-          const generatedNotes = 'AI参考视频镜头分析（仅提取抽象拍摄方法，不复用原视频素材）：\n' + summary.join('\n');
-          $('xzw-reference-notes').value = generatedNotes;
-          workflowModal.dataset.referenceNotes = generatedNotes.slice(0, 4000);
-          plan.textContent = 'AI 分析完成：识别出 ' + analysis.length + ' 个镜头节奏段落。已填入镜头结构，可继续编辑后生成仿拍建议。\n\n' + summary.join('\n');
+          ).join('\n'));
         } else {
-          plan.textContent = '已提取 ' + frameUrls.length + ' 张样本画面。AI 分析服务尚未配置；你仍可手动记录镜头结构。';
+          sections.push('说明：当前只完成镜头切点/节奏统计，尚未识别景别、运镜和画面主体；这些视觉判断需要配置视觉模型。');
         }
-      } catch (analysisError) {
-        console.warn('[小智参考视频] AI分析暂不可用，保留关键帧供手动观察：', analysisError);
-        plan.textContent = '关键画面已提取，但 AI 分析暂不可用：' + (analysisError?.message || '服务未就绪') + '。可继续手动填写镜头结构。';
+        const generatedNotes = '参考视频分析（仅学习抽象拍摄方法，不复用原视频素材）：\n' + sections.join('\n');
+        $('xzw-reference-notes').value = generatedNotes;
+        workflowModal.dataset.referenceNotes = generatedNotes.slice(0, 4000);
+        const visualStatus = analysis?.length ? 'AI画面识别 ' + analysis.length + ' 段' : '视觉模型未配置';
+        const cutStatus = cuts?.cuts?.length ? 'PySceneDetect识别 ' + cuts.shot_count + ' 个镜头，平均 ' + cuts.average_shot_seconds.toFixed(1) + ' 秒/镜头' : '镜头切点服务不可用';
+        plan.textContent = '参考片分析完成：' + cutStatus + '；' + visualStatus + '。分析结果已填入导演参考笔记。\n\n' + sections.join('\n\n');
+      } else {
+        const errors = [analysisResult, cutResult].filter(item => item.status === 'rejected').map(item => item.reason?.message).filter(Boolean);
+        plan.textContent = '已提取 ' + frameUrls.length + ' 张样本画面，但自动分析服务暂不可用。' + (errors[0] || '可以继续手动记录镜头结构。');
       }
     } catch (error) {
       plan.textContent = '提取失败：' + (error?.message || '未知错误') + '。可以播放参考视频，手动记录镜头节奏。';

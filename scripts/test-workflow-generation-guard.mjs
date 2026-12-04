@@ -4,7 +4,7 @@ import { readFile } from 'node:fs/promises';
 const source = await readFile(new URL('../src/auto-workflow.js', import.meta.url), 'utf8');
 const guardDeclaration = source.indexOf('const assertGenerationCurrent = () =>');
 const firstGuardCall = source.indexOf('assertGenerationCurrent();');
-const remoteAnalysis = source.indexOf('remoteMediaAnalysis = await analyzeMerchantMedia(files, { industry: profile.industry || '' })');
+const remoteAnalysis = source.indexOf("remoteMediaAnalysis = await analyzeMerchantMedia(files, { industry: profile.industry || '' })");
 const remoteDirector = source.indexOf('remoteProductionPlan = await generateMerchantProductionPlan(');
 
 assert.ok(guardDeclaration >= 0, 'generation guard must be declared');

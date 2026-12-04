@@ -25,7 +25,9 @@ const unavailable = await getImageToVideoCapabilities({
   }) })
 });
 assert.equal(unavailable.available, false);
-assert.equal(unavailable.reason, null);
+assert.equal(unavailable.reason, '尚未接入可执行的视频生成适配器');
+assert.equal(unavailable.providerConfigured, false);
+assert.equal(unavailable.providerStatus, 'awaiting_credentials');
 
 const source = new Blob([new Uint8Array([1, 2, 3])], { type: 'image/jpeg' });
 source.name = 'shop.jpg';

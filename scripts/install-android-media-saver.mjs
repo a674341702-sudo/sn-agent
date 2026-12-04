@@ -80,7 +80,7 @@ public class MediaSaverPlugin extends Plugin {
             ContentValues values = new ContentValues();
             values.put(MediaStore.Video.Media.DISPLAY_NAME, call.getString("filename", "SN宣传视频.mp4"));
             values.put(MediaStore.Video.Media.MIME_TYPE, "video/mp4");
-            values.put(MediaStore.Video.Media.RELATIVE_PATH, "Movies/SN智能体");
+            values.put(MediaStore.Video.Media.RELATIVE_PATH, "DCIM/SN智能体");
             values.put(MediaStore.Video.Media.IS_PENDING, 1);
             uri = getContext().getContentResolver().insert(MediaStore.Video.Media.EXTERNAL_CONTENT_URI, values);
             if (uri == null) throw new Exception("系统未能创建视频媒体记录");

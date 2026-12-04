@@ -1,4 +1,8 @@
 import unittest
+import asyncio
+from unittest.mock import AsyncMock
+from starlette.datastructures import Headers
+from starlette.datastructures import UploadFile as StarletteUploadFile
 from unittest.mock import patch
 from fastapi import HTTPException
 from provider_gateway import slot_config
@@ -32,6 +36,44 @@ class ProviderGatewayTests(unittest.TestCase):
             base, key, model, path = slot_config("image_to_video")
             self.assertEqual((base, model, path), ("https://provider.example/v1", "video-model", "/jobs"))
             self.assertEqual(key, "secret")
+
+
+    def test_director_response_parser_accepts_json_fences(self):
+        from provider_gateway import _parse_model_json
+        self.assertEqual(_parse_model_json(' ```json\\n{"script":"hello"}\\n``` '), {"script": "hello"})
+
+    def test_director_adapter_normalizes_chat_completion(self):
+        from provider_gateway import proxy_director
+        with patch.dict("os.environ", {
+            "SN_DIRECTOR_BASE_URL": "https://director.example",
+            "SN_DIRECTOR_API_KEY": "secret",
+            "SN_DIRECTOR_MODEL": "director-model",
+            "SN_DIRECTOR_PROVIDER": "openai-compatible"
+        }, clear=True), patch("provider_gateway._chat_completion", new=AsyncMock(return_value={
+            "script": "欢迎到店", "storyboard": [{"asset_index": 0, "role": "门头"}]
+        })):
+            result = asyncio.run(proxy_director({"brief": {"shop": "测试门店"}, "assets": [{"name": "门头.jpg"}]}))
+        self.assertTrue(result["success"])
+        self.assertEqual(result["script"], "欢迎到店")
+        self.assertEqual(result["storyboard"][0]["asset_index"], 0)
+
+    def test_vision_adapter_keeps_video_asset_and_returns_normalized_assets(self):
+        from provider_gateway import proxy_vision_files
+        import io
+        image = StarletteUploadFile(filename="front.jpg", file=io.BytesIO(b"image-bytes"), headers=Headers({"content-type": "image/jpeg"}))
+        video = StarletteUploadFile(filename="inside.mp4", file=io.BytesIO(b"video-bytes"), headers=Headers({"content-type": "video/mp4"}))
+        with patch.dict("os.environ", {
+            "SN_VISION_BASE_URL": "https://vision.example",
+            "SN_VISION_API_KEY": "secret",
+            "SN_VISION_MODEL": "vision-model",
+            "SN_VISION_PROVIDER": "openai-compatible"
+        }, clear=True), patch("provider_gateway._chat_completion", new=AsyncMock(return_value={
+            "assets": [{"asset_index": 0, "media_type": "image", "scene": "门头", "role": "开场", "focus_x": 0.5, "focus_y": 0.5}]
+        })):
+            result = asyncio.run(proxy_vision_files([image, video]))
+        self.assertTrue(result["success"])
+        self.assertEqual(len(result["assets"]), 2)
+        self.assertEqual(result["assets"][1]["media_type"], "video")
 
 if __name__ == "__main__":
     unittest.main()

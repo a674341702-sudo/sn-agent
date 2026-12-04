@@ -5,7 +5,9 @@ import {
   getAiServiceUrl,
   getDedicatedAiServiceUrl,
   getAiServiceContract,
-  requestAiServiceJson
+  requestAiServiceJson,
+  getAiProviderRegistry,
+  getAiCapabilities
 } from '../src/ai-service-client.js';
 
 assert.equal(getAiServiceBaseUrl({ aiEndpoint: 'https://ai.example.com/' }), 'https://ai.example.com');
@@ -34,7 +36,7 @@ assert.equal(getAiServiceUrl('videoAnalysis', { aiEndpoint: 'https://ai.example.
 assert.equal(getDedicatedAiServiceUrl('mediaAnalysis', { mediaAnalysisEndpoint: 'https://vision.example.com' }), 'https://vision.example.com/v1/media/analyze');
 assert.equal(getDedicatedAiServiceUrl('mediaAnalysis', { aiEndpoint: 'https://ai.example.com' }), '');
 assert.equal(getAiServiceUrl('music', { aiEndpoint: 'https://ai.example.com' }), 'https://ai.example.com/v1/music/generate');
-assert.deepEqual(getAiServiceContract(), ['health','capabilities','director','mediaAnalysis','videoAnalysis','voices','tts','music','imageToVideo']);
+assert.deepEqual(getAiServiceContract(), ['health','capabilities','providers','director','mediaAnalysis','videoAnalysis','voices','tts','music','imageToVideo']);
 assert.throws(() => getAiServiceBaseUrl({ aiEndpoint: 'http://ai.example.com' }), /HTTPS/);
 assert.throws(() => getAiServiceBaseUrl({ aiEndpoint: 'https://user:pass@ai.example.com' }), /不能包含账号/);
 assert.throws(() => getAiServiceUrl('not-a-service', { aiEndpoint: 'https://ai.example.com' }), /未知的 AI 服务/);
@@ -65,3 +67,22 @@ await assert.rejects(() => requestAiServiceJson('director', {
 }), /数据格式不正确/);
 
 console.log('AI service client tests passed');
+
+const registryPayload = await getAiProviderRegistry({
+  config: { aiEndpoint: 'https://ai.example.com' },
+  fetchImpl: async (url, options) => {
+    assert.equal(url, 'https://ai.example.com/v1/providers');
+    assert.equal(options.method, 'GET');
+    return { ok: true, status: 200, json: async () => ({ success: true, providers: {} }) };
+  }
+});
+assert.equal(registryPayload.success, true);
+const capabilityPayload = await getAiCapabilities({
+  config: { aiEndpoint: 'https://ai.example.com' },
+  fetchImpl: async (url, options) => {
+    assert.equal(url, 'https://ai.example.com/v1/capabilities');
+    assert.equal(options.method, 'GET');
+    return { ok: true, status: 200, json: async () => ({ success: true, image_to_video: false }) };
+  }
+});
+assert.equal(capabilityPayload.image_to_video, false);

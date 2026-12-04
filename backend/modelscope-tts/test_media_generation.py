@@ -73,9 +73,10 @@ class MediaGenerationTests(unittest.TestCase):
 
     def test_music_generation_rejects_duration_out_of_range_before_provider_call(self):
         from provider_gateway import proxy_music_audio
+        FakeMusicClient.request_body = None
         with patch("provider_gateway.slot_config", return_value=("https://music.example", "secret", "music-model", "/generate")), \
              patch("provider_gateway.consume_provider_call"), \
-             patch("provider_gateway.httpx.AsyncClient", FakeMusicClient) as client_type:
+             patch("provider_gateway.httpx.AsyncClient", FakeMusicClient):
             with self.assertRaises(HTTPException) as ctx:
                 import asyncio
                 asyncio.run(proxy_music_audio({"duration_seconds": 180}))

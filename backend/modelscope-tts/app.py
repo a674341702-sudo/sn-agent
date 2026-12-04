@@ -18,7 +18,7 @@ from fastapi.responses import Response
 from pydantic import BaseModel, Field
 from scenedetect import AdaptiveDetector, detect
 from provider_registry import get_capabilities, get_provider_registry
-from provider_gateway import proxy_json, proxy_upload, proxy_json_sync, proxy_multi_upload, proxy_director, proxy_vision_files, proxy_music_audio
+from provider_gateway import proxy_json, proxy_upload, proxy_json_sync, proxy_multi_upload, proxy_director, proxy_vision_files, proxy_music_audio, consume_provider_call
 
 try:
     import edge_tts
@@ -320,6 +320,7 @@ async def video_generate(image: UploadFile = File(...), prompt: str = "", orient
 @app.get("/v1/video/jobs/{job_id}")
 async def video_job_status(job_id: str):
     base, key, model, path = __import__("provider_gateway").slot_config("image_to_video")
+    consume_provider_call("image_to_video")
     if not job_id or len(job_id) > 160 or not all(ch.isalnum() or ch in "-_." for ch in job_id):
         raise HTTPException(status_code=400, detail="视频任务编号无效")
     status_path = os.getenv("SN_VIDEO_STATUS_PATH", "/v1/video/jobs/{job_id}").replace("{job_id}", job_id)

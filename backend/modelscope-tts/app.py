@@ -190,8 +190,17 @@ def analyze_reference_video(video: UploadFile = File(...)):
 
 
 @app.get("/health")
+def _remote_provider_calls_enabled():
+    if os.getenv("SN_PROVIDER_CALLS_ENABLED", "false").strip().lower() != "true":
+        return False
+    try:
+        return int(os.getenv("SN_PROVIDER_DAILY_CALL_LIMIT", "0")) > 0
+    except ValueError:
+        return False
+
+
 def health():
-    if all(os.getenv(name, "").strip() for name in ("SN_TTS_PROVIDER", "SN_TTS_BASE_URL", "SN_TTS_API_KEY", "SN_TTS_MODEL")):
+    if _remote_provider_calls_enabled() and all(os.getenv(name, "").strip() for name in ("SN_TTS_PROVIDER", "SN_TTS_BASE_URL", "SN_TTS_API_KEY", "SN_TTS_MODEL")):
         provider_voices = [
             {"id": "xiaozhi_zh_f_warm", "name": "温柔女声", "gender": "female", "style": "温柔亲切"},
             {"id": "xiaozhi_zh_f_clear", "name": "清晰女声", "gender": "female", "style": "清晰自然"},
@@ -446,7 +455,7 @@ def synthesize(payload: TTSRequest, request: Request):
     text = payload.text.strip()
     if not text:
         raise HTTPException(status_code=400, detail="配音文案不能为空")
-    if all(os.getenv(name, "").strip() for name in ("SN_TTS_PROVIDER", "SN_TTS_BASE_URL", "SN_TTS_API_KEY", "SN_TTS_MODEL")):
+    if _remote_provider_calls_enabled() and all(os.getenv(name, "").strip() for name in ("SN_TTS_PROVIDER", "SN_TTS_BASE_URL", "SN_TTS_API_KEY", "SN_TTS_MODEL")):
         try:
             voice_map = json.loads(os.getenv("SN_TTS_VOICE_MAP", "{}"))
         except ValueError:

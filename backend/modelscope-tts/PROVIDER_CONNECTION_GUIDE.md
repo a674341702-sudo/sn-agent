@@ -13,10 +13,10 @@ SN 的服务端统一网关已提供标准入口。后续接入 API 时，只需
 | 原创配乐/音效 | SN_MUSIC_* | POST /v1/music/generate |
 | 图片增强/放大 | SN_UPSCALE_* | POST /v1/images/upscale |
 
-每个供应商槽位需要 PROVIDER、BASE_URL、API_KEY、MODEL 四项。路径可选覆盖：
-- SN_DIRECTOR_API_PATH（默认 /chat/completions）
-- SN_IMAGE_API_PATH（默认 /images/generations）
-- SN_VISION_API_PATH（默认 /chat/completions）
+每个供应商槽位需要 PROVIDER、BASE_URL、API_KEY、MODEL 四项。默认 BASE_URL 填供应商的 HTTPS 根地址（不要把 `/v1` 再重复放进 BASE_URL），SN 默认路径已包含 `/v1`；如供应商使用不同版本前缀，可通过路径变量覆盖。路径可选覆盖：
+- SN_DIRECTOR_API_PATH（默认 /v1/chat/completions）
+- SN_IMAGE_API_PATH（默认 /v1/images/generations）
+- SN_VISION_API_PATH（默认 /v1/chat/completions）
 - SN_TTS_API_PATH（默认 /v1/audio/speech）
 - SN_UPSCALE_API_PATH（默认 /v1/images/upscale）
 - SN_VIDEO_API_PATH（默认 /v1/video/generate）

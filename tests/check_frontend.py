@@ -47,7 +47,7 @@ checks = {
     "src/tts/remote-tts-client.js": ["synthesizeMerchantVoice", "/v1/tts", "inspectDecodedTtsAudio"],
     "src/music/remote-music-client.js": ["music", "fetch"],
     "src/default-music.js": ["getDefaultMusicChordPlan", "encodeAudioBufferAsWav"],
-    "src/image-to-video-client.js": ["getImageToVideoCapabilities", "generateImageToVideoClip", "wan2.2-ti2v-5b"],
+    "src/image-to-video-client.js": ["getImageToVideoCapabilities", "generateImageToVideoClip", "providerConfigured"],
     "src/merchant-director-bridge.js": ["requestMerchantDirectorPlan", "DEFAULT_DIRECTOR_ENDPOINTS"],
     "src/cloudbase-storage-client.js": ["getCloudBaseAccessToken", "cloudBasePublishableKey"],
     "src/local-project-store.js": ["saveLocalProject", "loadLocalProject"],

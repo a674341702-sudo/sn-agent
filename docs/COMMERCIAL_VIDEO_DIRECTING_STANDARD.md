@@ -55,6 +55,19 @@ SN 的目标不是“把照片加字幕导出”，而是让商家上传真实�
 - GPU 图生视频不可能仅凭“代码开源”就免费在手机端运行。SN 保留现有 Wan 2.2 适配路径，只有真实 GPU 服务和凭证配置后才启用。
 - 不整仓搬入大型 React/Electron/桌面编辑器，以免破坏当前 Vanilla JS + Vite + Capacitor 架构。
 
+## 平台创意与运营补充（2026）
+
+结合 TikTok for Business 当前创意指南，SN 的商业广告默认采用“Hook—Body—Close”结构：开头尽早交代价值，中段展示真实产品/服务与差异点，结尾给出自然、明确的下一步。竖屏 9:16、清晰字幕和安全区、音乐/旁白配合、快慢节奏变化、持续测试不同开头与 CTA，均纳入导演提示。
+
+运营测试不能只比较播放量。至少记录：
+- 前 3 秒留存与前 6 秒流失：判断开头是否抓住目标人群
+- 平均观看时长、完播率：判断叙事和剪辑节奏
+- 评论、收藏、分享：判断内容是否有参考价值
+- 主页访问、私信咨询、预约/到店线索：判断商业转化
+- 不同开头、卖点顺序和 CTA 的版本表现：用于下一轮迭代
+
+数据不足时不宣称某个模板“必爆”；根据实际账号反馈更新创意，不机械追热点。
+
 ## 后续质量门禁
 
 每次成片至少检查：
@@ -68,6 +81,9 @@ SN 的目标不是“把照片加字幕导出”，而是让商家上传真实�
 
 ## 参考资料
 
+- TikTok Creative Advertising Guide（当前版）：https://ads.tiktok.com/business/en/guides/what-is-ad-creative-guide
+- TikTok Video Advertising Guide for Small Businesses：https://ads.tiktok.com/business/en/guides/video-advertising-guide
+- TikTok Creative Best Practices：https://ads.tiktok.com/business/en/blog/creative-best-practices-top-performing-ads
 - TikTok SMB Creative Playbook 2025：https://ads.tiktok.com/business/library/TikTok_SMB_Creative_Playbook_2025.pdf
 - TikTok Storytelling Formats：https://www.tiktok.com/business/library/Storytelling_Formats_One_Pager_SMB.pdf
 - PySceneDetect：https://github.com/Breakthrough/PySceneDetect

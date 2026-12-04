@@ -20,7 +20,7 @@ const segments = await analyzeReferenceVideoKeyframes(frames, [1.2, 5.5], 12, {
     };
   }
 });
-assert.equal(captured.url, 'https://video.example.com/v1/video/analyze');
+assert.equal(captured.url, 'https://video.example.com/v1/video/vision');
 assert.equal(captured.options.credentials, 'omit');
 assert.equal(captured.options.cache, 'no-store');
 assert.equal(captured.options.headers['Content-Type'], undefined);

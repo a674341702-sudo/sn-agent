@@ -76,6 +76,10 @@ const response = await requestMerchantDirectorPlan({
 });
 assert.equal(response.configured, true);
 assert.equal(sentBody.media.length, 5);
+assert.equal(sentBody.assets.length, 5);
+assert.equal(sentBody.assets[0].asset_index, 0);
+assert.equal(sentBody.assets[0].media_type, 'image');
+assert.equal(sentBody.visual_analysis[0].scene, '门头');
 assert.match(sentBody.creativeDirection, /第一帧必须直接给出视觉钩子/);
 assert.match(sentBody.creativeDirection, /照片轮播/);
 assert.ok(sentBody.media.every(item => item.dataUrl.startsWith('data:image/jpeg;base64,')));

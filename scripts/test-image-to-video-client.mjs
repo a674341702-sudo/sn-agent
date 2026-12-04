@@ -99,6 +99,7 @@ assert.match(mainSource, /generateImageToVideoClip/);
 assert.match(mainSource, /sn-image-motion-optin/);
 assert.match(mainSource, /enabled:\s*true/);
 assert.match(mainSource, /selectedFiles\[hero\.fileIndex\]\s*=\s*aiHeroVideoFile/);
+assert.match(mainSource, /16 \* 60 \* 1000/, 'outer image-to-video timeout must not cancel the client's 15-minute GPU job polling window');
 assert.match(mainSource, /自动保留本地运镜方案/);
 assert.match(htmlSource, /id="sn-image-motion-optin"/);
 assert.match(htmlSource, /默认关闭/);

@@ -25,6 +25,10 @@ SN 后端已提供统一供应商适配入口，覆盖 AI 导演、商家视觉�
 
 接入变量、协议要求和后续填 API 的步骤见 [SN 第三方 API 接入清单](backend/modelscope-tts/PROVIDER_CONNECTION_GUIDE.md) 与 [服务端环境变量模板](backend/modelscope-tts/provider.env.template)。
 
+## 后端部署说明
+
+GitHub Pages 工作流负责网页部署；`Chinese TTS Docker Build and Real Voice Smoke Test` 工作流负责构建后端镜像并执行测试，**不自动发布到 ModelScope Studio**。后端代码变更通过测试后，还需要将 `backend/modelscope-tts` 的 Dockerfile 和源码部署到现有 ModelScope Studio 服务，再在服务端 Secrets/环境变量中填写供应商配置。前端和后端未同时更新前，不应把线上接口视为已生效。
+
 ## 能力边界与安全
 
 当前商家脚本主要由本地行业模板辅助，自动剪辑使用用户上传的素材、图片动态运镜、字幕和音频混合。浏览器端中文配音和字幕识别仍需完成手机、网络和音质验证。没有真实接入模型服务时，不会把模板编排宣传成 AI 文生视频或图生视频。

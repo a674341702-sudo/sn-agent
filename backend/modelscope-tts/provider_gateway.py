@@ -211,6 +211,14 @@ async def _chat_completion(slot: str, messages, timeout: float = 180.0):
     base, key, model, path = slot_config(slot)
     consume_provider_call(slot)
     body = {"model": model, "messages": messages, "temperature": 0.25}
+    if slot == "director_llm":
+        # Keep director output bounded: a merchant storyboard should be concise,
+        # predictable, and inexpensive to validate.
+        try:
+            max_tokens = int(os.getenv("SN_DIRECTOR_MAX_TOKENS", "4096"))
+        except (TypeError, ValueError):
+            max_tokens = 4096
+        body["max_tokens"] = min(8192, max(512, max_tokens))
     try:
         async with httpx.AsyncClient(timeout=timeout, follow_redirects=False) as client:
             upstream = await client.post(base + path, json=body, headers={

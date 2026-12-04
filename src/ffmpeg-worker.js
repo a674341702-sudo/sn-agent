@@ -682,6 +682,9 @@ export async function exportWithMediabunny(composition, canvasPreview, onProgres
     checkAborted();
     const mp4Buffer = target.buffer;
     if (!mp4Buffer || mp4Buffer.byteLength < 1024) throw new Error('新导出引擎没有生成有效 MP4 文件，请重试。');
+    validateMp4Output(new Uint8Array(mp4Buffer), {
+      requireAudio: Boolean(mixedAudio && mixedAudio.length > 0 && mixedAudio.duration > 0.05)
+    });
     const blob = new Blob([mp4Buffer], { type: 'video/mp4' });
     if (onProgress) onProgress(100, '导出完成');
     return { blob, ext: 'mp4', engine: 'mediabunny-webcodecs' };
@@ -1058,7 +1061,7 @@ export async function exportComposition(composition, canvasPreview, onProgress, 
     if (!mp4Data || mp4Data.length === 0) {
       throw new Error('FFmpeg failed to produce output MP4');
     }
-    validateMp4Output(mp4Data);
+    validateMp4Output(mp4Data, { requireAudio: hasAudio });
 
     if (onProgress) onProgress(100, 'Export complete');
     return { blob: createMp4Blob(mp4Data), ext: 'mp4' };

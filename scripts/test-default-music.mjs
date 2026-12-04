@@ -154,7 +154,7 @@ try {
     frames: Math.ceil(DEFAULT_MUSIC_SAMPLE_RATE * generatedDuration),
     sampleRate: DEFAULT_MUSIC_SAMPLE_RATE
   });
-  assert.equal(generated.name, 'xiaozhi-original-default-music.wav');
+  assert.equal(generated.name, 'xiaozhi-original-hotel-music.wav');
   assert.equal(generated.type, 'audio/wav');
   assert.ok(generated.size > 44, 'generated file must contain PCM audio data');
   const generatedWav = new DataView(await generated.arrayBuffer());

@@ -12,6 +12,44 @@ from typing import Optional
 from fastapi import HTTPException, UploadFile
 from fastapi.responses import Response
 import httpx
+import threading
+from datetime import date
+
+_quota_lock = threading.Lock()
+_quota_day = date.today()
+_quota_calls = {}
+
+
+def consume_provider_call(slot: str):
+    """Fail closed unless remote calls are explicitly enabled with a daily cap."""
+    global _quota_day, _quota_calls
+    if os.getenv("SN_PROVIDER_CALLS_ENABLED", "false").strip().lower() != "true":
+        raise HTTPException(status_code=403, detail={
+            "code": "remote_provider_calls_disabled",
+            "message": "远程供应商调用默认关闭；管理员需明确启用并设置每日调用上限。",
+        })
+    try:
+        daily_limit = max(0, int(os.getenv("SN_PROVIDER_DAILY_CALL_LIMIT", "0")))
+    except ValueError as exc:
+        raise HTTPException(status_code=503, detail="SN_PROVIDER_DAILY_CALL_LIMIT 必须是非负整数") from exc
+    if daily_limit < 1:
+        raise HTTPException(status_code=403, detail={
+            "code": "remote_provider_daily_limit_missing",
+            "message": "远程供应商调用已请求启用，但未设置正数每日调用上限。",
+        })
+    today = date.today()
+    with _quota_lock:
+        if _quota_day != today:
+            _quota_day = today
+            _quota_calls = {}
+        used = _quota_calls.get(slot, 0)
+        if used >= daily_limit:
+            raise HTTPException(status_code=429, detail={
+                "code": "remote_provider_daily_limit_reached",
+                "message": slot + " 已达到管理员设置的每日调用上限。",
+            })
+        _quota_calls[slot] = used + 1
+
 
 PROVIDER_ENV = {
     "director_llm": "SN_DIRECTOR_PROVIDER", "image_generation": "SN_IMAGE_PROVIDER",
@@ -50,6 +88,7 @@ def slot_config(slot: str):
 
 async def proxy_json(slot: str, payload: dict, timeout: float = 180.0):
     base, key, model, path = slot_config(slot)
+    consume_provider_call(slot)
     body = dict(payload or {})
     body.setdefault("model", model)
     try:
@@ -71,6 +110,7 @@ async def proxy_json(slot: str, payload: dict, timeout: float = 180.0):
 
 async def proxy_upload(slot: str, upload: UploadFile, fields: Optional[dict] = None, timeout: float = 300.0):
     base, key, model, path = slot_config(slot)
+    consume_provider_call(slot)
     data = dict(fields or {})
     data.setdefault("model", model)
     try:
@@ -96,6 +136,7 @@ async def proxy_upload(slot: str, upload: UploadFile, fields: Optional[dict] = N
 
 def proxy_json_sync(slot: str, payload: dict, timeout: float = 240.0):
     base, key, model, path = slot_config(slot)
+    consume_provider_call(slot)
     body = dict(payload or {})
     body.setdefault("model", model)
     try:
@@ -117,6 +158,7 @@ def proxy_json_sync(slot: str, payload: dict, timeout: float = 240.0):
 
 async def proxy_multi_upload(slot: str, uploads, fields: Optional[dict] = None, upstream_field: str = "files", timeout: float = 300.0):
     base, key, model, path = slot_config(slot)
+    consume_provider_call(slot)
     data = dict(fields or {})
     data.setdefault("model", model)
     file_parts = []
@@ -165,6 +207,7 @@ def _parse_model_json(value: str):
 
 async def _chat_completion(slot: str, messages, timeout: float = 180.0):
     base, key, model, path = slot_config(slot)
+    consume_provider_call(slot)
     body = {"model": model, "messages": messages, "temperature": 0.25}
     try:
         async with httpx.AsyncClient(timeout=timeout, follow_redirects=False) as client:
@@ -307,6 +350,7 @@ async def proxy_vision_files(uploads, task: str = "merchant_assets", timestamps=
 
 async def proxy_music_audio(payload: dict):
     base, key, model, path = slot_config("music")
+    consume_provider_call("music")
     body = dict(payload or {})
     body.setdefault("model", model)
     body.setdefault("response_format", "b64_json")

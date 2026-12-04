@@ -144,12 +144,14 @@ try {
   globalThis.OfflineAudioContext = TestOfflineAudioContext;
   globalThis.webkitOfflineAudioContext = undefined;
   globalThis.File = TestFile;
-  const generated = await createDefaultMusicFile();
-  assert.equal(oscillatorCount, 20, 'the arrangement should use sustained chord pads and bass only, with no short pluck/beep tones');
-  assert.equal(filterCount, 16, 'only sustained chord pads should use soft filtering');
+  const generatedDuration = 82.7;
+  const generatedSections = getDefaultMusicChordPlan('酒店民宿', [], generatedDuration).length;
+  const generated = await createDefaultMusicFile({ industry: '酒店民宿', durationSeconds: generatedDuration });
+  assert.equal(oscillatorCount, generatedSections * 5, 'the full-length arrangement should use sustained chord pads and bass only, with no short pluck/beep tones');
+  assert.equal(filterCount, generatedSections * 4, 'only sustained chord pads should use soft filtering');
   assert.deepEqual(renderShape, {
     channels: 2,
-    frames: DEFAULT_MUSIC_SAMPLE_RATE * DEFAULT_MUSIC_LOOP_SECONDS,
+    frames: Math.ceil(DEFAULT_MUSIC_SAMPLE_RATE * generatedDuration),
     sampleRate: DEFAULT_MUSIC_SAMPLE_RATE
   });
   assert.equal(generated.name, 'xiaozhi-original-default-music.wav');

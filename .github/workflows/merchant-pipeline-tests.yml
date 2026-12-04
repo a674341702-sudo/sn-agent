@@ -3,6 +3,7 @@ name: Merchant Production API Tests
 on:
   push:
     branches:
+      - main
       - feat/one-click-merchant-complete-pipeline
     paths:
       - "backend/modelscope-tts/**"

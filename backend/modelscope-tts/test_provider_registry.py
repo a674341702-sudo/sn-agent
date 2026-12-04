@@ -16,12 +16,13 @@ class ProviderRegistryTests(unittest.TestCase):
         self.assertFalse(providers.json()['security']['secrets_exposed'])
         self.assertFalse(capabilities.json()['image_to_video'])
         self.assertIn('image_to_video', capabilities.json()['provider_slots'])
+        self.assertIn('vision_analysis', capabilities.json()['provider_slots'])
 
     def test_all_required_provider_slots_exist(self):
         result = get_provider_registry({})
         self.assertEqual(
             set(result["providers"]),
-            {"director_llm", "image_generation", "image_to_video", "tts", "asr", "music", "upscale"},
+            {"director_llm", "image_generation", "vision_analysis", "image_to_video", "tts", "asr", "music", "upscale"},
         )
         self.assertFalse(result["security"]["secrets_exposed"])
 

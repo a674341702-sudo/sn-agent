@@ -536,6 +536,12 @@ function bindHomeDashboard() {
           continue;
         }
         if (!clip) continue;
+        // MediaManager/Composition may nudge a requested start time to avoid
+        // overlaps on a track. The director has already chosen a safe append
+        // point and owns the story order, so pin every imported visual exactly
+        // to the running cursor. This prevents tiny or full black gaps between
+        // otherwise consecutive merchant shots.
+        clip.startTime = cursor;
         imported += 1;
         const shot = shotPlan[index] || shotPlan[shotPlan.length - 1] || {};
         lastVisualClip = clip;

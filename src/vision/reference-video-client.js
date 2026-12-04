@@ -8,7 +8,7 @@ export async function analyzeReferenceVideoKeyframes(frames, timestamps, duratio
   fetchImpl = globalThis.fetch,
   config
 } = {}) {
-  const endpoint = getDedicatedAiServiceUrl('videoAnalysis', config);
+  const endpoint = getDedicatedAiServiceUrl('videoVision', config);
   if (!endpoint) return null;
   const samples = Array.from(frames || []);
   const times = Array.from(timestamps || []);

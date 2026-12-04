@@ -35,7 +35,7 @@ export async function getImageToVideoCapabilities({
   return {
     configured: true,
     available: payload?.success === true && payload?.image_to_video === true &&
-      payload?.image_to_video_engine === 'wan2.2-ti2v-5b',
+      payload?.provider_slots?.image_to_video?.configured === true,
     engine: typeof payload?.image_to_video_engine === 'string' ? payload.image_to_video_engine : null,
     reason: typeof payload?.image_to_video_reason === 'string' ? payload.image_to_video_reason : null,
     providerConfigured: payload?.provider_slots?.image_to_video?.configured === true,
@@ -68,7 +68,7 @@ export async function generateImageToVideoClip({
 } = {}) {
   if (enabled !== true) throw new Error('图片转视频尚未由用户明确启用');
   if (capabilities?.available !== true || capabilities?.engine !== 'wan2.2-ti2v-5b') {
-    throw new Error('当前 AI 服务没有报告 Wan 2.2 图片转视频能力');
+    throw new Error('当前 AI 服务没有报告可用的图生视频能力');
   }
   if (!isImageBlob(image)) throw new Error('图片转视频只支持 JPG、PNG 或 WebP 图片');
   if (image.size <= 0 || image.size > MAX_IMAGE_BYTES) throw new Error('图片为空或超过20MB，请先压缩');

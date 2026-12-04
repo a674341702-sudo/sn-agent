@@ -13,6 +13,13 @@ from fastapi import HTTPException, UploadFile
 from fastapi.responses import Response
 import httpx
 
+PROVIDER_ENV = {
+    "director_llm": "SN_DIRECTOR_PROVIDER", "image_generation": "SN_IMAGE_PROVIDER",
+    "vision_analysis": "SN_VISION_PROVIDER", "image_to_video": "SN_VIDEO_PROVIDER",
+    "tts": "SN_TTS_PROVIDER", "asr": "SN_ASR_PROVIDER", "music": "SN_MUSIC_PROVIDER",
+    "upscale": "SN_UPSCALE_PROVIDER",
+}
+
 SLOT_ENV = {
     "director_llm": ("SN_DIRECTOR_BASE_URL", "SN_DIRECTOR_API_KEY", "SN_DIRECTOR_MODEL", "SN_DIRECTOR_API_PATH", "/chat/completions"),
     "image_generation": ("SN_IMAGE_BASE_URL", "SN_IMAGE_API_KEY", "SN_IMAGE_MODEL", "SN_IMAGE_API_PATH", "/images/generations"),
@@ -28,12 +35,13 @@ def slot_config(slot: str):
     if slot not in SLOT_ENV:
         raise HTTPException(status_code=404, detail="未知的AI供应商能力")
     base_env, key_env, model_env, path_env, default_path = SLOT_ENV[slot]
+    provider = os.getenv(PROVIDER_ENV[slot], "").strip()
     base = os.getenv(base_env, "").strip().rstrip("/")
     key = os.getenv(key_env, "").strip()
     model = os.getenv(model_env, "").strip()
     path = os.getenv(path_env, default_path).strip()
-    if not (base and key and model):
-        raise HTTPException(status_code=503, detail=f"{slot} 尚未配置服务地址、密钥和模型")
+    if not (provider and base and key and model):
+        raise HTTPException(status_code=503, detail=f"{slot} 尚未完整配置供应商、服务地址、密钥和模型")
     if not base.startswith("https://"):
         raise HTTPException(status_code=503, detail="上游AI服务地址必须使用HTTPS")
     if not path.startswith("/") or "://" in path:

@@ -37,6 +37,8 @@ import { getImageToVideoCapabilities, generateImageToVideoClip } from './image-t
 import { uploadImageToCloudBase } from './cloudbase-storage-client.js';
 import { selectImageToVideoHeroShot, buildImageToVideoPrompt } from './image-to-video-director.js';
 import { isRemoteTtsConfigured, checkRemoteTtsHealth, getRemoteTtsVoiceCatalog, synthesizeMerchantVoice } from './tts/remote-tts-client.js';
+import { analyzeMerchantMedia } from './vision/merchant-media-client.js';
+import { generateMerchantMusic } from './music/remote-music-client.js';
 
 // --- Global State ---
 let composition = null;
@@ -444,6 +446,18 @@ function bindHomeDashboard() {
       let shotPlan = getMerchantShotPlan(industry, Math.min(10, selectedAssets.length));
       let selectedFiles = selectedAssets.slice(0, 10);
       let directorResult = { configured: false };
+      let visualAnalysis = [];
+      try {
+        button.textContent = '正在逐张识别门头、环境、商品和细节…';
+        const analysis = await analyzeMerchantMedia(selectedFiles, { industry });
+        if (Array.isArray(analysis) && analysis.length === selectedFiles.length) {
+          visualAnalysis = analysis;
+          showToast('素材视觉识别完成：已获得 ' + visualAnalysis.length + ' 条素材理解结果。', 'success', 4500);
+        }
+      } catch (visionError) {
+        console.warn('[SN视觉] 云端素材识别暂不可用，保留原素材并继续本地导演：', visionError);
+        showToast('素材视觉识别暂不可用：' + (visionError?.message || '接口暂时不可用') + '。不会丢弃素材，将继续制作。', 'warning', 6500);
+      }
       const directorImages = selectedFiles.filter(file => String(file?.type || '').startsWith('image/'));
       if (directorImages.length >= 5 && directorImages.length === selectedFiles.length) {
         try {
@@ -454,7 +468,8 @@ function bindHomeDashboard() {
             industry,
             duration: 30,
             ratio,
-            referenceNotes: document.querySelector('#xzw-reference-notes')?.value || ''
+            referenceNotes: document.querySelector('#xzw-reference-notes')?.value || '',
+            visualAnalysis
           });
         } catch (directorError) {
           console.warn('[SN导演] 云端导演暂不可用，继续使用本地导演模板：', directorError);
@@ -654,8 +669,8 @@ function bindHomeDashboard() {
         }
       }
 
-      // Generate an original, locally synthesized music bed across the complete
-      // visual + narration duration. This needs no paid music API or samples.
+      // Prefer a configured, license-verified remote original-music provider;
+      // otherwise retain the existing local original-score generator.
       let directorMusicAdded = false;
       try {
         const actualDuration = Math.max(5, Math.min(180, cursor - sequenceStart));
@@ -663,9 +678,22 @@ function bindHomeDashboard() {
           role: shot.role || '', story_beat: shot.story_beat || '',
           start: sequenceStart + index * 3.5, duration: Math.min(3.5, actualDuration)
         }));
-        const musicFile = await createDefaultMusicFile({
-          industry, storyBeats, durationSeconds: actualDuration
-        });
+        let musicFile = null;
+        try {
+          button.textContent = '正在检查原创配乐接口…';
+          musicFile = await generateMerchantMusic({
+            industry, durationSeconds: actualDuration,
+            mood: '商业宣传片配乐，按开场吸引、卖点展示、细节证明和结尾行动引导安排情绪',
+          });
+          if (musicFile) showToast('已取得带明确商用授权信息的原创配乐。', 'success', 4500);
+        } catch (remoteMusicError) {
+          console.warn('[SN配乐] 远程原创配乐不可用，回退本地原创配乐：', remoteMusicError);
+        }
+        if (!musicFile) {
+          musicFile = await createDefaultMusicFile({
+            industry, storyBeats, durationSeconds: actualDuration
+          });
+        }
         if (musicFile) {
           const musicClip = await mediaManager.importFile(musicFile, { startTime: sequenceStart });
           if (musicClip) {

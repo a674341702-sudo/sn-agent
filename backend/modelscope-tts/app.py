@@ -17,7 +17,7 @@ from fastapi.responses import Response
 from pydantic import BaseModel, Field
 from scenedetect import AdaptiveDetector, detect
 from provider_registry import get_capabilities, get_provider_registry
-from provider_gateway import proxy_json, proxy_upload
+from provider_gateway import proxy_json, proxy_upload, proxy_json_sync
 
 try:
     import edge_tts
@@ -190,6 +190,8 @@ def analyze_reference_video(video: UploadFile = File(...)):
 
 @app.get("/health")
 def health():
+    if all(os.getenv(name, "").strip() for name in ("SN_TTS_BASE_URL", "SN_TTS_API_KEY", "SN_TTS_MODEL")):
+        return proxy_json_sync("tts", {"input": text, "voice": payload.voice, "response_format": "wav"}, timeout=240.0)
     if TTS_ENGINE == "edge":
         available = edge_tts is not None
         catalog = [
@@ -284,6 +286,28 @@ async def video_job_status(job_id: str):
     if upstream.status_code >= 400:
         raise HTTPException(status_code=upstream.status_code, detail="上游视频任务查询失败：" + upstream.text[:800])
     return Response(content=upstream.content, media_type="application/json")
+
+
+
+
+@app.get("/v1/video/jobs/{job_id}/result")
+async def video_job_result(job_id: str):
+    base, key, model, path = __import__("provider_gateway").slot_config("image_to_video")
+    if not job_id or len(job_id) > 160 or not all(ch.isalnum() or ch in "-_." for ch in job_id):
+        raise HTTPException(status_code=400, detail="视频任务编号无效")
+    result_path = os.getenv("SN_VIDEO_RESULT_PATH", "/v1/video/jobs/{job_id}/result").replace("{job_id}", job_id)
+    if not result_path.startswith("/") or "://" in result_path:
+        raise HTTPException(status_code=500, detail="视频结果路径配置无效")
+    try:
+        async with httpx.AsyncClient(timeout=240.0, follow_redirects=False) as client:
+            upstream = await client.get(base + result_path, headers={"Authorization": "Bearer " + key, "Accept": "video/mp4"})
+    except httpx.HTTPError as exc:
+        raise HTTPException(status_code=502, detail="视频结果下载失败：" + type(exc).__name__) from exc
+    if upstream.status_code >= 400:
+        raise HTTPException(status_code=upstream.status_code, detail="上游视频结果尚未就绪或下载失败：" + upstream.text[:800])
+    if "video/mp4" not in upstream.headers.get("content-type", "").lower():
+        raise HTTPException(status_code=502, detail="上游视频结果不是 MP4")
+    return Response(content=upstream.content, media_type="video/mp4", headers={"Cache-Control": "no-store"})
 
 
 @app.get("/v1/voices")

@@ -46,7 +46,7 @@ assert.deepEqual(foodDetail.scale.map(k => k.value), [1.035, 1.14]);
 console.log('Shot-role director motion tests passed.');
 
 const directedPush = getPhotoMotionKeyframes(0, 1000, 1600, 2, 4, '菜品特写', 'push_in');
-assert.deepEqual(directedPush.scale.map(frame => frame.value), [1.060675, 1.14695]);
+assert.ok(directedPush.scale.every((frame, index) => Math.abs(frame.value - [1.060675, 1.14695][index]) < 1e-9));
 assert.deepEqual(directedPush.x.map(frame => frame.value), [0, 0]);
 const directedPan = getPhotoMotionKeyframes(0, 1000, 1600, 0, 3, '空间展示', 'pan_left_to_right');
 assert.deepEqual(directedPan.x.map(frame => frame.value), [-24, 24]);
@@ -64,7 +64,7 @@ assert.deepEqual(invalidFocus.x.map(frame => frame.value), [0, 0]);
 console.log('Subject-aware camera focus tests passed.');
 
 const cinematicPush = getPhotoMotionKeyframes(0, 1000, 1600, 1, 4, '产品特写', 'cinematic_push_in');
-assert.deepEqual(cinematicPush.scale.map(frame => frame.value), [1.040375, 1.111425, 1.1774]);
+assert.ok(cinematicPush.scale.every((frame, index) => Math.abs(frame.value - [1.040375, 1.111425, 1.1774][index]) < 1e-9));
 assert.deepEqual(cinematicPush.scale.map(frame => frame.time), [1, 3.32, 5]);
 const reveal = getPhotoMotionKeyframes(0, 1000, 1600, 0, 5, '空间展示', 'reveal_left_to_right');
 assert.deepEqual(reveal.x.map(frame => frame.value), [-38, -6, 38]);

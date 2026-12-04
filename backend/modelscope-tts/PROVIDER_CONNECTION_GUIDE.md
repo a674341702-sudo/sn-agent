@@ -13,7 +13,7 @@ SN 的服务端统一网关已提供标准入口。后续接入 API 时，只需
 | 原创配乐/音效 | SN_MUSIC_* | POST /v1/music/generate |
 | 图片增强/放大 | SN_UPSCALE_* | POST /v1/images/upscale |
 
-每个供应商槽位需要 PROVIDER、BASE_URL、API_KEY、MODEL 四项。默认 BASE_URL 填供应商的 HTTPS 根地址（不要把 `/v1` 再重复放进 BASE_URL），SN 默认路径已包含 `/v1`；如供应商使用不同版本前缀，可通过路径变量覆盖。路径可选覆盖：
+每个供应商槽位需要 PROVIDER、BASE_URL、API_KEY、MODEL 四项。**即使四项填写完整，远程调用仍默认关闭**；还必须由管理员显式设置 `SN_PROVIDER_CALLS_ENABLED=true` 和 `SN_PROVIDER_DAILY_CALL_LIMIT` 正整数。默认 BASE_URL 填供应商的 HTTPS 根地址（不要把 `/v1` 再重复放进 BASE_URL），SN 默认路径已包含 `/v1`；如供应商使用不同版本前缀，可通过路径变量覆盖。路径可选覆盖：
 - SN_DIRECTOR_API_PATH（默认 /v1/chat/completions）
 - SN_IMAGE_API_PATH（默认 /v1/images/generations）
 - SN_VISION_API_PATH（默认 /v1/chat/completions）
@@ -49,5 +49,7 @@ SN 的服务端统一网关已提供标准入口。后续接入 API 时，只需
 ## 当前状态
 - SN后端统一代理路由和前端适配客户端已加入。
 - 未填写的供应商返回 503，不会尝试调用，也不会产生费用。
+- 已配置凭据但远程调用开关关闭时，Provider 状态为 `disabled_by_admin`，调用返回 403。
+- 达到每个供应商槽位的进程内每日调用上限后返回 429；此限制不是跨实例/跨重启的账单硬限额，仍需在供应商平台设置预算与免费额度。
 - 已配置的适配器已按上述协议实现，但供应商本身尚未做真实连通验证；选定厂商后仍需核对其 API 路径、字段、音色ID、任务状态和授权信息。
 - GET /v1/providers 查看配置状态；GET /v1/capabilities 查看已验收能力。

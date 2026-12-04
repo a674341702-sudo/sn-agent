@@ -57,6 +57,8 @@ class ProviderGatewayTests(unittest.TestCase):
             result = asyncio.run(proxy_director({"brief": {"shop": "测试门店"}, "assets": [{"name": "门头.jpg"}]}))
         self.assertTrue(result["success"])
         self.assertEqual(result["script"], "欢迎到店")
+        self.assertEqual(result["content"]["narration"], "欢迎到店")
+        self.assertEqual(result["content"]["captions"], ["门头"])
         self.assertEqual(result["storyboard"][0]["asset_index"], 0)
 
     def test_vision_adapter_keeps_video_asset_and_returns_normalized_assets(self):

@@ -378,9 +378,59 @@ async def proxy_vision_files(uploads, task: str = "merchant_assets", timestamps=
     returned = result.get("assets")
     if not isinstance(returned, list):
         raise HTTPException(status_code=502, detail="视觉模型未返回素材 assets")
-    returned.extend(item for item in parts if not item.get("data_url"))
-    returned.sort(key=lambda item: item.get("asset_index", 0))
-    return {"success": True, "assets": returned, "engine": model_name("vision_analysis")}
+    # Reconcile model output with original upload positions. Providers may
+    # omit indices or return items out of order; never silently misattach photos.
+    expected = {item["asset_index"]: item for item in image_items}
+    normalized = {}
+    claimed = set()
+    for entry in returned:
+        if not isinstance(entry, dict):
+            continue
+        raw_index = entry.get("asset_index", entry.get("assetIndex"))
+        if raw_index is None:
+            index = next((candidate for candidate in expected if candidate not in claimed), None)
+            if index is None:
+                raise HTTPException(status_code=502, detail="视觉模型返回了无法匹配的额外素材")
+        else:
+            try:
+                index = int(raw_index)
+            except (TypeError, ValueError):
+                raise HTTPException(status_code=502, detail="视觉模型返回了无效素材编号")
+        if index not in expected:
+            raise HTTPException(status_code=502, detail="视觉模型引用了不存在的图片素材")
+        if index in claimed:
+            raise HTTPException(status_code=502, detail="视觉模型重复返回同一素材编号")
+        claimed.add(index)
+        item = dict(entry)
+        item["asset_index"] = index
+        item.pop("assetIndex", None)
+        item.setdefault("media_type", "image")
+        item.setdefault("name", expected[index].get("name", ""))
+        item.setdefault("scene", "待确认场景")
+        item.setdefault("role", "场景展示")
+        item.setdefault("subject", item.get("name") or "图片素材")
+        item.setdefault("description", "视觉模型未提供详细描述，请根据原图确认")
+        item.setdefault("ocr_text", "")
+        item.setdefault("motion_hint", "缓慢推近")
+        item.setdefault("focus_x", 0.5)
+        item.setdefault("focus_y", 0.5)
+        item.setdefault("confidence", 0.0)
+        normalized[index] = item
+    for index, original in expected.items():
+        if index not in normalized:
+            normalized[index] = {
+                "asset_index": index, "media_type": "image",
+                "name": original.get("name", f"image-{index+1}"),
+                "scene": "待确认场景", "role": "场景展示",
+                "subject": original.get("name", "图片素材"),
+                "description": "该图片未获得视觉模型分析结果，已保留原素材位置",
+                "ocr_text": "", "motion_hint": "缓慢推近",
+                "focus_x": 0.5, "focus_y": 0.5, "confidence": 0.0,
+                "analysis_fallback": True
+            }
+    normalized.update({item["asset_index"]: item for item in parts if not item.get("data_url")})
+    return {"success": True, "assets": [normalized[index] for index in sorted(normalized)],
+            "engine": model_name("vision_analysis")}
 
 
 async def proxy_music_audio(payload: dict):

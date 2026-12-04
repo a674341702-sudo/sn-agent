@@ -49,6 +49,8 @@ class ProviderRegistryTests(unittest.TestCase):
             "SN_TTS_API_KEY": "secret",
             "SN_TTS_MODEL": "speech-model",
             "SN_TTS_VOICE_MAP": '{"xiaozhi_zh_f_warm":"voice-zh-f-01"}',
+            "SN_PROVIDER_CALLS_ENABLED": "true",
+            "SN_PROVIDER_DAILY_CALL_LIMIT": "10",
         }
         with patch.dict("os.environ", values, clear=False), patch.object(
             service, "proxy_json_sync", return_value=Response(content=b"RIFF", media_type="audio/wav")
@@ -100,10 +102,13 @@ class ProviderRegistryTests(unittest.TestCase):
             "SN_VIDEO_BASE_URL": "https://video.example.test",
             "SN_VIDEO_API_KEY": "secret",
             "SN_VIDEO_MODEL": "video-model",
+            "SN_PROVIDER_CALLS_ENABLED": "true",
+            "SN_PROVIDER_DAILY_CALL_LIMIT": "10",
         }
         result = get_capabilities(env)
         self.assertTrue(result["image_to_video"])
         self.assertEqual(result["image_to_video_engine"], "example")
+        self.assertTrue(result["provider_slots"]["image_to_video"]["enabled"])
         self.assertEqual(result["provider_slots"]["image_to_video"]["status"], "configured_adapter_ready_unverified")
 
     def test_capabilities_do_not_claim_unimplemented_video_generation(self):
@@ -113,6 +118,22 @@ class ProviderRegistryTests(unittest.TestCase):
         self.assertIsNone(result["image_to_video_engine"])
         self.assertTrue(result["reference_video_analysis"])
 
+
+
+    def test_credentials_do_not_enable_provider_calls_by_default(self):
+        env = {
+            "SN_DIRECTOR_PROVIDER": "example",
+            "SN_DIRECTOR_BASE_URL": "https://director.example.test",
+            "SN_DIRECTOR_API_KEY": "secret",
+            "SN_DIRECTOR_MODEL": "director-model",
+        }
+        registry = get_provider_registry(env)
+        caps = get_capabilities(env)
+        self.assertTrue(registry["providers"]["director_llm"]["configured"])
+        self.assertFalse(registry["providers"]["director_llm"]["enabled"])
+        self.assertEqual(registry["providers"]["director_llm"]["status"], "disabled_by_admin")
+        self.assertFalse(caps["director"])
+        self.assertFalse(registry["remote_calls_enabled"])
 
 if __name__ == "__main__":
     unittest.main()

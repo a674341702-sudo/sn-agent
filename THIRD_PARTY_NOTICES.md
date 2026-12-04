@@ -4,9 +4,9 @@ SN智能体参考以下公开项目的产品工作流与技术设计：
 
 - MoneyPrinterTurbo — https://github.com/harry0703/MoneyPrinterTurbo — MIT License.
 - Pixelle-Video — https://github.com/ATH-MaaS/Pixelle-Video — Apache License 2.0.
-- 小智视频底座（用户维护的参考仓库）— https://github.com/a674341702-sudo/xiaozhi-video-studio — its README states that it is based on Viz and follows the upstream MIT license.
+- 小智视频完整制作引擎（用户维护仓库）— https://github.com/a674341702-sudo/xiaozhi-video-studio — migrated into SN in this branch. Its README identifies the upstream Viz project (https://github.com/zrnge/viz) and states that the editor follows the upstream MIT License. The upstream repository has no standalone LICENSE file in its tree; the MIT terms stated by its README are preserved in [LICENSES/VIZ-MIT.txt](LICENSES/VIZ-MIT.txt), with the upstream developer attribution.
 
-本轮 SN 新增实现为针对当前轻量网页架构独立编写的工作流逻辑，没有整仓复制上述项目的代码或资源。若后续直接移植任何上游源文件、模板、图片、音频或字体，必须先逐项核实许可证、版权声明、NOTICE 与素材授权，并将对应声明随 SN 分发。
+SN now includes the full editor source, production modules, tests, public runtime files and backend modules from the user-maintained Xiaozhi video repository. The 32 MB FFmpeg WASM binary is regenerated from the npm dependency during build, rather than copied as a Git blob. The SN-only CloudBase AI director backend and docs are retained; the duplicate Tencent Cloud TTS adapter was retired in favor of the imported ModelScope/Edge TTS interface. Any separately sourced music, models, fonts or other assets remain subject to their own licenses and attribution terms.
 
 
 ## CC0 background music

@@ -1,0 +1,11 @@
+numpy>=1.26.4,<2
+soundfile>=0.13.1
+tokenizers>=0.22.1
+onnx>=1.22.0
+WeTextProcessing>=1.0.4.1
+onnxruntime==1.21.1
+huggingface_hub>=0.33.0
+fastapi==0.115.12
+uvicorn[standard]==0.34.2
+httpx==0.28.1
+edge-tts>=7.2.0,<8

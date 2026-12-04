@@ -1,0 +1,35 @@
+name: SN GPU AI Service Tests
+
+on:
+  pull_request:
+    paths:
+      - "backend/gpu-ai-service/**"
+      - ".github/workflows/gpu-ai-service-tests.yml"
+  push:
+    branches:
+      - main
+    paths:
+      - "backend/gpu-ai-service/**"
+      - ".github/workflows/gpu-ai-service-tests.yml"
+
+permissions:
+  contents: read
+
+jobs:
+  gpu-ai-service-tests:
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-python@v5
+        with:
+          python-version: "3.11"
+      - name: Install service dependencies
+        working-directory: backend/gpu-ai-service
+        run: python -m pip install -r requirements.txt
+      - name: Run API contract tests
+        working-directory: backend/gpu-ai-service
+        run: python -m unittest -v test_app.py
+      - name: Compile service
+        working-directory: backend/gpu-ai-service
+        run: python -m py_compile app.py test_app.py

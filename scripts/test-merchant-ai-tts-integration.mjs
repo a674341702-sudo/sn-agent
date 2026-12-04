@@ -1,0 +1,96 @@
+import assert from 'node:assert/strict';
+import { readFile } from 'node:fs/promises';
+
+const [workflow, client, indexHtml, config, music, voiceProfilesText, exportWorker, snMain] = await Promise.all([
+  readFile(new URL('../src/auto-workflow.js', import.meta.url), 'utf8'),
+  readFile(new URL('../src/tts/remote-tts-client.js', import.meta.url), 'utf8'),
+  readFile(new URL('../index.html', import.meta.url), 'utf8'),
+  readFile(new URL('../public/xiaozhi-config.js', import.meta.url), 'utf8'),
+  readFile(new URL('../src/default-music.js', import.meta.url), 'utf8'),
+  readFile(new URL('../backend/modelscope-tts/app.py', import.meta.url), 'utf8'),
+  readFile(new URL('../src/ffmpeg-worker.js', import.meta.url), 'utf8'),
+  readFile(new URL('../src/main.js', import.meta.url), 'utf8')
+]);
+
+assert.match(voiceProfilesText, /@app.get\("\/v1\/voices"\)/);
+assert.match(voiceProfilesText, /def list_voices\(\):/);
+assert.match(voiceProfilesText, /status\.get\("voice_catalog", \[\]\)/);
+assert.match(voiceProfilesText, /EDGE_VOICES = \{/);
+assert.match(voiceProfilesText, /zh-CN-XiaoxiaoNeural/);
+assert.match(voiceProfilesText, /zh-CN-XiaoyiNeural/);
+assert.match(voiceProfilesText, /zh-CN-YunyangNeural/);
+assert.match(voiceProfilesText, /zh-CN-YunxiNeural/);
+assert.match(voiceProfilesText, /zh-CN-XiaobeiNeural/);
+assert.match(voiceProfilesText, /zh-CN-YunjianNeural/);
+for (const failedId of ['xiaozhi_zh_f_sweet', 'xiaozhi_zh_f_mature', 'xiaozhi_zh_f_lively', 'xiaozhi_zh_m_natural']) {
+  assert.ok(!voiceProfilesText.includes(failedId), '服务端目录不得重新暴露未通过实测的音色：' + failedId);
+}
+
+assert.match(workflow, /checkRemoteTtsHealth/);
+assert.match(workflow, /assertRemoteTtsReady/);
+assert.match(workflow, /if \(!remoteVoiceCatalogLoaded\)/);
+assert.match(workflow, /音色目录读取失败，请检查 \/v1\/voices 后重试/);
+assert.match(workflow, /await assertRemoteTtsReady\(\)/);
+assert.match(workflow, /synthesizeMerchantVoice/);
+assert.match(workflow, /isRemoteTtsConfigured/);
+assert.match(workflow, /id="xzw-ai-voice"/);
+assert.match(workflow, /3 种女声 \+ 3 种男声，共 6 种已验证普通话音色/);
+assert.match(workflow, /<option value="xiaozhi_zh_f_warm"(?: selected)?>/);
+assert.match(workflow, /<option value="xiaozhi_zh_f_clear">/);
+assert.match(workflow, /id="xzw-ai-voice-preview"/);
+assert.match(workflow, /synthesizeMerchantVoice\(\{/);
+assert.match(workflow, /refreshRemoteVoiceCatalog/);
+assert.match(workflow, /createMerchantVoiceFile/);
+assert.match(workflow, /小智AI普通话配音/);
+assert.match(workflow, /replaceChildren\(player\)/);
+assert.match(workflow, /<option value="xiaozhi_zh_m_steady">/);
+assert.match(workflow, /<option value="xiaozhi_zh_m_bright">/);
+assert.match(workflow, /<option value="xiaozhi_zh_f_soft">/);
+assert.match(workflow, /<option value="xiaozhi_zh_m_deep">/);
+assert.match(workflow, /trackIndex: 5/);
+assert.match(workflow, /voice.volume = audioMix.voice/);
+assert.match(workflow, /voice\.keyframes = \{ volume: getNarrationEdgeFadeKeyframes\(voice\.duration, audioMix\.voice\) \}/);
+assert.match(workflow, /voice.loop = false/);
+assert.match(workflow, /voiceTrack.muted \|\| !voiceTrack.visible/);
+assert.match(workflow, /\[小智配音验收\] 已加入时间线/);
+assert.match(exportWorker, /\[小智音轨验收\] 解码完成/);
+assert.match(exportWorker, /sourceRms < 0\.00005/);
+assert.match(exportWorker, /配音音轨已加入时间线，但解码后接近静音/);
+assert.match(workflow, /let voiceFile = \$\('xzw-voice'\)\.files\?\.\[0\] \|\| pendingVoiceFile/);
+assert.match(workflow, /voiceFile = createMerchantVoiceFile\(audioBlob\)/);
+assert.match(workflow, /pendingVoiceFile = voiceFile/);
+assert.match(workflow, /createDefaultMusicFile\(\{[\s\S]*?industry: profile\.industry,[\s\S]*?durationSeconds:[\s\S]*?storyBeats:/);
+assert.match(workflow, /if \(!voiceFile && !shotVoiceFiles\.size\) missingAudio\.push\(isRemoteTtsConfigured\(\)/);
+assert.match(workflow, /hasDirectorShotNarration/);
+assert.match(workflow, /shotVoiceFiles\.get\(assignedShotIndex\)/);
+assert.match(workflow, /为避免把一句话硬切断/);
+assert.match(workflow, /narrationMatchesShotPlan/);
+assert.match(client, /response\.headers\.get\('content-type'\)/);
+assert.match(client, /hasId3Header/);
+assert.match(client, /MAX_TTS_AUDIO_BYTES/);
+assert.ok(indexHtml.indexOf('xiaozhi-config.js') < indexHtml.indexOf('./src/main.js'),
+  'central endpoint configuration must load before app initialization');
+assert.match(config, /ttsEndpoint: 'https:\/\/a674341702-xiaozhi-tts\.ms\.show'/);
+assert.match(music, /schedulePad/);
+assert.match(music, /scheduleBass/);
+assert.doesNotMatch(music, /schedulePluck/, 'default merchant music must not schedule short electronic pluck tones');
+
+
+assert.match(snMain, /from '\.\/tts\/remote-tts-client\.js'/,
+  'SN director must use the existing verified Mandarin TTS client');
+assert.match(snMain, /await checkRemoteTtsHealth\(\)/,
+  'SN director must check TTS service health before requesting narration');
+assert.match(snMain, /await getRemoteTtsVoiceCatalog\(\)/,
+  'SN director must use the verified server voice catalog');
+assert.match(snMain, /synthesizeMerchantVoice\(\{ text: narration, voice: voiceId, signal: controller\.signal \}\)/,
+  'SN director must synthesize the generated narration');
+assert.match(snMain, /trackIndex: 5/,
+  'SN director narration must be routed to a separate audio track');
+assert.match(snMain, /lastVisualClip\.duration \+= extra/,
+  'SN director must hold the final photo if narration is longer than the visuals');
+assert.match(snMain, /narrationAdded \? '已加入中文人声、'/,
+  'SN director must report whether the narration track was actually added');
+assert.match(snMain, /中文AI旁白暂时不可用，先继续生成画面、字幕和配乐/,
+  'TTS outage must not block otherwise valid MP4 export');
+
+console.log('商家工作流六种已验证在线中文人声与自动配乐接入契约测试通过');

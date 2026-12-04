@@ -1,0 +1,137 @@
+import { applyDirectorStoryboard } from './director-storyboard.js';
+import { getCloudBaseAccessToken } from './cloudbase-storage-client.js';
+
+const DEFAULT_DIRECTOR_ENDPOINTS = [
+  'https://soft-octopus-d2gtilapfb63a731c.service.tcloudbase.com/sn-agent-ai',
+  'https://soft-octopus-d2gtilapfb63a731c-1544214278.ap-shanghai.app.tcloudbase.com/sn-agent-ai'
+];
+
+function imageFrame(file, maxDimension = 960) {
+  return new Promise((resolve, reject) => {
+    if (!file || !String(file.type || '').startsWith('image/')) {
+      reject(new Error('云端导演目前只接收 JPG、PNG 或 WebP 图片'));
+      return;
+    }
+    const bitmapPromise = typeof createImageBitmap === 'function'
+      ? createImageBitmap(file)
+      : Promise.reject(new Error('当前浏览器不支持图片解码'));
+    bitmapPromise.then(bitmap => {
+      try {
+        const scale = Math.min(1, maxDimension / Math.max(bitmap.width, bitmap.height));
+        const canvas = document.createElement('canvas');
+        canvas.width = Math.max(1, Math.round(bitmap.width * scale));
+        canvas.height = Math.max(1, Math.round(bitmap.height * scale));
+        const context = canvas.getContext('2d', { alpha: false });
+        if (!context) throw new Error('无法创建图片压缩画布');
+        context.drawImage(bitmap, 0, 0, canvas.width, canvas.height);
+        resolve({
+          name: String(file.name || '商家素材').slice(0, 80),
+          dataUrl: canvas.toDataURL('image/jpeg', 0.72)
+        });
+      } catch (error) {
+        reject(error);
+      } finally {
+        bitmap.close?.();
+      }
+    }, reject);
+  });
+}
+
+export async function requestMerchantDirectorPlan({
+  files,
+  brief = '',
+  industry = '其他门店',
+  duration = 30,
+  config = globalThis.XIAOZHI_CONFIG || {},
+  fetchImpl = globalThis.fetch,
+  signal,
+  getAccessToken = getCloudBaseAccessToken
+} = {}) {
+  const endpoints = config.directorEndpoint ? [String(config.directorEndpoint).trim()] : DEFAULT_DIRECTOR_ENDPOINTS;
+  if (!config.cloudBasePublishableKey || typeof getAccessToken !== 'function') {
+    return { configured: false, reason: 'CloudBase 登录配置尚未就绪' };
+  }
+  const accessToken = String(await getAccessToken()).trim();
+  if (!accessToken) throw new Error('CloudBase 登录态无效，无法请求云端导演服务');
+  if (typeof fetchImpl !== 'function') throw new Error('当前环境不支持网络请求');
+  const selected = Array.from(files || []).slice(0, 10);
+  if (selected.length < 5 || selected.length > 10) throw new Error('请提供 5–10 张照片');
+  const media = [];
+  for (const file of selected) media.push(await imageFrame(file));
+  const requestBody = JSON.stringify({
+    shop: String(brief).slice(0, 80),
+    industry: String(industry).slice(0, 40),
+    selling: String(brief).slice(0, 500),
+    requirements: String(brief).slice(0, 1500),
+    duration: [30, 45, 60].includes(Number(duration)) ? Number(duration) : 30,
+    media
+  });
+  let response = null;
+  let payload = null;
+  let lastError = null;
+  for (const endpoint of endpoints) {
+    try {
+      response = await fetchImpl(endpoint, {
+        method: 'POST',
+        headers: {
+          Accept: 'application/json',
+          'Content-Type': 'application/json',
+          Authorization: 'Bearer ' + accessToken
+        },
+        body: requestBody,
+        signal,
+        cache: 'no-store',
+        credentials: 'omit'
+      });
+      payload = await response.json().catch(() => null);
+      if (response.status === 404) continue;
+      break;
+    } catch (error) {
+      lastError = error;
+      response = null;
+    }
+  }
+  if (!response) throw lastError || new Error('云端导演接口暂时无法连接');
+  if (!response.ok || !payload?.success || !Array.isArray(payload.storyboard || payload.shots)) {
+    throw new Error(payload?.message || payload?.error || ('云端导演请求失败（HTTP ' + response.status + '）'));
+  }
+  return {
+    configured: true,
+    script: String(payload.script || ''),
+    model: String(payload.model || ''),
+    storyboard: Array.isArray(payload.storyboard) ? payload.storyboard : payload.shots.map(shot => ({
+      asset_index: shot.assetIndex,
+      role: shot.role,
+      caption: shot.caption,
+      narration: shot.narration,
+      shot_size: shot.shot_size,
+      story_beat: shot.story_beat,
+      motion: shot.motion,
+      focus_x: shot.focus_x,
+      focus_y: shot.focus_y,
+      duration_seconds: shot.seconds,
+      tip: shot.visual
+    }))
+  };
+}
+
+export function applyMerchantDirectorPlan({
+  result,
+  fallbackShotPlan,
+  assetCount
+} = {}) {
+  if (!result?.configured) {
+    return {
+      shotPlan: Array.from(fallbackShotPlan || [], shot => ({ ...shot })),
+      orderedAssignments: Array.from({ length: assetCount || 0 }, (_, index) => ({ fileIndex: index, shotIndex: index })),
+      applied: false,
+      reordered: false
+    };
+  }
+  return applyDirectorStoryboard({
+    storyboard: result.storyboard,
+    fallbackShotPlan,
+    fallbackAssignments: Array.from({ length: assetCount || 0 }, (_, index) => ({ fileIndex: index, shotIndex: index })),
+    assetCount
+  });
+}

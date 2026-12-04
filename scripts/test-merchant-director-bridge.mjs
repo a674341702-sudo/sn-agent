@@ -1,0 +1,85 @@
+import assert from 'node:assert/strict';
+import { requestMerchantDirectorPlan, applyMerchantDirectorPlan } from '../src/merchant-director-bridge.js';
+
+const fallback = [
+  { role: '门店开场', caption: '看看这家店', duration_seconds: 4 },
+  { role: '环境展示', caption: '舒适环境', duration_seconds: 5 },
+  { role: '产品细节', caption: '真实细节', duration_seconds: 6 },
+  { role: '服务体验', caption: '服务过程', duration_seconds: 7 },
+  { role: '到店引导', caption: '欢迎到店', duration_seconds: 8 }
+];
+const notConfigured = await requestMerchantDirectorPlan({
+  files: [], config: {}, fetchImpl: async () => { throw new Error('must not call fetch'); }
+});
+assert.equal(notConfigured.configured, false, 'missing endpoint/token must fail closed without a network request');
+
+const files = Array.from({ length: 5 }, (_, index) => ({
+  name: 'merchant-' + index + '.jpg',
+  type: 'image/jpeg'
+}));
+globalThis.createImageBitmap = async () => ({
+  width: 1200, height: 800,
+  close() {}
+});
+globalThis.document = {
+  createElement() {
+    return {
+      width: 0, height: 0,
+      getContext() { return { drawImage() {} }; },
+      toDataURL() { return 'data:image/jpeg;base64,AAAA'; }
+    };
+  }
+};
+let sentBody;
+const response = await requestMerchantDirectorPlan({
+  files,
+  brief: '昆明门店宣传',
+  industry: '餐饮探店',
+  duration: 30,
+  config: { directorEndpoint: 'https://example.invalid/sn-agent-ai', cloudBasePublishableKey: 'publishable-test-key' },
+  getAccessToken: async () => 'cloudbase-user-jwt',
+  fetchImpl: async (url, options) => {
+    assert.equal(url, 'https://example.invalid/sn-agent-ai');
+    assert.equal(options.headers.Authorization, 'Bearer cloudbase-user-jwt');
+    sentBody = JSON.parse(options.body);
+    return {
+      ok: true, status: 200,
+      json: async () => ({
+        success: true, model: 'mock',
+        script: '欢迎到店。',
+        storyboard: [
+          { asset_index: 0, role: '门头开场', caption: '欢迎光临', narration: '欢迎来到门店。', duration_seconds: 4, shot_size: 'wide', story_beat: 'hook', motion: 'reveal_left_to_right' },
+          { asset_index: 2, role: '产品展示', caption: '招牌产品', narration: '看看招牌产品。', duration_seconds: 6, shot_size: 'close_up', story_beat: 'reveal', motion: 'cinematic_push_in' },
+          { asset_index: 1, role: '环境展示', caption: '店内环境', narration: '环境舒适明亮。', duration_seconds: 5, shot_size: 'wide', story_beat: 'setup', motion: 'cinematic_pull_out' },
+          { asset_index: 3, role: '细节展示', caption: '细节呈现', narration: '细节值得看看。', duration_seconds: 7, shot_size: 'detail', story_beat: 'proof', motion: 'tilt_reveal_up' },
+          { asset_index: 4, role: '到店引导', caption: '欢迎到店', narration: '欢迎到店了解。', duration_seconds: 8, shot_size: 'wide', story_beat: 'cta', motion: 'cinematic_pull_out' }
+        ]
+      })
+    };
+  }
+});
+assert.equal(response.configured, true);
+assert.equal(sentBody.media.length, 5);
+assert.ok(sentBody.media.every(item => item.dataUrl.startsWith('data:image/jpeg;base64,')));
+
+const applied = applyMerchantDirectorPlan({
+  result: response,
+  fallbackShotPlan: fallback,
+  assetCount: 5
+});
+assert.equal(applied.applied, true);
+assert.equal(applied.reordered, true);
+assert.deepEqual(applied.orderedAssignments, [
+  { fileIndex: 0, shotIndex: 0 },
+  { fileIndex: 2, shotIndex: 1 },
+  { fileIndex: 1, shotIndex: 2 },
+  { fileIndex: 3, shotIndex: 3 },
+  { fileIndex: 4, shotIndex: 4 }
+]);
+assert.equal(applied.shotPlan[1].duration_seconds, 6);
+assert.equal(applied.shotPlan[1].narration, '看看招牌产品。');
+assert.equal(applied.shotPlan[1].motion, 'cinematic_push_in');
+
+delete globalThis.createImageBitmap;
+delete globalThis.document;
+console.log('Merchant director bridge tests passed.');

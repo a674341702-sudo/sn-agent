@@ -1,0 +1,117 @@
+<!doctype html>
+<html lang="zh-CN">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1,maximum-scale=1">
+<meta name="theme-color" content="#101827">
+<title>小智视频｜导出引擎诊断</title>
+<style>
+:root{color-scheme:dark}*{box-sizing:border-box}body{margin:0;background:#101827;color:#edf2f7;font:15px/1.55 system-ui,-apple-system,"PingFang SC",sans-serif;padding:20px 15px 40px}.wrap{max-width:720px;margin:auto}h1{font-size:22px;margin:0 0 6px}.sub{color:#aab7c8;margin:0 0 18px}.panel{background:#1a2638;border:1px solid #304158;border-radius:14px;padding:14px;margin:12px 0}.status{font-weight:700}.ok{color:#5fe0a0}.bad{color:#ff8585}.warn{color:#ffd479}pre{white-space:pre-wrap;word-break:break-word;margin:10px 0 0;color:#d3deeb;font:13px/1.55 ui-monospace,monospace}.actions{display:flex;gap:10px;flex-wrap:wrap;margin:16px 0}button{border:0;border-radius:10px;padding:12px 16px;background:#4f8cff;color:white;font-weight:700;font-size:14px}button.secondary{background:#34445b}#overall{font-size:16px}small{color:#9eafc4}
+</style>
+</head>
+<body><main class="wrap">
+<h1>小智视频｜导出引擎诊断</h1>
+<p class="sub">此页面只检查导出依赖，不会读取或删除你的作品，也不会生成视频。请保持页面打开直到检测结束。</p>
+<div class="panel"><div id="overall" class="status warn">正在准备检测…</div><pre id="environment"></pre></div>
+<div id="checks"></div>
+<div class="actions"><button id="copy">复制诊断结果</button><button class="secondary" id="rerun">重新检测</button></div>
+<small>如果某一项失败，把复制的完整结果发回给小智；不要截图也可以。</small>
+</main>
+<script>
+(() => {
+  const $ = (id) => document.getElementById(id);
+  const results = [];
+  const esc = (s) => String(s).replace(/[&<>"]/g, c => ({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;'}[c]));
+  function add(name, state, detail) {
+    results.push({name,state,detail});
+    const el = document.createElement('section');
+    el.className = 'panel';
+    const cls = state === '通过' ? 'ok' : state === '失败' ? 'bad' : 'warn';
+    el.innerHTML = '<div class="status '+cls+'">'+esc(state)+'｜'+esc(name)+'</div><pre>'+esc(detail)+'</pre>';
+    $('checks').appendChild(el);
+    updateOverall();
+  }
+  function updateOverall() {
+    const failed = results.filter(x=>x.state==='失败').length;
+    const pending = results.length < 7;
+    $('overall').textContent = pending ? '检测进行中…' : failed ? '检测结束：发现 '+failed+' 项失败' : '检测结束：基础检查全部通过';
+    $('overall').className = 'status '+(pending?'warn':failed?'bad':'ok');
+  }
+  const timeout = (ms) => new Promise((_,reject)=>setTimeout(()=>reject(new Error('等待超时（'+ms+'ms）')),ms));
+  async function timed(p,ms){return await Promise.race([p,timeout(ms)]);}
+  async function run() {
+    results.length=0; $('checks').innerHTML='';
+    $('overall').textContent='检测进行中…'; $('overall').className='status warn';
+    const env = {
+      url: location.href,
+      userAgent: navigator.userAgent,
+      secureContext: window.isSecureContext,
+      crossOriginIsolated: window.crossOriginIsolated,
+      sharedArrayBuffer: typeof SharedArrayBuffer,
+      worker: typeof Worker,
+      serviceWorkerSupported: 'serviceWorker' in navigator,
+      serviceWorkerControlled: Boolean(navigator.serviceWorker && navigator.serviceWorker.controller),
+      serviceWorkerController: navigator.serviceWorker?.controller?.scriptURL || 'none',
+      baseURI: document.baseURI
+    };
+    $('environment').textContent=JSON.stringify(env,null,2);
+    add('浏览器基础能力','通过','安全上下文：'+env.secureContext+'；Worker：'+env.worker+'；SharedArrayBuffer：'+env.sharedArrayBuffer+'；crossOriginIsolated：'+env.crossOriginIsolated);
+    const coreUrl=new URL('./ffmpeg-core/ffmpeg-core.js',location.href);
+    const wasmUrl=new URL('./ffmpeg-core/ffmpeg-core.wasm',location.href);
+    let coreResponse=null;
+    try {
+      coreResponse=await timed(fetch(coreUrl,{cache:'no-store'}),20000);
+      const info='URL：'+coreUrl.href+'\nHTTP：'+coreResponse.status+' '+coreResponse.statusText+'\nContent-Type：'+(coreResponse.headers.get('content-type')||'未返回')+'\nContent-Length：'+(coreResponse.headers.get('content-length')||'未返回')+'\n最终URL：'+coreResponse.url;
+      if(!coreResponse.ok) throw new Error(info);
+      const js=await timed(coreResponse.text(),20000);
+      if(js.length<1000) throw new Error(info+'\n响应内容异常，只有 '+js.length+' 个字符');
+      add('FFmpeg 核心 JS 文件读取','通过',info+'\n读取字符数：'+js.length);
+    } catch(e) {add('FFmpeg 核心 JS 文件读取','失败',String(e));}
+    try {
+      const module=await timed(import(coreUrl.href),30000);
+      const keys=Object.keys(module||{});
+      add('FFmpeg 核心 JS 模块加载','通过','模块导入成功。导出项：'+(keys.join(', ')||'(无命名导出)'));
+    } catch(e) {add('FFmpeg 核心 JS 模块加载','失败',String(e));}
+    try {
+      const response=await timed(fetch(wasmUrl,{cache:'no-store'}),30000);
+      const info='URL：'+wasmUrl.href+'\nHTTP：'+response.status+' '+response.statusText+'\nContent-Type：'+(response.headers.get('content-type')||'未返回')+'\nContent-Length：'+(response.headers.get('content-length')||'未返回')+'\nAccept-Ranges：'+(response.headers.get('accept-ranges')||'未返回')+'\n最终URL：'+response.url;
+      if(!response.ok) throw new Error(info);
+      if(!response.headers.get('content-type')?.toLowerCase().includes('application/wasm')) throw new Error(info+'\n错误：WASM 响应类型不是 application/wasm，无法安全进行流式编译。');
+      if(typeof WebAssembly.compileStreaming!=='function') throw new Error(info+'\n错误：当前浏览器不支持 WebAssembly.compileStreaming。');
+      const started=performance.now();
+      await timed(WebAssembly.compileStreaming(response),90000);
+      add('WASM 下载与编译','通过',info+'\n流式编译成功，用时：'+Math.round(performance.now()-started)+'ms');
+    } catch(e) {add('WASM 下载与编译','失败',String(e));}
+    for (const type of ['classic','module']) {
+      try {
+        const blob=new Blob([type==='module'?'postMessage("worker-ok")':'postMessage("worker-ok")'],{type:'text/javascript'});
+        const url=URL.createObjectURL(blob);
+        try {
+          const message=await timed(new Promise((resolve,reject)=>{
+            const worker=new Worker(url,type==='module'?{type:'module'}:undefined);
+            const timer=setTimeout(()=>{worker.terminate();reject(new Error('Worker 未在 8 秒内返回消息'))},8000);
+            worker.onmessage=e=>{clearTimeout(timer);worker.terminate();resolve(e.data)};
+            worker.onerror=e=>{clearTimeout(timer);worker.terminate();reject(new Error(e.message||'Worker 启动错误'))};
+          }),9000);
+          add(type==='module'?'模块 Worker 启动':'普通 Worker 启动','通过','收到消息：'+message);
+        } finally {URL.revokeObjectURL(url);}
+      } catch(e) {add(type==='module'?'模块 Worker 启动':'普通 Worker 启动','失败',String(e));}
+    }
+    add('跨域隔离状态',env.crossOriginIsolated?'通过':'警告','crossOriginIsolated='+env.crossOriginIsolated+'；SharedArrayBuffer='+env.sharedArrayBuffer+'。当前打包使用的是 @ffmpeg/core 单线程核心；这项状态单独不通过不一定是故障，但会帮助判断运行环境。');
+    updateOverall();
+    const report=makeReport();
+    window.__xiaozhiDiagnosticReport=report;
+  }
+  function makeReport(){
+    return '小智视频 FFmpeg 诊断结果\n时间：'+new Date().toISOString()+'\n环境：'+$('environment').textContent+'\n\n'+results.map(x=>'['+x.state+'] '+x.name+'\n'+x.detail).join('\n\n');
+  }
+  $('copy').addEventListener('click',async()=>{
+    const report=makeReport();
+    try {await navigator.clipboard.writeText(report);$('copy').textContent='已复制';}
+    catch(e){const ta=document.createElement('textarea');ta.value=report;document.body.appendChild(ta);ta.select();document.execCommand('copy');ta.remove();$('copy').textContent='已尝试复制';}
+  });
+  $('rerun').addEventListener('click',run);
+  run();
+})();
+</script>
+</body></html>

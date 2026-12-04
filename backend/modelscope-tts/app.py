@@ -17,6 +17,7 @@ from fastapi.responses import Response
 from pydantic import BaseModel, Field
 from scenedetect import AdaptiveDetector, detect
 from provider_registry import get_capabilities, get_provider_registry
+from provider_gateway import proxy_json, proxy_upload
 
 try:
     import edge_tts
@@ -231,6 +232,58 @@ def list_provider_slots():
 def capabilities():
     """Report only capabilities that this service can actually execute."""
     return get_capabilities(tts_ready=bool(health().get("ready")))
+
+
+
+
+@app.post("/v1/director/generate")
+async def director_generate(payload: dict):
+    return await proxy_json("director_llm", payload, timeout=180.0)
+
+
+@app.post("/v1/images/generate")
+async def image_generate(payload: dict):
+    return await proxy_json("image_generation", payload, timeout=240.0)
+
+
+@app.post("/v1/images/upscale")
+async def image_upscale(file: UploadFile = File(...), scale: str = "2"):
+    return await proxy_upload("upscale", file, {"scale": scale}, timeout=240.0)
+
+
+@app.post("/v1/audio/transcriptions")
+async def audio_transcribe(file: UploadFile = File(...), language: str = "zh"):
+    return await proxy_upload("asr", file, {"language": language}, timeout=240.0)
+
+
+@app.post("/v1/music/generate")
+async def music_generate(payload: dict):
+    return await proxy_json("music", payload, timeout=240.0)
+
+
+@app.post("/v1/video/generate")
+async def video_generate(image: UploadFile = File(...), prompt: str = "", orientation: str = "portrait"):
+    if orientation not in {"portrait", "landscape"}:
+        raise HTTPException(status_code=400, detail="视频方向只支持 portrait 或 landscape")
+    return await proxy_upload("image_to_video", image, {"prompt": prompt[:2000], "orientation": orientation}, timeout=600.0)
+
+
+@app.get("/v1/video/jobs/{job_id}")
+async def video_job_status(job_id: str):
+    base, key, model, path = __import__("provider_gateway").slot_config("image_to_video")
+    if not job_id or len(job_id) > 160 or not all(ch.isalnum() or ch in "-_." for ch in job_id):
+        raise HTTPException(status_code=400, detail="视频任务编号无效")
+    status_path = os.getenv("SN_VIDEO_STATUS_PATH", "/v1/video/jobs/{job_id}").replace("{job_id}", job_id)
+    if not status_path.startswith("/") or "://" in status_path:
+        raise HTTPException(status_code=500, detail="视频任务状态路径配置无效")
+    try:
+        async with httpx.AsyncClient(timeout=45.0, follow_redirects=False) as client:
+            upstream = await client.get(base + status_path, headers={"Authorization": "Bearer " + key, "Accept": "application/json"})
+    except httpx.HTTPError as exc:
+        raise HTTPException(status_code=502, detail="视频任务状态查询失败：" + type(exc).__name__) from exc
+    if upstream.status_code >= 400:
+        raise HTTPException(status_code=upstream.status_code, detail="上游视频任务查询失败：" + upstream.text[:800])
+    return Response(content=upstream.content, media_type="application/json")
 
 
 @app.get("/v1/voices")

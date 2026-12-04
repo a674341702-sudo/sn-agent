@@ -53,6 +53,13 @@ jobs:
             exit 1
           fi
           echo "Depth model and local ONNX WASM runtime prepared."
+      - name: Run every migrated regression test
+        run: |
+          set -euo pipefail
+          for test_file in scripts/test-*.mjs; do
+            echo "Running $test_file"
+            node "$test_file"
+          done
       - name: Smoke-test self-hosted depth model on CPU
         run: node scripts/smoke-depth-model.mjs
       - name: Run full regression suite and production build

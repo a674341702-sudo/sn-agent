@@ -1,5 +1,5 @@
 /** Validate the top-level ISO-BMFF boxes before presenting bytes as a playable MP4. */
-export function validateMp4Output(data) {
+export function validateMp4Output(data, { requireAudio = false } = {}) {
   if (!data || !ArrayBuffer.isView(data) || data.byteLength < 16) {
     throw new Error('导出文件不完整：MP4 数据长度不足，请重新导出。');
   }
@@ -7,6 +7,7 @@ export function validateMp4Output(data) {
   const bytes = new Uint8Array(data.buffer, data.byteOffset, data.byteLength);
   const view = new DataView(bytes.buffer, bytes.byteOffset, bytes.byteLength);
   const found = new Set();
+  let hasAudioHandler = false;
   let offset = 0;
   let boxIndex = 0;
 
@@ -44,6 +45,18 @@ export function validateMp4Output(data) {
       throw new Error('导出文件校验失败：没有检测到 MP4 文件标识，请重新导出。');
     }
 
+    // MP4 audio tracks identify their media handler with the four-byte code `soun`.
+    // Scan the container bytes so both top-level and nested moov/trak boxes are covered.
+    if (!hasAudioHandler) {
+      for (let index = offset + headerSize; index <= offset + boxSize - 4; index++) {
+        if (bytes[index] === 0x73 && bytes[index + 1] === 0x6f &&
+            bytes[index + 2] === 0x75 && bytes[index + 3] === 0x6e) {
+          hasAudioHandler = true;
+          break;
+        }
+      }
+    }
+
     if (boxType === 'ftyp') {
       if (boxIndex !== 0 || boxSize < headerSize + 8) {
         throw new Error('导出文件校验失败：MP4 文件标识无效，请重新导出。');
@@ -70,6 +83,9 @@ export function validateMp4Output(data) {
   if (offset !== bytes.byteLength || !found.has('ftyp') ||
       !found.has('moov') || !found.has('mdat')) {
     throw new Error('导出文件校验失败：MP4 缺少必要的视频索引或媒体数据，请重新导出。');
+  }
+  if (requireAudio && !hasAudioHandler) {
+    throw new Error('导出文件校验失败：已添加配音或背景音乐，但 MP4 中没有检测到音频轨道，请重新导出。');
   }
   return true;
 }

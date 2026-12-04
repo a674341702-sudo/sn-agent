@@ -27,7 +27,7 @@ import { generateMerchantProductionPlan } from './merchant-production-client.js'
 import { getImageToVideoCapabilities, generateImageToVideoClip } from './image-to-video-client.js';
 import { selectImageToVideoHeroShot, buildImageToVideoPrompt, resolveAssignedMerchantFile, isStillImageFile } from './image-to-video-director.js';
 import { applyDirectorStoryboard } from './director-storyboard.js';
-import { getDedicatedAiServiceUrl } from './ai-service-client.js';
+import { getDedicatedAiServiceUrl, getAiServiceUrl } from './ai-service-client.js';
 import { analyzeMerchantMedia } from './vision/merchant-media-client.js';
 import { isRemoteTtsConfigured, checkRemoteTtsHealth, getRemoteTtsVoiceCatalog, synthesizeMerchantVoice } from './tts/remote-tts-client.js';
 import { getVoiceCoverageNote, getVoiceClipDuration } from './voice-coverage.js';
@@ -923,7 +923,7 @@ export function initAutoWorkflow({ composition, mediaManager, canvasPreview, onC
     };
     let remoteProductionPlan = null;
     let remoteMediaAnalysis = null;
-    if (getDedicatedAiServiceUrl('mediaAnalysis')) {
+    if (getAiServiceUrl('mediaVision')) {
       setStatus('正在识别门头、客房、环境、商品和菜品素材……');
       try {
         remoteMediaAnalysis = await analyzeMerchantMedia(files);
@@ -937,7 +937,7 @@ export function initAutoWorkflow({ composition, mediaManager, canvasPreview, onC
         setStatus('素材理解服务暂不可用，正在使用本地规则继续制作：' + (analysisError?.message || '未知错误'));
       }
     }
-    if (getDedicatedAiServiceUrl('director')) {
+    if (getAiServiceUrl('director')) {
       setStatus('正在生成统一制作计划：整理商家文案、素材镜头和行业配乐……');
       try {
         remoteProductionPlan = await generateMerchantProductionPlan({

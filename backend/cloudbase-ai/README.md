@@ -8,14 +8,14 @@ Set these only in the CloudBase function environment, never in GitHub Pages or b
 
 | Variable | Required | Description |
 |---|---|---|
-| `SN_AI_TOKEN` | Yes | Random secret used by the SN frontend to authenticate to this function |
+| `SN_AI_TOKEN` | Yes | Random secret used by the SN frontend to authenticate to this function |\n| `SN_DIRECTOR_API_KEY` | Optional preferred | Shared provider registry key for the director model; takes precedence over legacy `SN_AI_API_KEY` |\n| `SN_DIRECTOR_BASE_URL` | Optional preferred | Shared provider registry OpenAI-compatible base URL |\n| `SN_DIRECTOR_MODEL` | Optional preferred | Shared provider registry model ID |\n| `SN_DIRECTOR_PROVIDER` | Optional preferred | Shared provider registry display label |
 | `SN_AI_BASE_URL` | Yes for self-hosted model | OpenAI-compatible base URL, e.g. `https://your-model-host.example/v1` |
 | `SN_AI_API_KEY` | Yes for protected model endpoint | API key for the model server |
 | `SN_AI_MODEL` | Yes | Model ID exposed by the serving endpoint |
 | `SN_AI_PROVIDER` | Optional | Friendly provider label in the UI |
 | `CORS_ORIGIN` | Recommended | Exact allowed SN Pages origin |
 
-The code retains legacy `TOKENHUB_API_KEY`, `TOKENHUB_BASE_URL`, and `TOKENHUB_MODEL` environment variables as compatibility fallbacks. The default TokenHub URL is not a free/self-hosted guarantee.
+The code accepts the shared SN provider registry variables `SN_DIRECTOR_*` first, then retains legacy `SN_AI_*` and `TOKENHUB_*` variables as compatibility fallbacks. The browser-to-function token `SN_AI_TOKEN` remains a separate credential and is never used as a model API key. The default TokenHub URL is not a free/self-hosted guarantee.
 
 ## Recommended vision model setup
 

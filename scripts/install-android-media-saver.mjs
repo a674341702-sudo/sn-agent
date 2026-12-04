@@ -31,7 +31,7 @@ public class MediaSaverPlugin extends Plugin {
             call.reject("安卓版本过低，暂不支持安全保存到视频目录");
             return;
         }
-        String filename = call.getString("filename", "SN宣传视频.mp4").replaceAll("[\\\\/:*?\"<>|]", "_");
+        String filename = call.getString("filename", "SN宣传视频.mp4").replaceAll("[\\\\/:*?<>|]", "_").replace((char)34, '_');
         if (!filename.toLowerCase().endsWith(".mp4")) filename += ".mp4";
         String id = UUID.randomUUID().toString();
         File file = new File(getContext().getCacheDir(), "sn-video-" + id + ".mp4");
@@ -123,7 +123,7 @@ let activity = await readFile(activityPath, 'utf8');
 if (!activity.includes('registerPlugin(MediaSaverPlugin.class)')) {
   const marker = 'registerPlugin(SystemTtsPlugin.class);';
   if (!activity.includes(marker)) throw new Error('SystemTts registration not found; refusing to overwrite MainActivity');
-  activity = activity.replace(marker, marker + '\\n        registerPlugin(MediaSaverPlugin.class);');
+  activity = activity.replace(marker, marker + String.fromCharCode(10) + '        registerPlugin(MediaSaverPlugin.class);');
   await writeFile(activityPath, activity);
 }
 console.log('Installed Android MediaStore video saver plugin.');

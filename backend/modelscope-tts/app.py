@@ -53,12 +53,12 @@ SAMPLE_RATE = 24000
 
 app = FastAPI(title="Xiaozhi Unified Chinese TTS", version="1.0.1")
 from merchant_pipeline import router as merchant_pipeline_router
-origins = [item.strip() for item in os.getenv("XIAOZHI_TTS_ALLOWED_ORIGINS", "https://a674341702-sudo.github.io").split(",") if item.strip()]
+origins = [item.strip() for item in os.getenv("XIAOZHI_TTS_ALLOWED_ORIGINS", "https://a674341702-sudo.github.io,capacitor://localhost,http://localhost,https://localhost").split(",") if item.strip()]
 app.include_router(merchant_pipeline_router)
 app.add_middleware(CORSMiddleware, allow_origins=origins or ["*"],
                    allow_methods=["GET", "POST", "OPTIONS"],
-                   allow_headers=["Content-Type"],
-                   expose_headers=["Content-Type", "Content-Length"])
+                   allow_headers=["Content-Type", "Accept"],
+                   expose_headers=["Content-Type", "Content-Length", "X-Music-License", "X-Music-Commercial-Use", "X-Job-ID", "Retry-After"])
 
 _model = None
 _model_error = None

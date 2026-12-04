@@ -7,7 +7,14 @@ const jsonFetch = async (url, options) => {
   return { ok: true, status: 200, json: async () => ({ success: true, url }) };
 };
 assert.equal((await invokeDirectorModel({}, { config, fetchImpl: jsonFetch })).url, 'https://sn.example.com/v1/director/generate');
-assert.equal((await generateAiImage({}, { config, fetchImpl: jsonFetch })).url, 'https://sn.example.com/v1/images/generate');
+const imageResult = await generateAiImage({ prompt: '测试参考图', n: 1 }, { config, fetchImpl: async (url, options) => {
+  assert.equal(url, 'https://sn.example.com/v1/images/generate');
+  assert.deepEqual(JSON.parse(options.body), { prompt: '测试参考图', n: 1 });
+  return { ok: true, status: 200, json: async () => ({ data: [{ b64_json: 'A'.repeat(120) }] }) };
+} });
+assert.equal(imageResult.images[0].src, 'data:image/png;base64,' + 'A'.repeat(120));
+await assert.rejects(() => generateAiImage({ prompt: 'x' }, { config, fetchImpl: jsonFetch }), /4到2000/);
+await assert.rejects(() => generateAiImage({ prompt: '测试参考图', n: 5 }, { config, fetchImpl: jsonFetch }), /1到4/);
 const file = new Blob(['audio'], { type: 'audio/wav' });
 Object.defineProperty(file, 'name', { value: 'sample.wav' });
 const uploadFetch = async (url, options) => {

@@ -12,7 +12,7 @@ from pathlib import Path
 import numpy as np
 import soundfile as sf
 import httpx
-from fastapi import FastAPI, HTTPException, Request, UploadFile, File
+from fastapi import FastAPI, HTTPException, Request, UploadFile, File, Form
 from fastapi.middleware.cors import CORSMiddleware
 from fastapi.responses import Response
 from pydantic import BaseModel, Field
@@ -308,7 +308,7 @@ async def music_generate(payload: dict):
 
 
 @app.post("/v1/video/generate")
-async def video_generate(image: UploadFile = File(...), prompt: str = "", orientation: str = "portrait"):
+async def video_generate(image: UploadFile = File(...), prompt: str = Form(""), orientation: str = Form("portrait")):
     if orientation not in {"portrait", "landscape"}:
         raise HTTPException(status_code=400, detail="视频方向只支持 portrait 或 landscape")
     if (image.content_type or "").lower() not in {"image/jpeg", "image/png", "image/webp"}:
@@ -363,7 +363,7 @@ async def video_job_status(job_id: str):
     except ValueError:
         raise HTTPException(status_code=502, detail="视频任务状态JSON无效")
     nested = data.get("data") if isinstance(data.get("data"), dict) else {}
-    state = data.get("status") or data.get("state") or data.get("task_status") or nested.get("status") or nested.get("state") or "processing"
+    state = data.get("status") or data.get("state") or data.get("task_status") or nested.get("status") or nested.get("state") or nested.get("task_status") or "processing"
     return {"success": True, "job_id": job_id, "status": str(state).lower(), "provider_response": data}
 
 
@@ -389,7 +389,7 @@ async def video_job_result(job_id: str):
         raise HTTPException(status_code=502, detail="上游视频结果不是 MP4")
     video_bytes = upstream.content
     if len(video_bytes) < 1024 or len(video_bytes) > 250 * 1024 * 1024 or len(video_bytes) < 12 or video_bytes[4:8] != b"ftyp":
-        raise HTTPException(status_code=502, detail="上游视频结果文件无效或大小异常")
+        raise HTTPException(status_code=502, detail="上游视频结果 MP4 文件无效或大小异常")
     return Response(content=video_bytes, media_type="video/mp4", headers={"Cache-Control": "no-store"})
 
 

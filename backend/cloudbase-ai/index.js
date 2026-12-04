@@ -141,7 +141,8 @@ function normalizeShots(input, duration, mediaCount) {
       assetIndex,
       asset_index: assetIndex,
       shot_size: ["wide", "medium", "close_up", "detail"].includes(shot.shot_size) ? shot.shot_size : "medium",
-      story_beat: ["hook", "setup", "reveal", "detail", "proof", "cta"].includes(shot.story_beat) ? shot.story_beat : (index === 0 ? "hook" : index === mediaCount - 1 ? "cta" : "detail"),
+      story_beat: ["hook", "setup", "reveal", "detail", "proof", "experience", "atmosphere", "trust", "cta"].includes(shot.story_beat) ? shot.story_beat : (index === 0 ? "hook" : index === mediaCount - 1 ? "cta" : "detail"),
+      transition_out: ["cut", "crossfade"].includes(shot.transition_out) ? shot.transition_out : "cut",
       motion: ["push_in","pull_out","pan_left_to_right","pan_right_to_left","tilt_up","tilt_down","cinematic_push_in","cinematic_pull_out","reveal_left_to_right","reveal_right_to_left","tilt_reveal_up","tilt_reveal_down"].includes(shot.motion) ? shot.motion : "",
       focus_x: Number.isFinite(Number(shot.focus_x)) ? Math.max(0, Math.min(1, Number(shot.focus_x))) : null,
       focus_y: Number.isFinite(Number(shot.focus_y)) ? Math.max(0, Math.min(1, Number(shot.focus_y))) : null
@@ -201,6 +202,7 @@ exports.main = async (event = {}) => {
   const audience = String(body.audience || "").slice(0, 300);
   const action = String(body.action || "").slice(0, 200);
   const requirements = String(body.requirements || "").slice(0, 1500);
+  const creativeDirection = String(body.creativeDirection || "").slice(0, 6000);
   const duration = [30, 45, 60].includes(Number(body.duration)) ? Number(body.duration) : 30;
   const media = Array.isArray(body.media) ? body.media.slice(0, 10) : [];
   if (media.length < 5 || media.length > 10) return json(400, { error: "media_count_invalid", message: "请上传 5–10 张商家照片或素材" }, origin);

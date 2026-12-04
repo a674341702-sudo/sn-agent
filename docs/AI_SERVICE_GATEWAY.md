@@ -16,18 +16,30 @@ globalThis.XIAOZHI_CONFIG = {
 
 兼容旧配置 `ttsEndpoint`，以便现有腾讯云/ModelScope 配音服务迁移期间不被破坏。禁止把 API Secret、云访问密钥或签名凭据写入前端配置。
 
-## 路由合同
+## 完整接口清单与接入状态
 
-| 能力 | 方法 | 路径 | 当前代码状态 |
+所有上游 API Key 只保存在 ModelScope/后端服务的 Secrets 中。浏览器只调用 SN 自己的 HTTPS 网关。
+
+| 能力 | SN 网关路由 | 前端客户端 | 自动制作流程 |
 |---|---|---|---|
-| 健康检查 | GET | `/health` | 现有配音服务兼容 |
-| 能力清单 | GET | `/v1/capabilities` | GPU 后端已实现，待部署 |
-| 导演分镜计划 | POST | `/v1/production/plan` | 前后端已实现，待真实模型验证 |
-| 图片/素材理解 | POST | `/v1/media/analyze` | 图片和视频关键帧后端已实现，待部署验证 |
-| 视频内容解析 | POST | `/v1/video/analyze` | 参考视频关键帧前后端已实现，待部署验证 |
-| 中文音色目录 | GET | `/v1/voices` | 现有配音服务兼容 |
-| 中文语音合成 | POST | `/v1/tts` | 现有配音服务兼容 |
-| 原创配乐生成 | POST | `/v1/music/generate` | 远程接口明确返回未配置，本地原创配乐可用 |
+| 服务健康 | GET `/health` | `ai-service-client.js` | 启动诊断 |
+| Provider 状态 | GET `/v1/providers` | `ai-service-client.js` | 导演调用前检查 |
+| 能力清单 | GET `/v1/capabilities` | `image-to-video-client.js` | 图生视频调用前检查 |
+| AI 导演/文案/分镜 | POST `/v1/director/generate` | `merchant-director-bridge.js` | **已接入主制作流程** |
+| 商家素材视觉理解 | POST `/v1/media/vision` | `vision/merchant-media-client.js` | **已接入主制作流程** |
+| 参考片视觉拆解 | POST `/v1/video/vision` | `vision/reference-video-client.js` | 参考视频研究室已接入 |
+| 参考片镜头切点 | POST `/v1/video/analyze` | `vision/reference-video-client.js` | 参考视频研究室已接入 |
+| 图生视频任务创建 | POST `/v1/video/generate` | `image-to-video-client.js` | 主镜头增强，用户明确勾选后调用 |
+| 图生视频任务状态 | GET `/v1/video/jobs/{job_id}` | `image-to-video-client.js` | 图生视频轮询 |
+| 图生视频结果下载 | GET `/v1/video/jobs/{job_id}/result` | `image-to-video-client.js` | 图生视频轮询完成后下载 |
+| 中文音色目录 | GET `/v1/voices` | `tts/remote-tts-client.js` | **已接入主制作流程** |
+| 中文语音合成 | POST `/v1/tts` | `tts/remote-tts-client.js` | **已接入主制作流程** |
+| 原创配乐 | POST `/v1/music/generate` | `music/remote-music-client.js` | **已接入主制作流程，失败回退本地原创配乐** |
+| 图片生成 | POST `/v1/images/generate` | `provider-adapter-client.js` | 可调用的增强能力，暂不自动生成虚构商家素材 |
+| 语音识别/字幕 | POST `/v1/audio/transcriptions` | `provider-adapter-client.js` | 可调用的辅助能力，不是旁白生成的前置条件 |
+| 图片增强/放大 | POST `/v1/images/upscale` | `provider-adapter-client.js` | 可调用的辅助能力，待加入用户主动选择的增强步骤 |
+
+旧的 `/v1/production/plan`、`/v1/media/analyze` 和 `/v1/storyboard/generate` 属于规则化兼容接口，不是当前云端视觉导演主链路。
 
 ## 关键数据约定
 
@@ -65,4 +77,4 @@ globalThis.XIAOZHI_CONFIG = {
 
 ## 当前真实状态
 
-当前仓库已有统一前端路由、导演 API、图片/视频素材理解 API、参考视频关键帧分析 API 和 GPU 后端容器代码；自动化 API 合同测试通过。真实 GPU 模型推理、阿里云实例部署、中文 TTS 与 GPU 后端联调仍待执行。远程音乐生成未配置，继续使用本地原创配乐。代码存在不代表云端服务已上线。
+当前代码已将商家素材视觉理解、AI导演、中文TTS、远程原创配乐（失败时本地原创配乐回退）、参考视频分析及显式启用的图生视频连接到 SN 主流程。图片生成、ASR、图片增强已有网关路由和客户端适配器，但尚未进入自动制作主流程，避免无用户确认地生成虚构素材或触发额外调用。所有远程供应商仍须在后端填写凭据并进行真实服务端/手机端联调；路由存在不代表供应商已配置、可访问或已验收。

@@ -32,6 +32,32 @@ jobs:
           cache: npm
       - name: Install dependencies
         run: ONNXRUNTIME_NODE_INSTALL=skip npm install --no-audit --no-fund
+      - name: Prepare self-hosted Depth Anything V2 model and ONNX runtime
+        run: |
+          set -euo pipefail
+          MODEL_DIR=public/models/depth-anything-v2-small
+          mkdir -p "$MODEL_DIR/onnx" public/ort
+          REV=4472b7362082ad9968fee890ca0f1e5aca36b93d
+          ROOT="https://huggingface.co/onnx-community/depth-anything-v2-small/resolve/$REV"
+          for file in config.json preprocessor_config.json quantize_config.json README.md; do
+            curl --fail --location --retry 3 --retry-delay 2 "$ROOT/$file" -o "$MODEL_DIR/$file"
+          done
+          curl --fail --location --retry 3 --retry-delay 2 "https://raw.githubusercontent.com/DepthAnything/Depth-Anything-V2/main/LICENSE" -o "$MODEL_DIR/LICENSE"
+          curl --fail --location --retry 3 --retry-delay 2 "$ROOT/onnx/model_quantized.onnx" -o "$MODEL_DIR/onnx/model_quantized.onnx"
+          echo "fcf51f1b230362b28690bb9d1809bf0431f29cad20534e3f589bd7285547f20d  $MODEL_DIR/onnx/model_quantized.onnx" | sha256sum --check
+          ORT_DIST="$(find node_modules -type d -path '*/onnxruntime-web/dist' -print -quit)"
+          if [ -z "$ORT_DIST" ]; then
+            echo "onnxruntime-web dist directory not found"
+            exit 1
+          fi
+          find "$ORT_DIST" -maxdepth 1 -type f \( -name 'ort-wasm*.wasm' -o -name 'ort-wasm*.mjs' \) -exec cp {} public/ort/ \;
+          if ! find public/ort -maxdepth 1 -type f | grep -q .; then
+            echo "No ONNX WASM runtime files copied"
+            exit 1
+          fi
+          echo "Depth model and local ONNX WASM runtime prepared."
+      - name: Smoke-test self-hosted depth model on CPU
+        run: node scripts/smoke-depth-model.mjs
       - name: Build web application
         run: BASE_PATH=./ npm run build
       - name: Setup Java

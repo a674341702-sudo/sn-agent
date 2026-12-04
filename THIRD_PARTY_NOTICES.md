@@ -37,3 +37,6 @@ SN now includes the full editor source, production modules, tests, public runtim
 | `freepd-meditating.mp3` | `freepd-meditating-beat.mp3` | `e498c2015a413e6cba5ab8dbef2a60cdebf7c4d4a97f9edd84851752ff49d3b6` |
 
 The selected FreePD and HoliznaCC0 tracks are explicitly marked as CC0 by the upstream project; tracks from the separate Lyria-generated subset were deliberately not selected. The release metadata SHA-256 checks protect the build from silently accepting changed or corrupted audio files.
+
+
+- Depth Anything V2 Small Q8 — model and deployment assets from [onnx-community/depth-anything-v2-small](https://huggingface.co/onnx-community/depth-anything-v2-small), pinned revision `4472b7362082ad9968fee890ca0f1e5aca36b93d`. The upstream Depth Anything V2 repository provides an Apache License 2.0; the build downloads and includes its LICENSE file alongside the model. Review the model repository card and upstream license before changing the model revision.

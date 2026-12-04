@@ -19,6 +19,8 @@ assert.match(brief, /画面是否无拉伸\/花屏\/错误素材/);
 assert.match(brief, /第一帧必须直接给出视觉钩子/);
 assert.match(brief, /内部构思3种不同钩子/);
 assert.match(brief, /3秒留存、完播率、互动率/);
+assert.match(brief, /30秒成片单镜头通常约3–7秒/);
+assert.match(brief, /不要为了追求快切把真实素材切得无法看清/);
 assert.match(brief, /不得生成虚构顾客/);
 assert.match(brief, /先门头\/入口建立地点/);
 assert.match(brief, /9:16/);

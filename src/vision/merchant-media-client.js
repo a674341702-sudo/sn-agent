@@ -11,7 +11,8 @@ function cleanText(value, maxLength = 240) {
 export async function analyzeMerchantMedia(files, {
   signal,
   fetchImpl = globalThis.fetch,
-  config
+  config,
+  industry = ''
 } = {}) {
   const endpoint = getAiServiceUrl('mediaVision', config);
   if (!endpoint) return null;
@@ -30,6 +31,7 @@ export async function analyzeMerchantMedia(files, {
   if (totalBytes > MAX_TOTAL_BYTES) throw new Error('本次素材总大小超过120MB，请分批处理');
 
   const form = new FormData();
+  form.append('industry', cleanText(industry, 40));
   media.forEach((file, index) => form.append('files', file, file.name || ('merchant-media-' + index)));
   const response = await fetchImpl(endpoint, {
     method: 'POST',

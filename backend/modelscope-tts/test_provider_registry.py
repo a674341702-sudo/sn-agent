@@ -18,6 +18,20 @@ class ProviderRegistryTests(unittest.TestCase):
         self.assertIn('image_to_video', capabilities.json()['provider_slots'])
         self.assertIn('vision_analysis', capabilities.json()['provider_slots'])
 
+
+    def test_cors_allows_github_pages_and_android_origins_and_exposes_license_headers(self):
+        for origin in ("https://a674341702-sudo.github.io", "https://localhost", "http://localhost", "capacitor://localhost"):
+            response = self.client.options("/v1/providers", headers={
+                "Origin": origin,
+                "Access-Control-Request-Method": "GET",
+                "Access-Control-Request-Headers": "accept",
+            })
+            self.assertEqual(response.status_code, 200)
+            self.assertEqual(response.headers.get("access-control-allow-origin"), origin)
+        exposed = response.headers.get("access-control-expose-headers", "")
+        self.assertIn("X-Music-License", exposed)
+        self.assertIn("X-Music-Commercial-Use", exposed)
+
     def test_all_required_provider_slots_exist(self):
         result = get_provider_registry({})
         self.assertEqual(

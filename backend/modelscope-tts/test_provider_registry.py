@@ -17,6 +17,10 @@ class ProviderRegistryTests(unittest.TestCase):
         self.assertFalse(capabilities.json()['image_to_video'])
         self.assertIn('image_to_video', capabilities.json()['provider_slots'])
         self.assertIn('vision_analysis', capabilities.json()['provider_slots'])
+        self.assertIn('image_generation', capabilities.json()['provider_slots'])
+        self.assertIn('asr', capabilities.json()['provider_slots'])
+        self.assertIn('music', capabilities.json()['provider_slots'])
+        self.assertIn('upscale', capabilities.json()['provider_slots'])
 
 
     def test_cors_allows_github_pages_and_android_origins_and_exposes_license_headers(self):

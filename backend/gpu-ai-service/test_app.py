@@ -312,5 +312,63 @@ class GpuAiServiceTests(unittest.TestCase):
         self.assertEqual(raised.exception.status_code, 429)
 
 
+
+    def test_unified_provider_registry_never_exposes_secrets(self):
+        with patch.dict(os.environ, {
+            "MODEL_BASE_URL": "http://127.0.0.1:8001/v1",
+            "MODEL_NAME": "test-model",
+            "MODEL_API_KEY": "must-never-leak-this",
+        }):
+            response = self.client.get("/v1/providers")
+        self.assertEqual(response.status_code, 200)
+        payload = response.json()
+        self.assertTrue(payload["providers"]["director_llm"]["configured"])
+        self.assertFalse(payload["providers"]["tts"]["configured"])
+        self.assertFalse(payload["providers"]["music"]["configured"])
+        self.assertFalse(payload["billing"]["automatic_paid_fallback"])
+        self.assertNotIn("must-never-leak-this", response.text)
+        self.assertNotIn("api_key", response.text.lower())
+
+    def test_unified_gateway_compatibility_routes_are_registered(self):
+        routes = {(route.path, method) for route in service.app.routes
+                  for method in (getattr(route, "methods", None) or set())}
+        expected = {
+            ("/v1/director/generate", "POST"),
+            ("/v1/media/vision", "POST"),
+            ("/v1/video/vision", "POST"),
+            ("/v1/providers", "GET"),
+            ("/v1/voices", "GET"),
+            ("/v1/tts", "POST"),
+            ("/v1/images/generate", "POST"),
+            ("/v1/audio/transcriptions", "POST"),
+            ("/v1/images/upscale", "POST"),
+            ("/v1/video/jobs/{job_id}", "GET"),
+            ("/v1/video/jobs/{job_id}/result", "GET"),
+        }
+        self.assertTrue(expected.issubset(routes))
+
+    def test_unimplemented_capabilities_return_explicit_501_not_fake_success(self):
+        checks = [
+            (self.client.get("/v1/voices"), 200),
+            (self.client.post("/v1/tts", json={"text": "测试"}), 501),
+            (self.client.post("/v1/images/generate", json={}), 501),
+            (self.client.post("/v1/audio/transcriptions"), 501),
+            (self.client.post("/v1/images/upscale"), 501),
+            (self.client.get("/v1/video/jobs/demo-job"), 501),
+            (self.client.get("/v1/video/jobs/demo-job/result"), 501),
+        ]
+        for response, expected_status in checks:
+            self.assertEqual(response.status_code, expected_status)
+        self.assertEqual(self.client.get("/v1/voices").json()["voices"], [])
+
+    def test_capabilities_expose_provider_slots_without_claiming_unconfigured_services(self):
+        payload = self.client.get("/v1/capabilities").json()
+        self.assertTrue(payload["provider_slots"]["director_llm"]["configured"])
+        self.assertFalse(payload["provider_slots"]["tts"]["configured"])
+        self.assertFalse(payload["provider_slots"]["music"]["configured"])
+        self.assertFalse(payload["provider_slots"]["image_generation"]["configured"])
+        self.assertFalse(payload["provider_slots"]["asr"]["configured"])
+        self.assertFalse(payload["provider_slots"]["image_upscale"]["configured"])
+
 if __name__ == "__main__":
     unittest.main()

@@ -687,9 +687,13 @@ function bindHomeDashboard() {
           '。已停止导出，避免生成缺少声音的成片。');
       }
       onCompositionChanged();
-      workspace.hidden = true;
-      document.body.classList.remove('sn-director-open', 'home-mode');
-      showToast('导演镜头已编排：' + imported + ' 个素材，' + (narrationAdded ? '已加入中文人声、' : '') + '正在渲染 MP4 成片。', 'success', 5500);
+      // Keep the user inside SN Director while the editor renders in the
+      // background. Hiding this workspace here exposed the legacy timeline
+      // and made the automatic workflow look as if it had abandoned SN.
+      workspace.hidden = false;
+      document.body.classList.add('sn-director-open');
+      document.body.classList.remove('home-mode');
+      showToast('导演镜头已编排：' + imported + ' 个素材，' + (narrationAdded ? '已加入中文人声、' : '') + '正在 SN 导演工作区渲染 MP4 成片。', 'success', 5500);
       await handleExport();
     } catch (error) {
       console.error('SN director video creation failed:', error);

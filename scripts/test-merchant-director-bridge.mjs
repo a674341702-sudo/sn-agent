@@ -13,6 +13,22 @@ const notConfigured = await requestMerchantDirectorPlan({
 });
 assert.equal(notConfigured.configured, false, 'missing endpoint/token must fail closed without a network request');
 
+
+let statusOnlyCalls = [];
+const notReady = await requestMerchantDirectorPlan({
+  files: Array.from({ length: 5 }, (_, index) => ({ name: 'unused-' + index + '.jpg', type: 'image/jpeg' })),
+  config: { aiEndpoint: 'https://sn.example.test' },
+  fetchImpl: async (url, options) => {
+    statusOnlyCalls.push({ url, method: options.method, body: options.body });
+    return { ok: true, status: 200, json: async () => ({ providers: { director_llm: { configured: false } } }) };
+  }
+});
+assert.equal(notReady.configured, false);
+assert.equal(statusOnlyCalls.length, 1);
+assert.equal(statusOnlyCalls[0].url, 'https://sn.example.test/v1/providers');
+assert.equal(statusOnlyCalls[0].method, 'GET');
+assert.equal(statusOnlyCalls[0].body, undefined);
+
 const files = Array.from({ length: 5 }, (_, index) => ({
   name: 'merchant-' + index + '.jpg',
   type: 'image/jpeg'

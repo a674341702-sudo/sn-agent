@@ -147,6 +147,8 @@ async def proxy_multi_upload(slot: str, uploads, fields: Optional[dict] = None, 
 
 
 def _parse_model_json(value: str):
+    if isinstance(value, dict):
+        return value
     text = str(value or "").strip()
     if text.startswith("```"):
         text = text.split("\n", 1)[-1]

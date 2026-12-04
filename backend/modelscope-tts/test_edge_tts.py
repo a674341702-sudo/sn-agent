@@ -36,6 +36,18 @@ class EdgeTtsTests(unittest.TestCase):
         }
         self.assertEqual({key: value["voice"] for key, value in app.EDGE_VOICES.items()}, expected)
 
+    def test_rate_limit_allows_ten_shot_voiceover_and_still_blocks_abuse(self):
+        request = SimpleNamespace(headers={}, client=SimpleNamespace(host="sn-test-client"))
+        app._requests.clear()
+        with patch.object(app, "RATE_LIMIT_PER_MINUTE", 15):
+            for _ in range(10):
+                app._check_rate_limit(request)
+            with self.assertRaises(Exception) as raised:
+                for _ in range(6):
+                    app._check_rate_limit(request)
+        self.assertEqual(getattr(raised.exception, "status_code", None), 429)
+        app._requests.clear()
+
     def test_audio_conversion_returns_valid_non_silent_wav(self):
         buffer = io.BytesIO()
         sf.write(buffer, np.sin(np.linspace(0, 100, 24000)).astype("float32"), 24000, format="WAV")

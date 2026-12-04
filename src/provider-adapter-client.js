@@ -34,7 +34,24 @@ async function filePost(service, file, fields, { signal, fetchImpl = globalThis.
 }
 
 export const invokeDirectorModel = (payload, options) => jsonPost('directorModel', payload, options);
-export const generateAiImage = (payload, options) => jsonPost('imageGeneration', payload, options);
+export async function generateAiImage(payload = {}, options = {}) {
+  const prompt = String(payload.prompt || '').trim();
+  const count = Number(payload.n ?? 1);
+  if (prompt.length < 4 || prompt.length > 2000) throw new Error('参考图描述需要4到2000个字符');
+  if (!Number.isInteger(count) || count < 1 || count > 4) throw new Error('参考图一次只能生成1到4张');
+  const result = await jsonPost('imageGeneration', { ...payload, prompt, n: count }, options);
+  if (!Array.isArray(result?.data) || !result.data.length) throw new Error('图片生成接口没有返回图片');
+  const images = result.data.map(item => {
+    if (typeof item?.b64_json === 'string' && item.b64_json.length > 100) {
+      return { src: 'data:image/png;base64,' + item.b64_json, revisedPrompt: item.revised_prompt || '' };
+    }
+    if (typeof item?.url === 'string' && item.url.startsWith('https://')) {
+      return { src: item.url, revisedPrompt: item.revised_prompt || '' };
+    }
+    throw new Error('图片生成接口返回了无效图片地址或数据');
+  });
+  return { ...result, images };
+}
 
 export async function transcribeMerchantAudio(file, options = {}) {
   if (!(file instanceof Blob) || !file.size) throw new Error('请先选择有效的录音或音频文件');

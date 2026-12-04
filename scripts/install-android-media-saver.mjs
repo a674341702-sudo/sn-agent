@@ -1,5 +1,4 @@
 import { mkdir, readFile, writeFile } from 'node:fs/promises';
-import { dirname } from 'node:path';
 
 const javaDir = new URL('../android/app/src/main/java/com/sn/aidirector/', import.meta.url);
 await mkdir(javaDir, { recursive: true });
@@ -92,13 +91,14 @@ public class MediaSaverPlugin extends Plugin {
                 while ((count = input.read(buffer)) != -1) output.write(buffer, 0, count);
                 output.flush();
             }
+            long savedBytes = file.length();
             ContentValues ready = new ContentValues();
             ready.put(MediaStore.Video.Media.IS_PENDING, 0);
             getContext().getContentResolver().update(uri, ready, null, null);
             file.delete();
             JSObject result = new JSObject();
             result.put("uri", uri.toString());
-            result.put("bytes", file.length());
+            result.put("bytes", savedBytes);
             result.put("folder", "Movies/SN智能体");
             call.resolve(result);
         } catch (Exception error) {

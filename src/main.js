@@ -829,7 +829,6 @@ function bindHomeDashboard() {
       // and made the automatic workflow look as if it had abandoned SN.
       workspace.hidden = false;
       document.body.classList.add('sn-director-open');
-      document.body.classList.remove('home-mode');
       showToast('导演镜头已编排：' + imported + ' 个素材，' + (narrationAdded ? '已加入中文人声、' : '') + '正在 SN 导演工作区渲染 MP4 成片。', 'success', 5500);
       await handleExport();
     } catch (error) {
@@ -1576,13 +1575,16 @@ async function handleExport() {
         if (progressSubtitle) progressSubtitle.textContent = '正在保存视频文件：' + percent + '%';
       });
       hideProgress();
+      if (!saved?.uri || Number(saved.bytes) !== blob.size) {
+        throw new Error('手机相册未确认完整保存（文件大小或媒体地址不匹配），请重试导出。');
+      }
       const downloadFallback = document.getElementById('export-download-fallback');
       if (downloadFallback) {
         downloadFallback.hidden = true;
         downloadFallback.removeAttribute('href');
         downloadFallback.removeAttribute('download');
       }
-      showToast('视频已保存到手机：Movies/SN智能体/' + filename, 'success', 8000);
+      showToast('视频已保存到手机相册：SN智能体相册 · ' + filename, 'success', 10000);
       console.info('[SN导出] Android MediaStore save complete:', saved?.uri, saved?.bytes);
     } else {
       const downloadUrl = downloadBlob(blob, filename);

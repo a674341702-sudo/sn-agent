@@ -926,7 +926,7 @@ export function initAutoWorkflow({ composition, mediaManager, canvasPreview, onC
     if (getAiServiceUrl('mediaVision')) {
       setStatus('正在识别门头、客房、环境、商品和菜品素材……');
       try {
-        remoteMediaAnalysis = await analyzeMerchantMedia(files);
+        remoteMediaAnalysis = await analyzeMerchantMedia(files, { industry: profile.industry || '' });
         if (productionRequestVersion !== productionGeneration) throw new Error('商家资料已变化，已取消过期素材分析');
         if (remoteMediaAnalysis) {
           setStatus('素材理解完成，正在把场景识别结果交给导演安排分镜……');

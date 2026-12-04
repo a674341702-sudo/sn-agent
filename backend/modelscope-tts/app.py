@@ -306,7 +306,8 @@ async def video_generate(image: UploadFile = File(...), prompt: str = "", orient
             data = json.loads(response.body)
         except ValueError:
             raise HTTPException(status_code=502, detail="图生视频供应商返回的任务JSON无效")
-        job_id = data.get("job_id") or data.get("id") or data.get("task_id") or (data.get("data") or {}).get("id")
+        nested = data.get("data") if isinstance(data.get("data"), dict) else {}
+        job_id = data.get("job_id") or data.get("id") or data.get("task_id") or nested.get("job_id") or nested.get("task_id") or nested.get("id") or response.headers.get("x-job-id")
         if not job_id:
             raise HTTPException(status_code=502, detail="图生视频供应商没有返回 job_id / task_id")
         return {"success": True, "job_id": str(job_id), "status": data.get("status") or data.get("state") or "queued",
@@ -335,7 +336,8 @@ async def video_job_status(job_id: str):
         data = upstream.json()
     except ValueError:
         raise HTTPException(status_code=502, detail="视频任务状态JSON无效")
-    state = data.get("status") or data.get("state") or data.get("task_status") or (data.get("data") or {}).get("status") or "processing"
+    nested = data.get("data") if isinstance(data.get("data"), dict) else {}
+    state = data.get("status") or data.get("state") or data.get("task_status") or nested.get("status") or nested.get("state") or "processing"
     return {"success": True, "job_id": job_id, "status": str(state).lower(), "provider_response": data}
 
 

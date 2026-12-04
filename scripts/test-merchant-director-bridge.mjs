@@ -52,6 +52,7 @@ const response = await requestMerchantDirectorPlan({
   brief: '昆明门店宣传',
   industry: '餐饮探店',
   duration: 30,
+  visualAnalysis: [{ asset_index: 0, scene: '门头', role: '门店外观', confidence: 0.93 }],
   config: { directorEndpoint: 'https://example.invalid/sn-agent-ai', cloudBasePublishableKey: 'publishable-test-key' },
   getAccessToken: async () => 'cloudbase-user-jwt',
   fetchImpl: async (url, options) => {

@@ -38,6 +38,13 @@ export async function getImageToVideoCapabilities({
       payload?.image_to_video_engine === 'wan2.2-ti2v-5b',
     engine: typeof payload?.image_to_video_engine === 'string' ? payload.image_to_video_engine : null,
     reason: typeof payload?.image_to_video_reason === 'string' ? payload.image_to_video_reason : null,
+    providerConfigured: payload?.provider_slots?.image_to_video?.configured === true,
+    providerStatus: typeof payload?.provider_slots?.image_to_video?.status === 'string'
+      ? payload.provider_slots.image_to_video.status : 'unknown',
+    provider: typeof payload?.provider_slots?.image_to_video?.provider === 'string'
+      ? payload.provider_slots.image_to_video.provider : null,
+    model: typeof payload?.provider_slots?.image_to_video?.model === 'string'
+      ? payload.provider_slots.image_to_video.model : null,
     vramGb: Number.isFinite(Number(payload?.image_to_video_vram_gb))
       ? Number(payload.image_to_video_vram_gb) : null
   };

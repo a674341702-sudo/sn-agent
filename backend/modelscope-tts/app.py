@@ -380,9 +380,13 @@ async def video_job_result(job_id: str):
 def list_voices():
     """Return only voices exposed by the currently selected, ready engine."""
     status = health()
-    if not status.get("ready"):
+    if not status.get("ready") and status.get("status") != "configured_unverified":
         return {"voices": [], "ready": False, "error": status.get("error")}
-    return {"voices": status.get("voice_catalog", []), "ready": True, "engine": status.get("engine")}
+    # Keep declared voice IDs discoverable so an explicitly enabled provider
+    # can be smoke-tested, but never label an unverified upstream as ready.
+    return {"voices": status.get("voice_catalog", []), "ready": status.get("ready") is True,
+            "engine": status.get("engine"), "status": status.get("status"),
+            "error": status.get("error")}
 
 
 def _check_rate_limit(request: Request):

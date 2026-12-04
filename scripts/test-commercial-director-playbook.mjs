@@ -1,0 +1,22 @@
+import assert from 'node:assert/strict';
+import { buildCommercialDirectorBrief, COMMERCIAL_DIRECTOR_STANDARD_VERSION } from '../src/commercial-director-playbook.js';
+
+const brief = buildCommercialDirectorBrief({
+  industry: '酒店民宿',
+  duration: 30,
+  ratio: '9:16',
+  brief: '昆明精品民宿，真实展示客房与窗景',
+  referenceNotes: '0-2秒强钩子；2-6秒空间揭示；结尾行动提示'
+});
+assert.equal(COMMERCIAL_DIRECTOR_STANDARD_VERSION, '2026.12');
+assert.match(brief, /照片轮播/);
+assert.match(brief, /第一帧必须直接给出视觉钩子/);
+assert.match(brief, /酒店民宿/);
+assert.match(brief, /9:16/);
+assert.match(brief, /cinematic_push_in/);
+assert.match(brief, /旁白始终清晰优先/);
+assert.match(brief, /不复制原片素材/);
+assert.match(brief, /昆明精品民宿/);
+assert.match(brief, /0-2秒强钩子/);
+assert.doesNotMatch(buildCommercialDirectorBrief({ duration: 999, ratio: 'bad' }), /999秒/);
+console.log('Commercial director playbook tests passed.');

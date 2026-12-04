@@ -7,6 +7,7 @@ on:
     branches: [main]
     paths:
       - 'src/**'
+      - 'scripts/**'
       - 'public/**'
       - 'index.html'
       - 'package.json'
@@ -71,6 +72,8 @@ jobs:
           packages: 'platform-tools platforms;android-35 build-tools;35.0.0'
       - name: Add Android platform
         run: npx cap add android
+      - name: Install Android system Chinese TTS plugin
+        run: node scripts/install-android-system-tts.mjs
       - name: Sync native Android project
         run: npx cap sync android
       - name: Build debug APK

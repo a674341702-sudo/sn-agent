@@ -35,10 +35,11 @@ export async function getImageToVideoCapabilities({
   return {
     configured: true,
     available: payload?.success === true && payload?.image_to_video === true &&
-      payload?.provider_slots?.image_to_video?.configured === true,
+      payload?.provider_slots?.image_to_video?.enabled === true,
     engine: typeof payload?.image_to_video_engine === 'string' ? payload.image_to_video_engine : null,
     reason: typeof payload?.image_to_video_reason === 'string' ? payload.image_to_video_reason : null,
     providerConfigured: payload?.provider_slots?.image_to_video?.configured === true,
+    providerEnabled: payload?.provider_slots?.image_to_video?.enabled === true,
     providerStatus: typeof payload?.provider_slots?.image_to_video?.status === 'string'
       ? payload.provider_slots.image_to_video.status : 'unknown',
     provider: typeof payload?.provider_slots?.image_to_video?.provider === 'string'
@@ -67,7 +68,7 @@ export async function generateImageToVideoClip({
   maxWaitMs = 15 * 60 * 1000
 } = {}) {
   if (enabled !== true) throw new Error('图片转视频尚未由用户明确启用');
-  if (capabilities?.available !== true || capabilities?.providerConfigured !== true) {
+  if (capabilities?.available !== true || capabilities?.providerConfigured !== true || capabilities?.providerEnabled !== true) {
     throw new Error('当前 AI 服务没有报告可用的图生视频能力');
   }
   if (!isImageBlob(image)) throw new Error('图片转视频只支持 JPG、PNG 或 WebP 图片');

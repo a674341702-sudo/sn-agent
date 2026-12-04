@@ -93,7 +93,7 @@ class ProviderRegistryTests(unittest.TestCase):
         slot = result["providers"]["image_to_video"]
         self.assertTrue(slot["configured"])
         self.assertTrue(slot["api_key_configured"])
-        self.assertEqual(slot["status"], "configured_adapter_ready_unverified")
+        self.assertEqual(slot["status"], "disabled_by_admin")
 
 
     def test_configured_video_adapter_is_reported_but_unverified(self):

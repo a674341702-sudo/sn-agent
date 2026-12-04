@@ -15,6 +15,7 @@ PROVIDER_SLOTS = {
         "model_env": "SN_DIRECTOR_MODEL",
         "protocol": "openai-compatible-chat",
         "capability": "director",
+        "api_path_env": "SN_DIRECTOR_API_PATH",
     },
     "image_generation": {
         "label": "图片生成 / 商品视觉增强",
@@ -24,6 +25,7 @@ PROVIDER_SLOTS = {
         "model_env": "SN_IMAGE_MODEL",
         "protocol": "provider-adapter",
         "capability": "image_generation",
+        "api_path_env": "SN_IMAGE_API_PATH",
     },
     "image_to_video": {
         "label": "图生视频 / 文生视频",
@@ -33,6 +35,7 @@ PROVIDER_SLOTS = {
         "model_env": "SN_VIDEO_MODEL",
         "protocol": "async-video-job",
         "capability": "image_to_video",
+        "api_path_env": "SN_VIDEO_API_PATH",
     },
     "tts": {
         "label": "中文AI配音",
@@ -42,6 +45,7 @@ PROVIDER_SLOTS = {
         "model_env": "SN_TTS_MODEL",
         "protocol": "audio-generation",
         "capability": "tts",
+        "api_path_env": "SN_TTS_API_PATH",
     },
     "asr": {
         "label": "语音识别 / 字幕对齐",
@@ -51,6 +55,7 @@ PROVIDER_SLOTS = {
         "model_env": "SN_ASR_MODEL",
         "protocol": "audio-transcription",
         "capability": "asr",
+        "api_path_env": "SN_ASR_API_PATH",
     },
     "music": {
         "label": "背景音乐 / 音效生成",
@@ -60,6 +65,7 @@ PROVIDER_SLOTS = {
         "model_env": "SN_MUSIC_MODEL",
         "protocol": "audio-generation",
         "capability": "music",
+        "api_path_env": "SN_MUSIC_API_PATH",
     },
     "upscale": {
         "label": "画质增强 / 降噪 / 抠图",
@@ -69,6 +75,7 @@ PROVIDER_SLOTS = {
         "model_env": "SN_UPSCALE_MODEL",
         "protocol": "image-processing",
         "capability": "upscale",
+        "api_path_env": "SN_UPSCALE_API_PATH",
     },
 }
 
@@ -93,6 +100,7 @@ def get_provider_registry(environ=None) -> Dict[str, Any]:
             "base_url_configured": bool(base_url),
             "api_key_configured": bool(api_key),
             "model": model or None,
+            "api_path_env": spec["api_path_env"],
             "protocol": spec["protocol"],
             "configured": configured,
             "status": "configured_adapter_pending" if configured else "awaiting_credentials",

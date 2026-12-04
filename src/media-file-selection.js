@@ -18,3 +18,33 @@ export function isSupportedReferenceVideoFile(file) {
   const hasVideoExtension = /\.(mp4|mov|webm)$/i.test(file?.name || '');
   return hasVideoMime || hasVideoExtension;
 }
+
+/**
+ * Normalize Android Photo Picker files whose MIME type is empty or generic.
+ * The extension is used only for the known formats already supported by SN.
+ */
+export function normalizePickedMediaFile(file) {
+  if (!file || typeof file.name !== 'string') return file;
+  const extension = file.name.toLowerCase().match(/\.([a-z0-9]+)$/)?.[1] || '';
+  const mimeByExtension = {
+    jpg: 'image/jpeg', jpeg: 'image/jpeg', png: 'image/png',
+    webp: 'image/webp', gif: 'image/gif', avif: 'image/avif',
+    mp4: 'video/mp4', mov: 'video/quicktime', webm: 'video/webm',
+    mp3: 'audio/mpeg', wav: 'audio/wav', aac: 'audio/aac',
+    ogg: 'audio/ogg', m4a: 'audio/mp4'
+  };
+  const inferredMime = mimeByExtension[extension];
+  const currentMime = String(file.type || '').toLowerCase();
+  if (!inferredMime || (currentMime && currentMime !== 'application/octet-stream' && currentMime !== 'binary/octet-stream')) {
+    return file;
+  }
+  if (typeof File !== 'function') return file;
+  try {
+    return new File([file], file.name, {
+      type: inferredMime,
+      lastModified: Number(file.lastModified) || 0
+    });
+  } catch {
+    return file;
+  }
+}

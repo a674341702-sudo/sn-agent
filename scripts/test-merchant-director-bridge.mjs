@@ -76,6 +76,8 @@ const response = await requestMerchantDirectorPlan({
   }
 });
 assert.equal(response.configured, true);
+assert.equal(sentBody.brief.shop, '昆明门店宣传');
+assert.equal(sentBody.brief.industry, '餐饮探店');
 assert.equal(sentBody.media.length, 5);
 assert.equal(sentBody.assets.length, 5);
 assert.equal(sentBody.assets[0].asset_index, 0);

@@ -461,13 +461,21 @@ async def production_plan(request: ProductionRequest):
                 return max(0.0, min(1.0, number))
             except (TypeError, ValueError):
                 return fallback
+        narration_line = str(shot.get("narration", "")).strip()
+        if not narration_line:
+            raise HTTPException(status_code=502, detail="导演分镜缺少逐镜头中文口播，已阻止生成错位配音")
+        if len(narration_line) > 600:
+            raise HTTPException(status_code=502, detail="单个镜头口播超过600字，已阻止生成超长配音")
+        caption_line = str(shot.get("caption", "")).strip()[:120]
+        if not caption_line:
+            raise HTTPException(status_code=502, detail="导演分镜缺少对应字幕，已阻止生成不完整方案")
         normalized.append({
             "asset_index": index,
             "role": str(shot.get("role", "门店展示"))[:80],
             "shot_size": shot.get("shot_size") if shot.get("shot_size") in {"wide", "medium", "close_up", "detail"} else "medium",
             "story_beat": shot.get("story_beat") if shot.get("story_beat") in {"hook", "setup", "reveal", "detail", "proof", "cta"} else "setup",
-            "caption": str(shot.get("caption", ""))[:120],
-            "narration": str(shot.get("narration", ""))[:600],
+            "caption": caption_line,
+            "narration": narration_line,
             "tip": str(shot.get("tip", ""))[:180],
             "motion": shot.get("motion") if shot.get("motion") in {"push_in", "pull_out", "pan_left_to_right", "pan_right_to_left", "tilt_up", "tilt_down", "cinematic_push_in", "cinematic_pull_out", "reveal_left_to_right", "reveal_right_to_left", "tilt_reveal_up", "tilt_reveal_down"} else "",
             "transition_out": shot.get("transition_out") if shot.get("transition_out") in {"cut", "crossfade"} else "cut",
@@ -477,10 +485,16 @@ async def production_plan(request: ProductionRequest):
         })
     if len(seen) != len(assets):
         raise HTTPException(status_code=502, detail="导演分镜没有覆盖全部素材")
-    captions = [str(item)[:80] for item in content["captions"][:len(assets)] if isinstance(item, str)]
+    # The shot-level narration is the source of truth. Rebuild the full script
+    # from the exact ordered lines so the frontend can safely generate one voice
+    # segment per shot without falling back to a mismatched full-length voice.
+    ordered_narration = "".join(shot["narration"] for shot in normalized)
+    if not ordered_narration or len(ordered_narration) > 1200:
+        raise HTTPException(status_code=502, detail="导演逐镜头口播为空或总长度超过1200字")
+    ordered_captions = [shot["caption"][:80] for shot in normalized]
     return {
         "success": True,
-        "content": {"narration": content["narration"][:1200], "captions": captions},
+        "content": {"narration": ordered_narration, "captions": ordered_captions},
         "storyboard": normalized,
     }
 

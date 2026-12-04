@@ -12,22 +12,39 @@ const capability = await getImageToVideoCapabilities({
     assert.equal(options.method, 'GET');
     assert.equal(options.credentials, 'omit');
     return { ok: true, status: 200, json: async () => ({
-      success: true, image_to_video: true, image_to_video_engine: 'wan2.2-ti2v-5b', provider_slots: { image_to_video: { configured: true, status: 'configured_adapter_ready_unverified', provider: 'example', model: 'video-model' } }
+      success: true, image_to_video: true, image_to_video_engine: 'wan2.2-ti2v-5b', provider_slots: { image_to_video: { configured: true, enabled: true, status: 'configured_adapter_ready_unverified', provider: 'example', model: 'video-model' } }
     }) };
   }
 });
-assert.deepEqual(capability, { configured: true, available: true, engine: 'wan2.2-ti2v-5b', reason: null, providerConfigured: true, providerStatus: 'configured_adapter_ready_unverified', provider: 'example', model: 'video-model', vramGb: null });
+assert.deepEqual(capability, { configured: true, available: true, engine: 'wan2.2-ti2v-5b', reason: null, providerConfigured: true, providerEnabled: true, providerStatus: 'configured_adapter_ready_unverified', provider: 'example', model: 'video-model', vramGb: null });
 
 const unavailable = await getImageToVideoCapabilities({
   config: { aiEndpoint: 'https://sn.example.com' },
   fetchImpl: async () => ({ ok: true, status: 200, json: async () => ({
-    success: true, image_to_video: false, image_to_video_engine: null, image_to_video_reason: '尚未接入可执行的视频生成适配器', provider_slots: { image_to_video: { configured: false, status: 'awaiting_credentials' } }
+    success: true, image_to_video: false, image_to_video_engine: null, image_to_video_reason: '尚未接入可执行的视频生成适配器', provider_slots: { image_to_video: { configured: false, enabled: false, status: 'awaiting_credentials' } }
   }) })
 });
 assert.equal(unavailable.available, false);
 assert.equal(unavailable.reason, '尚未接入可执行的视频生成适配器');
 assert.equal(unavailable.providerConfigured, false);
+assert.equal(unavailable.providerEnabled, false);
 assert.equal(unavailable.providerStatus, 'awaiting_credentials');
+
+const configuredButDisabled = await getImageToVideoCapabilities({
+  config,
+  fetchImpl: async () => ({ ok: true, status: 200, json: async () => ({
+    success: true, image_to_video: false, image_to_video_engine: null,
+    provider_slots: { image_to_video: { configured: true, enabled: false, status: 'disabled_by_admin' } }
+  }) })
+});
+assert.equal(configuredButDisabled.configured, true);
+assert.equal(configuredButDisabled.available, false);
+assert.equal(configuredButDisabled.providerEnabled, false);
+await assert.rejects(() => generateImageToVideoClip({
+  image: source, prompt: '镜头缓慢推进，保持门店主体稳定', config,
+  capabilities: configuredButDisabled, enabled: true,
+  fetchImpl: async () => { throw new Error('must not call'); }
+}), /没有报告可用的图生视频能力/);
 
 const source = new Blob([new Uint8Array([1, 2, 3])], { type: 'image/jpeg' });
 source.name = 'shop.jpg';

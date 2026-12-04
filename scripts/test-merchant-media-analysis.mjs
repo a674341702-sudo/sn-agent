@@ -40,6 +40,40 @@ assert.equal(result[1].duration_seconds, 8.5);
 assert.equal(result[1].sampled_keyframes, 3);
 assert.equal(result[1].confidence, 1);
 
+const previousBitmap = globalThis.createImageBitmap;
+const previousDocument = globalThis.document;
+try {
+  globalThis.createImageBitmap = async () => ({ width: 4000, height: 3000, close() {} });
+  globalThis.document = {
+    createElement() {
+      return {
+        width: 0, height: 0,
+        getContext() { return { drawImage() {} }; },
+        toBlob(callback) { callback(new Blob([new Uint8Array(2048)], { type: 'image/jpeg' })); }
+      };
+    }
+  };
+  const largePhoto = new File([new Uint8Array(9 * 1024 * 1024)], 'large-shop.png', { type: 'image/png' });
+  let compressedUpload;
+  await analyzeMerchantMedia([largePhoto], {
+    config: { mediaAnalysisEndpoint: 'https://vision.example.com' },
+    fetchImpl: async (url, options) => {
+      compressedUpload = options.body.get('files');
+      return { ok: true, status: 200, json: async () => ({
+        success: true, assets: [{ asset_index: 0, media_type: 'image', scene: '门头', confidence: 0.9 }]
+      }) };
+    }
+  });
+  assert.equal(compressedUpload.name, 'large-shop.jpg');
+  assert.equal(compressedUpload.type, 'image/jpeg');
+  assert.ok(compressedUpload.size < 8 * 1024 * 1024, 'oversized photos must be compressed below the backend image limit');
+} finally {
+  if (previousBitmap === undefined) delete globalThis.createImageBitmap;
+  else globalThis.createImageBitmap = previousBitmap;
+  if (previousDocument === undefined) delete globalThis.document;
+  else globalThis.document = previousDocument;
+}
+
 assert.equal(await analyzeMerchantMedia(files, { config: {} }), null);
 await assert.rejects(() => analyzeMerchantMedia([], {
   config: { mediaAnalysisEndpoint: 'https://vision.example.com' }

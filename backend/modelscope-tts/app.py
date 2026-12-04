@@ -17,7 +17,7 @@ from fastapi.responses import Response
 from pydantic import BaseModel, Field
 from scenedetect import AdaptiveDetector, detect
 from provider_registry import get_capabilities, get_provider_registry
-from provider_gateway import proxy_json, proxy_upload, proxy_json_sync, proxy_multi_upload
+from provider_gateway import proxy_json, proxy_upload, proxy_json_sync, proxy_multi_upload, proxy_director, proxy_vision_files, proxy_music_audio
 
 try:
     import edge_tts
@@ -191,7 +191,18 @@ def analyze_reference_video(video: UploadFile = File(...)):
 @app.get("/health")
 def health():
     if all(os.getenv(name, "").strip() for name in ("SN_TTS_BASE_URL", "SN_TTS_API_KEY", "SN_TTS_MODEL")):
-        return proxy_json_sync("tts", {"input": text, "voice": payload.voice, "response_format": "wav"}, timeout=240.0)
+        provider_voices = [
+            {"id": "xiaozhi_zh_f_warm", "name": "温柔女声", "gender": "female", "style": "温柔亲切"},
+            {"id": "xiaozhi_zh_f_clear", "name": "清晰女声", "gender": "female", "style": "清晰自然"},
+            {"id": "xiaozhi_zh_m_steady", "name": "稳重男声", "gender": "male", "style": "稳重自然"},
+            {"id": "xiaozhi_zh_m_bright", "name": "明亮男声", "gender": "male", "style": "明亮有力"},
+            {"id": "xiaozhi_zh_f_soft", "name": "柔和女声", "gender": "female", "style": "柔和舒缓"},
+            {"id": "xiaozhi_zh_m_deep", "name": "深沉男声", "gender": "male", "style": "沉稳深厚"},
+        ]
+        return {"success": True, "service": "xiaozhi-unified-tts", "ready": True,
+                "engine": "Configured SN TTS provider", "sample_rate": SAMPLE_RATE,
+                "voices": [voice["id"] for voice in provider_voices],
+                "voice_catalog": provider_voices, "error": None}
     if TTS_ENGINE == "edge":
         available = edge_tts is not None
         catalog = [
@@ -240,24 +251,28 @@ def capabilities():
 
 @app.post("/v1/director/generate")
 async def director_generate(payload: dict):
-    return await proxy_json("director_llm", payload, timeout=180.0)
+    return await proxy_director(payload)
 
 
 @app.post("/v1/media/vision")
 async def analyze_merchant_media_vision(files: list[UploadFile] = File(...), industry: str = ""):
     if not 1 <= len(files) <= 12:
         raise HTTPException(status_code=400, detail="商家素材视觉分析一次支持1到12个文件")
-    return await proxy_multi_upload("vision_analysis", files, {"industry": industry[:40]}, upstream_field="files", timeout=300.0)
+    return await proxy_vision_files(files, task="merchant_assets", industry=industry[:40])
 
 
 @app.post("/v1/video/vision")
 async def analyze_reference_video_vision(keyframes: list[UploadFile] = File(...), timestamps_seconds: str = "", duration_seconds: str = "0"):
     if not 1 <= len(keyframes) <= 5:
         raise HTTPException(status_code=400, detail="参考视频视觉分析最多支持5张关键帧")
-    return await proxy_multi_upload("vision_analysis", keyframes, {
-        "timestamps_seconds": timestamps_seconds[:500], "duration_seconds": duration_seconds[:20],
-        "task": "reference_video_shot_analysis"
-    }, upstream_field="keyframes", timeout=240.0)
+    try:
+        timestamps = json.loads(timestamps_seconds) if timestamps_seconds else []
+    except ValueError:
+        raise HTTPException(status_code=400, detail="参考视频关键帧时间格式无效")
+    if not isinstance(timestamps, list) or len(timestamps) != len(keyframes):
+        raise HTTPException(status_code=400, detail="关键帧数量与时间戳不一致")
+    return await proxy_vision_files(keyframes, task="reference_video", timestamps=timestamps,
+                                    duration_seconds=min(600, max(0, float(duration_seconds or 0))))
 
 
 @app.post("/v1/images/generate")
@@ -277,7 +292,7 @@ async def audio_transcribe(file: UploadFile = File(...), language: str = "zh"):
 
 @app.post("/v1/music/generate")
 async def music_generate(payload: dict):
-    return await proxy_json("music", payload, timeout=240.0)
+    return await proxy_music_audio(payload)
 
 
 @app.post("/v1/video/generate")
@@ -409,6 +424,11 @@ def synthesize(payload: TTSRequest, request: Request):
     text = payload.text.strip()
     if not text:
         raise HTTPException(status_code=400, detail="配音文案不能为空")
+    if all(os.getenv(name, "").strip() for name in ("SN_TTS_BASE_URL", "SN_TTS_API_KEY", "SN_TTS_MODEL")):
+        return proxy_json_sync("tts", {
+            "input": text, "voice": payload.voice, "response_format": "wav",
+            "speed": 1.0
+        }, timeout=240.0)
     if TTS_ENGINE == "edge":
         if payload.voice not in EDGE_VOICES:
             raise HTTPException(status_code=400, detail="不支持的中文音色")

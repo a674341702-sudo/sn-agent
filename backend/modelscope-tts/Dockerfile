@@ -13,6 +13,8 @@ WORKDIR /app
 COPY requirements.txt .
 RUN pip install --no-cache-dir -r requirements.txt
 COPY app.py .
+COPY provider_registry.py .
+COPY test_provider_registry.py .
 COPY test_reference_analysis.py .
 COPY merchant_pipeline.py .
 COPY start.sh .

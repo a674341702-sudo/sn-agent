@@ -78,7 +78,14 @@ export async function requestMerchantDirectorPlan({
   if (selected.length < 5 || selected.length > 10) throw new Error('请提供 5–10 张照片');
   const media = [];
   for (const file of selected) media.push(await imageFrame(file));
+  const briefText = String(brief).slice(0, 1500);
   const requestBody = JSON.stringify({
+    brief: {
+      shop: briefText.slice(0, 80),
+      industry: String(industry).slice(0, 40),
+      selling: briefText.slice(0, 500),
+      requirements: briefText
+    },
     shop: String(brief).slice(0, 80),
     industry: String(industry).slice(0, 40),
     selling: String(brief).slice(0, 500),

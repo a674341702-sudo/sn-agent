@@ -6,6 +6,11 @@ export function isAndroidSystemTtsAvailable() {
   return Boolean(Capacitor?.isNativePlatform?.() && Capacitor?.getPlatform?.() === 'android');
 }
 
+export async function getAndroidSystemTtsStatus() {
+  if (!isAndroidSystemTtsAvailable()) return { available: false, error: '当前不是 SN Android 安装版' };
+  return SystemTts.getStatus();
+}
+
 export async function synthesizeWithAndroidSystemTts(text) {
   if (!isAndroidSystemTtsAvailable()) throw new Error('手机系统中文配音仅在 SN Android 安装版中可用');
   const narration = String(text || '').trim();

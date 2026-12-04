@@ -32,11 +32,12 @@ jobs:
           TCB_SECRET_ID: ${{ secrets.TCB_SECRET_ID }}
           TCB_SECRET_KEY: ${{ secrets.TCB_SECRET_KEY }}
           SN_AI_API_KEY: ${{ secrets.SN_AI_API_KEY }}
+          SN_DIRECTOR_API_KEY: ${{ secrets.SN_DIRECTOR_API_KEY }}
         run: |
           test -n "$TCB_ENV_ID"
           test -n "$TCB_SECRET_ID"
           test -n "$TCB_SECRET_KEY"
-          test -n "$SN_AI_API_KEY" || { echo "Add SN_AI_API_KEY from the model provider console."; exit 1; }
+          test -n "$SN_DIRECTOR_API_KEY" || test -n "$SN_AI_API_KEY" || { echo "Add SN_DIRECTOR_API_KEY (preferred) or legacy SN_AI_API_KEY."; exit 1; }
 
       - name: Install CloudBase CLI
         run: npm install --global @cloudbase/cli
@@ -73,6 +74,10 @@ jobs:
       - name: Prepare CloudBase HTTP function configuration
         env:
           TCB_ENV_ID: ${{ secrets.TCB_ENV_ID }}
+          SN_DIRECTOR_API_KEY: ${{ secrets.SN_DIRECTOR_API_KEY }}
+          SN_DIRECTOR_BASE_URL: ${{ secrets.SN_DIRECTOR_BASE_URL }}
+          SN_DIRECTOR_MODEL: ${{ secrets.SN_DIRECTOR_MODEL }}
+          SN_DIRECTOR_PROVIDER: ${{ secrets.SN_DIRECTOR_PROVIDER }}
           SN_AI_API_KEY: ${{ secrets.SN_AI_API_KEY }}
           SN_AI_BASE_URL: ${{ secrets.SN_AI_BASE_URL }}
           SN_AI_MODEL: ${{ secrets.SN_AI_MODEL }}
@@ -92,10 +97,14 @@ jobs:
               gatewayPath: '/sn-agent-ai',
               envVariables: {
                 CLOUDBASE_ENV_ID: process.env.TCB_ENV_ID,
+                SN_DIRECTOR_API_KEY: process.env.SN_DIRECTOR_API_KEY || process.env.SN_AI_API_KEY,
+                SN_DIRECTOR_BASE_URL: process.env.SN_DIRECTOR_BASE_URL || process.env.SN_AI_BASE_URL || 'https://tokenhub.tencentmaas.com/v1',
+                SN_DIRECTOR_MODEL: process.env.SN_DIRECTOR_MODEL || process.env.SN_AI_MODEL || 'hy4-flash',
+                SN_DIRECTOR_PROVIDER: process.env.SN_DIRECTOR_PROVIDER || process.env.SN_AI_PROVIDER || '腾讯云 TokenHub Hy4 flash',
                 SN_AI_API_KEY: process.env.SN_AI_API_KEY,
-                SN_AI_BASE_URL: process.env.SN_AI_BASE_URL || 'https://tokenhub.tencentmaas.com/v1',
-                SN_AI_MODEL: process.env.SN_AI_MODEL || 'hy4-flash',
-                SN_AI_PROVIDER: process.env.SN_AI_PROVIDER || '腾讯云 TokenHub Hy4 flash',
+                SN_AI_BASE_URL: process.env.SN_AI_BASE_URL,
+                SN_AI_MODEL: process.env.SN_AI_MODEL,
+                SN_AI_PROVIDER: process.env.SN_AI_PROVIDER,
                 CORS_ORIGINS: 'https://a674341702-sudo.github.io,capacitor://localhost,http://localhost,https://localhost'
               }
             }]

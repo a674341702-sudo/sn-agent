@@ -1,5 +1,6 @@
 import asyncio
 import io
+import json
 import os
 import subprocess
 import threading
@@ -425,8 +426,13 @@ def synthesize(payload: TTSRequest, request: Request):
     if not text:
         raise HTTPException(status_code=400, detail="配音文案不能为空")
     if all(os.getenv(name, "").strip() for name in ("SN_TTS_BASE_URL", "SN_TTS_API_KEY", "SN_TTS_MODEL")):
+        try:
+            voice_map = json.loads(os.getenv("SN_TTS_VOICE_MAP", "{}"))
+        except ValueError:
+            raise HTTPException(status_code=500, detail="SN_TTS_VOICE_MAP 不是有效JSON")
+        provider_voice = voice_map.get(payload.voice, payload.voice) if isinstance(voice_map, dict) else payload.voice
         return proxy_json_sync("tts", {
-            "input": text, "voice": payload.voice, "response_format": "wav",
+            "input": text, "voice": provider_voice, "response_format": "wav",
             "speed": 1.0
         }, timeout=240.0)
     if TTS_ENGINE == "edge":

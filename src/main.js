@@ -41,6 +41,7 @@ import { analyzeMerchantMedia } from './vision/merchant-media-client.js';
 import { generateMerchantMusic } from './music/remote-music-client.js';
 import { enhanceMerchantHeroImage } from './image-enhancement-client.js';
 import { synthesizeMerchantNarration } from './tts/merchant-narration.js';
+import { transcribeMerchantAudio } from './provider-adapter-client.js';
 import { isAndroidSystemTtsAvailable, getAndroidSystemTtsStatus, synthesizeWithAndroidSystemTts } from './tts/android-system-tts.js';
 
 // --- Global State ---
@@ -333,6 +334,44 @@ function bindHomeDashboard() {
       assetList.append(item);
     });
     if (resultPanel) resultPanel.hidden = true;
+  });
+
+  const directorAudioInput = document.getElementById('sn-director-audio');
+  const directorAudioName = document.getElementById('sn-director-audio-name');
+  const directorAudioTranscribe = document.getElementById('sn-director-audio-transcribe');
+  let selectedDirectorAudio = null;
+  directorAudioInput?.addEventListener('change', () => {
+    selectedDirectorAudio = directorAudioInput.files?.[0] || null;
+    if (directorAudioName) directorAudioName.textContent = selectedDirectorAudio
+      ? selectedDirectorAudio.name + ' · ' + (selectedDirectorAudio.size / 1024 / 1024).toFixed(1) + ' MB'
+      : '尚未选择音频';
+    if (directorAudioTranscribe) directorAudioTranscribe.disabled = !selectedDirectorAudio;
+  });
+  directorAudioTranscribe?.addEventListener('click', async () => {
+    if (!selectedDirectorAudio) {
+      showToast('请先选择一段录音或音频文件。', 'warning');
+      return;
+    }
+    directorAudioTranscribe.disabled = true;
+    directorAudioTranscribe.textContent = '正在识别语音…';
+    if (directorAudioName) directorAudioName.textContent = '正在上传音频并识别，请稍候…';
+    try {
+      const result = await transcribeMerchantAudio(selectedDirectorAudio, { language: 'zh' });
+      if (promptInput) {
+        const existing = promptInput.value.trim();
+        promptInput.value = existing ? existing + '\\n' + result.text : result.text;
+        promptInput.dispatchEvent(new Event('input', { bubbles: true }));
+      }
+      if (directorAudioName) directorAudioName.textContent = '识别完成，文字已填入创作描述';
+      showToast('语音识别完成，已将文字填入创作描述。', 'success', 5000);
+    } catch (error) {
+      const message = String(error?.message || '语音识别失败').slice(0, 180);
+      if (directorAudioName) directorAudioName.textContent = '识别未完成：' + message;
+      showToast('语音识别失败：' + message, 'error', 6500);
+    } finally {
+      directorAudioTranscribe.disabled = !selectedDirectorAudio;
+      directorAudioTranscribe.textContent = '识别语音并填入文案';
+    }
   });
 
   cloudUploadButton?.addEventListener('click', async () => {

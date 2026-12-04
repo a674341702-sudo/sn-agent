@@ -13,7 +13,7 @@ export function getDirectorShotDurations(shotPlan = [], targetSeconds = 30) {
     const requested = Number(shot?.duration_seconds);
     if (Number.isFinite(requested) && requested > 0) return Math.max(0.5, Math.min(12, requested));
     const beat = String(shot?.story_beat || '');
-    const beatWeights = { hook: 1.16, reveal: 1.12, setup: 1, detail: 0.9, proof: 1.08, cta: 0.94 };
+    const beatWeights = { hook: 1.16, reveal: 1.12, setup: 1, detail: 0.9, proof: 1.08, experience: 1.02, atmosphere: 0.98, trust: 1.04, cta: 0.94 };
     if (Object.hasOwn(beatWeights, beat)) return beatWeights[beat];
     const role = String(shot?.role || '');
     if (/开场|门头|招牌|外观|亮相/.test(role)) return 1.12;

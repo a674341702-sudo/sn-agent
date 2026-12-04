@@ -79,5 +79,41 @@ class ProviderGatewayTests(unittest.TestCase):
         self.assertEqual(len(result["assets"]), 2)
         self.assertEqual(result["assets"][1]["media_type"], "video")
 
+
+    def test_remote_provider_calls_fail_closed_without_explicit_opt_in(self):
+        from provider_gateway import consume_provider_call
+        with patch.dict("os.environ", {}, clear=True):
+            with self.assertRaises(HTTPException) as ctx:
+                consume_provider_call("director_llm")
+        self.assertEqual(ctx.exception.status_code, 403)
+        self.assertEqual(ctx.exception.detail["code"], "remote_provider_calls_disabled")
+
+    def test_remote_provider_calls_require_and_enforce_daily_limit(self):
+        from provider_gateway import consume_provider_call
+        import provider_gateway
+        from datetime import date
+        provider_gateway._quota_day = date.today()
+        provider_gateway._quota_calls = {}
+        with patch.dict("os.environ", {
+            "SN_PROVIDER_CALLS_ENABLED": "true",
+            "SN_PROVIDER_DAILY_CALL_LIMIT": "1",
+        }, clear=True):
+            consume_provider_call("director_llm")
+            with self.assertRaises(HTTPException) as ctx:
+                consume_provider_call("director_llm")
+        self.assertEqual(ctx.exception.status_code, 429)
+        self.assertEqual(ctx.exception.detail["code"], "remote_provider_daily_limit_reached")
+
+    def test_remote_provider_calls_do_not_enable_with_zero_daily_limit(self):
+        from provider_gateway import consume_provider_call
+        with patch.dict("os.environ", {
+            "SN_PROVIDER_CALLS_ENABLED": "true",
+            "SN_PROVIDER_DAILY_CALL_LIMIT": "0",
+        }, clear=True):
+            with self.assertRaises(HTTPException) as ctx:
+                consume_provider_call("tts")
+        self.assertEqual(ctx.exception.status_code, 403)
+        self.assertEqual(ctx.exception.detail["code"], "remote_provider_daily_limit_missing")
+
 if __name__ == "__main__":
     unittest.main()

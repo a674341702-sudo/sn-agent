@@ -52,7 +52,8 @@ const partial = applyDirectorStoryboard({
 assert.equal(partial.applied, true);
 assert.equal(partial.reordered, false);
 assert.deepEqual(partial.orderedAssignments, fallbackAssignments);
-assert.equal(partial.shotPlan[0].role, '房间全景');
+assert.equal(partial.shotPlan[0].role, '门店亮相', 'partial plans must not apply a caption/role to a different photo position');
+assert.equal(partial.shotPlan[1].role, '房间全景', 'partial shot metadata must attach to its referenced original asset');
 
 const fallbackWithEditorialGrammar = [
   { role: '门头开场', caption: '欢迎光临', story_beat: 'hook', transition_out: 'crossfade' },
@@ -106,6 +107,7 @@ const invalid = applyDirectorStoryboard({
 });
 assert.equal(invalid.reordered, false);
 assert.deepEqual(invalid.orderedAssignments, fallbackAssignments);
+assert.deepEqual(invalid.shotPlan, fallbackShotPlan, 'out-of-range asset indices must not overwrite unrelated fallback shots');
 
 const absent = applyDirectorStoryboard({
   storyboard: null,

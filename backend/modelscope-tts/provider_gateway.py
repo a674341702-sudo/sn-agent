@@ -303,7 +303,7 @@ async def proxy_music_audio(payload: dict):
         raise HTTPException(status_code=502, detail="无法连接原创配乐服务：" + type(exc).__name__) from exc
     if upstream.status_code >= 400:
         raise HTTPException(status_code=upstream.status_code, detail="原创配乐服务请求失败：" + upstream.text[:800])
-    headers = {k: v for k, v in upstream.headers.items() if k.lower() in {"x-music-license", "x-music-commercial-use"}}
+    headers = {("X-Music-License" if k.lower() == "x-music-license" else "X-Music-Commercial-Use"): v for k, v in upstream.headers.items() if k.lower() in {"x-music-license", "x-music-commercial-use"}}
     content_type = upstream.headers.get("content-type", "").split(";")[0].lower()
     if content_type in {"audio/mpeg", "audio/mp3", "audio/wav", "audio/x-wav"}:
         audio = upstream.content

@@ -59,7 +59,7 @@ async function readError(response) {
 export async function getRemoteTtsVoiceCatalog({ signal } = {}) {
   const endpoint = getRemoteTtsEndpoint();
   if (!endpoint) return [];
-  const response = await fetchWithTimeout(endpoint + '/v1/voices', { method: 'GET', signal, cache: 'no-store' }, 15000, '中文配音音色目录连接超时（15秒），请检查网络或服务状态');
+  const response = await fetchWithTimeout(endpoint + '/v1/voices', { method: 'GET', signal, cache: 'no-store' }, 30000, '中文配音音色目录连接超时（30秒），请检查网络或服务状态');
   if (!response.ok) throw new Error('配音音色目录读取失败（HTTP ' + response.status + '）');
   const payload = await response.json();
   const voices = Array.isArray(payload.voices) ? payload.voices : [];
@@ -78,7 +78,7 @@ export async function getRemoteTtsVoiceCatalog({ signal } = {}) {
 export async function checkRemoteTtsHealth({ signal } = {}) {
   const endpoint = getRemoteTtsEndpoint();
   if (!endpoint) return { configured: false, ready: false };
-  const response = await fetchWithTimeout(endpoint + '/health', { method: 'GET', signal, cache: 'no-store' }, 12000, '中文配音服务连接超时（12秒），请检查网络或服务状态');
+  const response = await fetchWithTimeout(endpoint + '/health', { method: 'GET', signal, cache: 'no-store' }, 45000, '中文配音服务启动或连接超过45秒，请检查网络或服务状态');
   if (!response.ok) throw new Error('配音服务健康检查失败（HTTP ' + response.status + '）');
   const payload = await response.json();
   const ready = payload.ready === true || payload.status === 'ready' || payload.status === 'ok';

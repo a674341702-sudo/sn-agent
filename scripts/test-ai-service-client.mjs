@@ -23,7 +23,13 @@ globalThis.XIAOZHI_CONFIG = { aiEndpoint: 'https://director.example.com', ttsEnd
 assert.equal(getAiServiceUrl('director'), 'https://director.example.com/v1/production/plan');
 assert.equal(getAiServiceUrl('tts'), 'https://tts.example.com/v1/tts');
 assert.equal(getAiServiceUrl('capabilities'), 'https://director.example.com/v1/capabilities');
-assert.equal(getAiServiceUrl('imageToVideo','videoJob','videoResult','directorModel','imageGeneration','imageUpscale','asr'), 'https://director.example.com/v1/video/generate');
+assert.equal(getAiServiceUrl('imageToVideo', { aiEndpoint: 'https://director.example.com' }), 'https://director.example.com/v1/video/generate');
+assert.equal(getAiServiceUrl('videoJob', { aiEndpoint: 'https://director.example.com' }), 'https://director.example.com/v1/video/jobs/{job_id}');
+assert.equal(getAiServiceUrl('videoResult', { aiEndpoint: 'https://director.example.com' }), 'https://director.example.com/v1/video/jobs/{job_id}/result');
+assert.equal(getAiServiceUrl('directorModel', { aiEndpoint: 'https://director.example.com' }), 'https://director.example.com/v1/director/generate');
+assert.equal(getAiServiceUrl('imageGeneration', { aiEndpoint: 'https://director.example.com' }), 'https://director.example.com/v1/images/generate');
+assert.equal(getAiServiceUrl('imageUpscale', { aiEndpoint: 'https://director.example.com' }), 'https://director.example.com/v1/images/upscale');
+assert.equal(getAiServiceUrl('asr', { aiEndpoint: 'https://director.example.com' }), 'https://director.example.com/v1/audio/transcriptions');
 assert.equal(getAiServiceUrl('capabilities', { ttsEndpoint: 'https://tts-only.example.com' }), '');
 assert.equal(getAiServiceUrl('imageToVideo', { ttsEndpoint: 'https://tts-only.example.com' }), '');
 assert.equal(getAiServiceUrl('capabilities', { aiEndpoint: 'https://gpu.example.com', ttsEndpoint: 'https://tts.example.com' }), 'https://gpu.example.com/v1/capabilities');
@@ -36,7 +42,7 @@ assert.equal(getAiServiceUrl('videoAnalysis', { aiEndpoint: 'https://ai.example.
 assert.equal(getDedicatedAiServiceUrl('mediaAnalysis', { mediaAnalysisEndpoint: 'https://vision.example.com' }), 'https://vision.example.com/v1/media/analyze');
 assert.equal(getDedicatedAiServiceUrl('mediaAnalysis', { aiEndpoint: 'https://ai.example.com' }), '');
 assert.equal(getAiServiceUrl('music', { aiEndpoint: 'https://ai.example.com' }), 'https://ai.example.com/v1/music/generate');
-assert.deepEqual(getAiServiceContract(), ['health','capabilities','providers','director','mediaAnalysis','videoAnalysis','voices','tts','music','imageToVideo']);
+assert.deepEqual(getAiServiceContract(), ['health','capabilities','providers','director','mediaAnalysis','videoAnalysis','voices','tts','music','imageToVideo','videoJob','videoResult','directorModel','imageGeneration','imageUpscale','asr']);
 assert.throws(() => getAiServiceBaseUrl({ aiEndpoint: 'http://ai.example.com' }), /HTTPS/);
 assert.throws(() => getAiServiceBaseUrl({ aiEndpoint: 'https://user:pass@ai.example.com' }), /不能包含账号/);
 assert.throws(() => getAiServiceUrl('not-a-service', { aiEndpoint: 'https://ai.example.com' }), /未知的 AI 服务/);

@@ -37,11 +37,11 @@ assert.equal(getAiServiceUrl('imageToVideo', { aiEndpoint: 'https://gpu.example.
 assert.equal(getRemoteTtsEndpoint(), 'https://tts.example.com');
 globalThis.XIAOZHI_CONFIG = {};
 assert.equal(getAiServiceUrl('director', { aiEndpoint: 'https://ai.example.com' }), 'https://ai.example.com/v1/director/generate');
-assert.equal(getAiServiceUrl('mediaAnalysis', { aiEndpoint: 'https://ai.example.com' }), 'https://ai.example.com/v1/media/analyze');
+assert.equal(getAiServiceUrl('mediaAnalysis', { aiEndpoint: 'https://ai.example.com' }), 'https://ai.example.com/v1/media/vision');
 assert.equal(getAiServiceUrl('mediaVision', { aiEndpoint: 'https://ai.example.com' }), 'https://ai.example.com/v1/media/vision');
 assert.equal(getAiServiceUrl('videoVision', { aiEndpoint: 'https://ai.example.com' }), 'https://ai.example.com/v1/video/vision');
 assert.equal(getAiServiceUrl('videoAnalysis', { aiEndpoint: 'https://ai.example.com' }), 'https://ai.example.com/v1/video/analyze');
-assert.equal(getDedicatedAiServiceUrl('mediaAnalysis', { mediaAnalysisEndpoint: 'https://vision.example.com' }), 'https://vision.example.com/v1/media/analyze');
+assert.equal(getDedicatedAiServiceUrl('mediaAnalysis', { mediaAnalysisEndpoint: 'https://vision.example.com' }), 'https://vision.example.com/v1/media/vision');
 assert.equal(getDedicatedAiServiceUrl('mediaAnalysis', { aiEndpoint: 'https://ai.example.com' }), '');
 assert.equal(getAiServiceUrl('music', { aiEndpoint: 'https://ai.example.com' }), 'https://ai.example.com/v1/music/generate');
 assert.deepEqual(getAiServiceContract(), ['health','capabilities','providers','director','mediaAnalysis','mediaVision','videoVision','videoAnalysis','voices','tts','music','imageToVideo','videoJob','videoResult','directorModel','imageGeneration','imageUpscale','asr']);

@@ -108,7 +108,10 @@ public class SystemTtsPlugin extends Plugin {
         };
         handler.postDelayed(timeout, 90000);
         holder[0] = new TextToSpeech(getContext(), status -> {
-            if (!finished.get()) handler.removeCallbacks(timeout);
+            if (finished.get()) {
+                if (holder[0] != null) holder[0].shutdown();
+                return;
+            }
             TextToSpeech tts = holder[0];
             if (status != TextToSpeech.SUCCESS || tts == null) {
                 if (finished.compareAndSet(false, true)) {

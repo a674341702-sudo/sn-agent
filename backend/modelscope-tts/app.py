@@ -322,7 +322,7 @@ async def image_generate(payload: dict):
                 raw = base64.b64decode(encoded, validate=True)
             except Exception as exc:
                 raise HTTPException(status_code=502, detail="生成图片Base64数据无效") from exc
-            valid = (raw.startswith(b"\\xff\\xd8\\xff") or raw.startswith(b"\\x89PNG\\r\\n\\x1a\\n") or
+            valid = (raw.startswith(b"\xff\xd8\xff") or raw.startswith(b"\x89PNG\r\n\x1a\n") or
                      (len(raw) >= 12 and raw[:4] == b"RIFF" and raw[8:12] == b"WEBP"))
             if not valid or len(raw) < 128 or len(raw) > 20 * 1024 * 1024:
                 raise HTTPException(status_code=502, detail="生成图片文件无效或大小异常")
@@ -348,8 +348,8 @@ async def image_upscale(file: UploadFile = File(...), scale: str = Form("2")):
     result_type = (response.media_type or "").lower().split(";")[0]
     data = response.body
     valid = (
-        (result_type == "image/jpeg" and data.startswith(b"\\xff\\xd8\\xff")) or
-        (result_type == "image/png" and data.startswith(b"\\x89PNG\\r\\n\\x1a\\n")) or
+        (result_type == "image/jpeg" and data.startswith(b"\xff\xd8\xff")) or
+        (result_type == "image/png" and data.startswith(b"\x89PNG\r\n\x1a\n")) or
         (result_type == "image/webp" and len(data) >= 12 and data[:4] == b"RIFF" and data[8:12] == b"WEBP")
     )
     if not valid or len(data) < 128 or len(data) > 40 * 1024 * 1024:

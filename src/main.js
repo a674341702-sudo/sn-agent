@@ -585,6 +585,9 @@ function bindHomeDashboard() {
       // Generate a real Mandarin narration when the configured free-quota
       // TTS service is reachable. The film remains exportable with music and
       // subtitles if the remote service is temporarily unavailable.
+      // A merchant auto-film is only considered complete when real Mandarin
+      // narration and the locally generated music bed both reach the timeline.
+      // Manual editor exports remain available for projects without remote TTS.
       let narrationAdded = false;
       if (!isRemoteTtsConfigured()) {
         throw new Error('中文配音服务尚未配置，当前不能生成符合要求的带人声商家成片。');

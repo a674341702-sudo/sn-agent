@@ -23,7 +23,7 @@ globalThis.XIAOZHI_CONFIG = { aiEndpoint: 'https://director.example.com', ttsEnd
 assert.equal(getAiServiceUrl('director'), 'https://director.example.com/v1/production/plan');
 assert.equal(getAiServiceUrl('tts'), 'https://tts.example.com/v1/tts');
 assert.equal(getAiServiceUrl('capabilities'), 'https://director.example.com/v1/capabilities');
-assert.equal(getAiServiceUrl('imageToVideo'), 'https://director.example.com/v1/video/generate');
+assert.equal(getAiServiceUrl('imageToVideo','videoJob','videoResult','directorModel','imageGeneration','imageUpscale','asr'), 'https://director.example.com/v1/video/generate');
 assert.equal(getAiServiceUrl('capabilities', { ttsEndpoint: 'https://tts-only.example.com' }), '');
 assert.equal(getAiServiceUrl('imageToVideo', { ttsEndpoint: 'https://tts-only.example.com' }), '');
 assert.equal(getAiServiceUrl('capabilities', { aiEndpoint: 'https://gpu.example.com', ttsEndpoint: 'https://tts.example.com' }), 'https://gpu.example.com/v1/capabilities');

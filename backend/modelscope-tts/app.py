@@ -209,10 +209,12 @@ def health():
             {"id": "xiaozhi_zh_f_soft", "name": "柔和女声", "gender": "female", "style": "柔和舒缓"},
             {"id": "xiaozhi_zh_m_deep", "name": "深沉男声", "gender": "male", "style": "沉稳深厚"},
         ]
-        return {"success": True, "service": "xiaozhi-unified-tts", "ready": True,
+        return {"success": True, "service": "xiaozhi-unified-tts", "ready": False,
                 "engine": "Configured SN TTS provider", "sample_rate": SAMPLE_RATE,
                 "voices": [voice["id"] for voice in provider_voices],
-                "voice_catalog": provider_voices, "error": None, "provider_verified": False, "status": "configured_unverified"}
+                "voice_catalog": provider_voices,
+                "error": "供应商凭据已配置，但尚未完成真实音频验收",
+                "provider_verified": False, "status": "configured_unverified"}
     if TTS_ENGINE == "edge":
         available = edge_tts is not None
         catalog = [

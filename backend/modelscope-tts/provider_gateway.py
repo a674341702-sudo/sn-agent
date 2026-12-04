@@ -269,19 +269,52 @@ async def proxy_director(payload: dict):
         {"role": "system", "content": system},
         {"role": "user", "content": content}
     ], timeout=240.0)
-    storyboard = result.get("storyboard") or result.get("shots")
-    if not isinstance(storyboard, list) or not storyboard:
+    raw_storyboard = result.get("storyboard") or result.get("shots")
+    if not isinstance(raw_storyboard, list) or not raw_storyboard:
         raise HTTPException(status_code=502, detail="导演模型未返回有效 storyboard")
+    # Normalize common provider field variants and reject references to assets
+    # that were not part of this request. This keeps storyboard-to-file mapping stable.
+    asset_count = len(assets)
+    storyboard = []
+    for position, raw_shot in enumerate(raw_storyboard[:30]):
+        if not isinstance(raw_shot, dict):
+            continue
+        shot = dict(raw_shot)
+        raw_index = shot.get("asset_index", shot.get("assetIndex", shot.get("source_index")))
+        try:
+            asset_index = int(raw_index)
+        except (TypeError, ValueError):
+            raise HTTPException(status_code=502, detail="导演分镜缺少有效素材索引")
+        if asset_index < 0 or asset_index >= asset_count:
+            raise HTTPException(status_code=502, detail="导演分镜引用了不存在的素材索引")
+        shot["asset_index"] = asset_index
+        shot.pop("assetIndex", None)
+        shot.pop("source_index", None)
+        raw_duration = shot.get("duration_seconds", shot.get("seconds", shot.get("duration", 0)))
+        try:
+            duration_seconds = float(raw_duration)
+        except (TypeError, ValueError):
+            duration_seconds = 0.0
+        shot["duration_seconds"] = min(60.0, max(0.0, duration_seconds))
+        shot.setdefault("role", "场景展示")
+        shot.setdefault("caption", str(shot.get("tip") or shot["role"]))
+        shot.setdefault("narration", "")
+        shot.setdefault("motion", "缓慢推近")
+        shot.setdefault("focus_x", 0.5)
+        shot.setdefault("focus_y", 0.5)
+        storyboard.append(shot)
+    if not storyboard:
+        raise HTTPException(status_code=502, detail="导演模型未返回可用分镜")
     raw_content = result.get("content") if isinstance(result.get("content"), dict) else {}
     raw_script = result.get("script") or raw_content.get("narration") or raw_content.get("script")
     if not raw_script and isinstance(result.get("content"), str):
         raw_script = result.get("content")
     if not raw_script:
-        raw_script = "。".join(str(item.get("narration") or "") for item in storyboard if isinstance(item, dict)).strip("。")
-    script = str(raw_script or "")
+        raw_script = "。".join(str(item.get("narration") or "") for item in storyboard if item.get("narration")).strip("。")
+    script = str(raw_script or "").strip()
     captions = raw_content.get("captions")
     if not isinstance(captions, list) or not captions:
-        captions = [str(item.get("caption") or "") for item in storyboard if isinstance(item, dict)]
+        captions = [str(item.get("caption") or "") for item in storyboard if item.get("caption")]
     content = {**raw_content, "narration": script, "captions": captions}
     return {"success": True, "model": model_name("director_llm"), "script": script,
             "content": content, "storyboard": storyboard, "shots": storyboard}

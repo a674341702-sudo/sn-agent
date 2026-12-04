@@ -120,6 +120,39 @@ class GpuAiServiceTests(unittest.TestCase):
         self.assertEqual(response.json()["storyboard"][0]["narration"], "欢迎来到本店，")
         self.assertEqual(response.json()["storyboard"][1]["focus_x"], 0.66)
         self.assertEqual(response.json()["storyboard"][1]["focus_y"], 0.4)
+        self.assertEqual(response.json()["content"]["narration"], "欢迎来到本店，公共空间明亮温馨。")
+        self.assertEqual(response.json()["content"]["captions"], ["温馨大堂", "舒适客房"])
+
+    def test_director_rebuilds_full_narration_and_captions_from_ordered_shots(self):
+        model_result = {
+            "content": {"narration": "这段整段旁白与镜头口播不一致。", "captions": ["错误字幕"]},
+            "storyboard": [
+                {"asset_index": 1, "role": "产品特写", "caption": "招牌产品", "narration": "先看这款特色产品。"},
+                {"asset_index": 0, "role": "门店环境", "caption": "舒适环境", "narration": "再感受舒适的到店环境。"},
+            ],
+        }
+        with patch.object(service, "call_model", new=AsyncMock(return_value=json.dumps(model_result, ensure_ascii=False))):
+            response = self.client.post("/v1/production/plan", json={
+                "brief": {}, "assets": [{"name": "a.jpg"}, {"name": "b.jpg"}],
+            })
+        self.assertEqual(response.status_code, 200)
+        payload = response.json()
+        self.assertEqual(payload["content"]["narration"], "先看这款特色产品。再感受舒适的到店环境。")
+        self.assertEqual(payload["content"]["captions"], ["招牌产品", "舒适环境"])
+
+    def test_director_rejects_missing_shot_narration(self):
+        model_result = {
+            "content": {"narration": "整段旁白", "captions": ["门头"]},
+            "storyboard": [
+                {"asset_index": 0, "role": "门头", "caption": "门店门头", "narration": ""},
+            ],
+        }
+        with patch.object(service, "call_model", new=AsyncMock(return_value=json.dumps(model_result, ensure_ascii=False))):
+            response = self.client.post("/v1/production/plan", json={
+                "brief": {}, "assets": [{"name": "a.jpg"}],
+            })
+        self.assertEqual(response.status_code, 502)
+        self.assertIn("逐镜头中文口播", response.json()["detail"])
 
     def test_director_rejects_duplicate_asset_indices(self):
         model_result = {

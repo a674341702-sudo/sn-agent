@@ -17,7 +17,7 @@ from fastapi.responses import Response
 from pydantic import BaseModel, Field
 from scenedetect import AdaptiveDetector, detect
 from provider_registry import get_capabilities, get_provider_registry
-from provider_gateway import proxy_json, proxy_upload, proxy_json_sync
+from provider_gateway import proxy_json, proxy_upload, proxy_json_sync, proxy_multi_upload
 
 try:
     import edge_tts
@@ -241,6 +241,23 @@ def capabilities():
 @app.post("/v1/director/generate")
 async def director_generate(payload: dict):
     return await proxy_json("director_llm", payload, timeout=180.0)
+
+
+@app.post("/v1/media/vision")
+async def analyze_merchant_media_vision(files: list[UploadFile] = File(...), industry: str = ""):
+    if not 1 <= len(files) <= 12:
+        raise HTTPException(status_code=400, detail="商家素材视觉分析一次支持1到12个文件")
+    return await proxy_multi_upload("vision_analysis", files, {"industry": industry[:40]}, upstream_field="files", timeout=300.0)
+
+
+@app.post("/v1/video/vision")
+async def analyze_reference_video_vision(keyframes: list[UploadFile] = File(...), timestamps_seconds: str = "", duration_seconds: str = "0"):
+    if not 1 <= len(keyframes) <= 5:
+        raise HTTPException(status_code=400, detail="参考视频视觉分析最多支持5张关键帧")
+    return await proxy_multi_upload("vision_analysis", keyframes, {
+        "timestamps_seconds": timestamps_seconds[:500], "duration_seconds": duration_seconds[:20],
+        "task": "reference_video_shot_analysis"
+    }, upstream_field="keyframes", timeout=240.0)
 
 
 @app.post("/v1/images/generate")

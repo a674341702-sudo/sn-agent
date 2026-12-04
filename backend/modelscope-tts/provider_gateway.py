@@ -435,10 +435,23 @@ async def proxy_vision_files(uploads, task: str = "merchant_assets", timestamps=
 
 async def proxy_music_audio(payload: dict):
     base, key, model, path = slot_config("music")
-    consume_provider_call("music")
     body = dict(payload or {})
+    duration = body.get("duration_seconds", 30)
+    try:
+        duration = int(duration)
+    except (TypeError, ValueError):
+        raise HTTPException(status_code=400, detail="配乐时长必须是5到60秒")
+    if not 5 <= duration <= 60:
+        raise HTTPException(status_code=400, detail="配乐时长必须是5到60秒")
+    mood = str(body.get("mood") or "").strip()
+    industry = str(body.get("industry") or "").strip()
+    if len(mood) > 120 or len(industry) > 80:
+        raise HTTPException(status_code=400, detail="配乐风格或行业描述过长")
+    body["duration_seconds"] = duration
+    body["commercial_use_required"] = True
     body.setdefault("model", model)
     body.setdefault("response_format", "b64_json")
+    consume_provider_call("music")
     try:
         async with httpx.AsyncClient(timeout=300.0, follow_redirects=False) as client:
             upstream = await client.post(base + path, json=body, headers={
@@ -469,11 +482,18 @@ async def proxy_music_audio(payload: dict):
             audio = base64.b64decode(encoded, validate=True)
         except Exception as exc:
             raise HTTPException(status_code=502, detail="配乐Base64音频格式错误") from exc
-        content_type = str(data.get("content_type") or audio_data.get("content_type") or "audio/mpeg").lower()
+        content_type = str(data.get("content_type") or audio_data.get("content_type") or "audio/mpeg").split(";")[0].lower()
         headers["X-Music-License"] = str(data.get("license") or data.get("music_license") or audio_data.get("license") or headers.get("X-Music-License", ""))
         headers["X-Music-Commercial-Use"] = str(data.get("commercial_use", audio_data.get("commercial_use", headers.get("X-Music-Commercial-Use", "")))).lower()
     if content_type not in {"audio/mpeg", "audio/mp3", "audio/wav", "audio/x-wav"}:
         raise HTTPException(status_code=502, detail="配乐服务返回的音频格式不受支持")
+    if len(audio) < 2048 or len(audio) > 20 * 1024 * 1024:
+        raise HTTPException(status_code=502, detail="配乐音频文件为空或大小异常")
+    if "wav" in content_type:
+        if len(audio) < 12 or audio[:4] != b"RIFF" or audio[8:12] != b"WAVE":
+            raise HTTPException(status_code=502, detail="配乐服务返回的 WAV 文件无效")
+    elif not (audio[:3] == b"ID3" or (len(audio) > 1 and audio[0] == 0xFF and (audio[1] & 0xE0) == 0xE0)):
+        raise HTTPException(status_code=502, detail="配乐服务返回的 MP3 文件无效")
     if not headers.get("X-Music-License") or str(headers.get("X-Music-Commercial-Use", "")).lower() != "true":
         raise HTTPException(status_code=403, detail="配乐供应商没有明确声明可商用授权，拒绝导入")
     return Response(content=audio, media_type="audio/wav" if "wav" in content_type else "audio/mpeg", headers=headers)

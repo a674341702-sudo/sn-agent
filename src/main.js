@@ -638,7 +638,7 @@ function bindHomeDashboard() {
       // Generate an original, locally synthesized music bed across the complete
       // visual + narration duration. This needs no paid music API or samples.
       try {
-        const actualDuration = Math.max(5, Math.min(60, cursor - sequenceStart));
+        const actualDuration = Math.max(5, Math.min(180, cursor - sequenceStart));
         const storyBeats = shotPlan.slice(0, imported).map((shot, index) => ({
           role: shot.role || '', story_beat: shot.story_beat || '',
           start: sequenceStart + index * 3.5, duration: Math.min(3.5, actualDuration)

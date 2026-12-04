@@ -109,7 +109,8 @@ try {
     ok: true,
     headers: { get: name => name === 'content-type' ? 'audio/wav' : null },
     blob: () => new Promise((resolve, reject) => {
-      options.signal.addEventListener('abort', () => reject(new Error('body download aborted')), { once: true });
+      if (options.signal.aborted) reject(new Error('body download aborted'));
+      else options.signal.addEventListener('abort', () => reject(new Error('body download aborted')), { once: true });
     })
   });
   await assert.rejects(

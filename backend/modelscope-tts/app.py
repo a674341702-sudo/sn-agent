@@ -203,7 +203,7 @@ def health():
         return {"success": True, "service": "xiaozhi-unified-tts", "ready": True,
                 "engine": "Configured SN TTS provider", "sample_rate": SAMPLE_RATE,
                 "voices": [voice["id"] for voice in provider_voices],
-                "voice_catalog": provider_voices, "error": None}
+                "voice_catalog": provider_voices, "error": None, "provider_verified": False, "status": "configured_unverified"}
     if TTS_ENGINE == "edge":
         available = edge_tts is not None
         catalog = [

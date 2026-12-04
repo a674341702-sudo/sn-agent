@@ -113,6 +113,44 @@ class ProviderGatewayTests(unittest.TestCase):
         self.assertEqual(result["assets"][1]["media_type"], "video")
 
 
+    def test_vision_adapter_reorders_results_by_original_upload_index_and_fills_missing(self):
+        from provider_gateway import proxy_vision_files
+        import io
+        first = StarletteUploadFile(filename="front.jpg", file=io.BytesIO(b"first"), headers=Headers({"content-type": "image/jpeg"}))
+        second = StarletteUploadFile(filename="room.jpg", file=io.BytesIO(b"second"), headers=Headers({"content-type": "image/jpeg"}))
+        values = {
+            "SN_VISION_BASE_URL": "https://vision.example",
+            "SN_VISION_API_KEY": "secret",
+            "SN_VISION_MODEL": "vision-model",
+            "SN_VISION_PROVIDER": "openai-compatible"
+        }
+        response = {"assets": [{"assetIndex": 1, "scene": "客房"}]}
+        with patch.dict("os.environ", values, clear=True), patch("provider_gateway._chat_completion", new=AsyncMock(return_value=response)):
+            result = asyncio.run(proxy_vision_files([first, second]))
+        self.assertEqual([item["asset_index"] for item in result["assets"]], [0, 1])
+        self.assertTrue(result["assets"][0]["analysis_fallback"])
+        self.assertEqual(result["assets"][1]["scene"], "客房")
+        self.assertNotIn("assetIndex", result["assets"][1])
+
+    def test_vision_adapter_rejects_duplicate_asset_indices(self):
+        from provider_gateway import proxy_vision_files
+        import io
+        first = StarletteUploadFile(filename="a.jpg", file=io.BytesIO(b"a"), headers=Headers({"content-type": "image/jpeg"}))
+        second = StarletteUploadFile(filename="b.jpg", file=io.BytesIO(b"b"), headers=Headers({"content-type": "image/jpeg"}))
+        values = {
+            "SN_VISION_BASE_URL": "https://vision.example",
+            "SN_VISION_API_KEY": "secret",
+            "SN_VISION_MODEL": "vision-model",
+            "SN_VISION_PROVIDER": "openai-compatible"
+        }
+        with patch.dict("os.environ", values, clear=True), patch("provider_gateway._chat_completion", new=AsyncMock(return_value={
+            "assets": [{"asset_index": 0}, {"asset_index": 0}]
+        })):
+            with self.assertRaises(HTTPException) as ctx:
+                asyncio.run(proxy_vision_files([first, second]))
+        self.assertEqual(ctx.exception.status_code, 502)
+        self.assertIn("重复", ctx.exception.detail)
+
     def test_remote_provider_calls_fail_closed_without_explicit_opt_in(self):
         from provider_gateway import consume_provider_call
         with patch.dict("os.environ", {}, clear=True):

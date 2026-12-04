@@ -19,7 +19,7 @@ async function prepareVisionUpload(file) {
     context.drawImage(bitmap, 0, 0, canvas.width, canvas.height);
     const blob = await new Promise(resolve => canvas.toBlob(resolve, 'image/jpeg', 0.82));
     if (!blob || !blob.size || blob.size >= file.size) return file;
-    const safeName = String(file.name || 'merchant-image').replace(/\\.[^.]+$/, '') + '.jpg';
+    const safeName = String(file.name || 'merchant-image').replace(/\.[^.]+$/, '') + '.jpg';
     return new File([blob], safeName, { type: 'image/jpeg', lastModified: 0 });
   } catch {
     return file;

@@ -22,7 +22,7 @@ except ImportError:
 
 MODEL_DIR = Path(os.getenv("XIAOZHI_TTS_MODEL_DIR", "/mnt/workspace/models"))
 MAX_TEXT_CHARS = int(os.getenv("XIAOZHI_TTS_MAX_CHARS", "600"))
-RATE_LIMIT_PER_MINUTE = int(os.getenv("XIAOZHI_TTS_RATE_LIMIT", "5"))
+RATE_LIMIT_PER_MINUTE = max(1, int(os.getenv("XIAOZHI_TTS_RATE_LIMIT", "15")))
 # Hojo-TTS-Light-40M officially publishes only two Mandarin voices, both female.
 # Do not invent Chinese male IDs from its English voice catalog.
 HOJO_VOICES = {"hojo_zh_f_01", "hojo_zh_f_02"}

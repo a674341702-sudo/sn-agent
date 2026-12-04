@@ -651,7 +651,18 @@ function bindHomeDashboard() {
           if (musicClip) musicClip.volume = narrationAdded ? 0.18 : 0.22;
         }
       } catch (musicError) {
-        console.warn('[SN导演] 本地原创配乐生成失败，继续导出画面与字幕：', musicError);
+        console.warn('[SN导演] 本地原创配乐生成失败：', musicError);
+      }
+      // Never report a merchant video as successfully exported when neither
+      // narration nor music actually made it onto the timeline. The previous
+      // behavior could silently produce a video-only MP4 with no audio stream.
+      const hasDirectorAudioTrack = composition.clips.some(clip => {
+        if (clip.type !== 'audio' || !(clip.file || clip.src)) return false;
+        const track = composition.getTrack(clip.trackId);
+        return !(track && (track.muted || !track.visible)) && (clip.volume ?? 1) > 0;
+      });
+      if (!hasDirectorAudioTrack) {
+        throw new Error('中文配音和背景音乐都没有成功加入时间线，已停止导出，避免生成无声 MP4。请检查配音服务或重新生成本地配乐后重试。');
       }
       onCompositionChanged();
       workspace.hidden = true;

@@ -21,13 +21,33 @@ import java.io.ByteArrayOutputStream;
 import java.util.Locale;
 import java.util.HashMap;
 import java.util.Set;
+import android.os.Handler;
+import android.os.Looper;
+import java.util.concurrent.atomic.AtomicBoolean;
 
 @CapacitorPlugin(name = "SystemTts")
 public class SystemTtsPlugin extends Plugin {
     @PluginMethod
     public void getStatus(PluginCall call) {
         final TextToSpeech[] holder = new TextToSpeech[1];
+        final Handler handler = new Handler(Looper.getMainLooper());
+        final AtomicBoolean finished = new AtomicBoolean(false);
+        final Runnable timeout = () -> {
+            if (finished.compareAndSet(false, true)) {
+                if (holder[0] != null) holder[0].shutdown();
+                JSObject result = new JSObject();
+                result.put("available", false);
+                result.put("error", "手机语音引擎初始化超时，请检查系统语音服务");
+                call.resolve(result);
+            }
+        };
+        handler.postDelayed(timeout, 15000);
         holder[0] = new TextToSpeech(getContext(), status -> {
+            if (!finished.compareAndSet(false, true)) {
+                if (holder[0] != null) holder[0].shutdown();
+                return;
+            }
+            handler.removeCallbacks(timeout);
             TextToSpeech tts = holder[0];
             if (status != TextToSpeech.SUCCESS || tts == null) {
                 if (tts != null) tts.shutdown();
@@ -77,17 +97,34 @@ public class SystemTtsPlugin extends Plugin {
         }
         File output = new File(getContext().getCacheDir(), "sn-system-tts-" + System.nanoTime() + ".wav");
         final TextToSpeech[] holder = new TextToSpeech[1];
+        final Handler handler = new Handler(Looper.getMainLooper());
+        final AtomicBoolean finished = new AtomicBoolean(false);
+        final Runnable timeout = () -> {
+            if (finished.compareAndSet(false, true)) {
+                if (holder[0] != null) holder[0].shutdown();
+                output.delete();
+                call.reject("手机中文配音超过90秒未完成，已停止本次任务");
+            }
+        };
+        handler.postDelayed(timeout, 90000);
         holder[0] = new TextToSpeech(getContext(), status -> {
+            if (!finished.get()) handler.removeCallbacks(timeout);
             TextToSpeech tts = holder[0];
             if (status != TextToSpeech.SUCCESS || tts == null) {
-                if (tts != null) tts.shutdown();
-                call.reject("手机没有可用的系统语音引擎，请在系统设置中安装或启用中文语音数据");
+                if (finished.compareAndSet(false, true)) {
+                    handler.removeCallbacks(timeout);
+                    if (tts != null) tts.shutdown();
+                    call.reject("手机没有可用的系统语音引擎，请在系统设置中安装或启用中文语音数据");
+                }
                 return;
             }
             int language = tts.setLanguage(Locale.SIMPLIFIED_CHINESE);
             if (language == TextToSpeech.LANG_MISSING_DATA || language == TextToSpeech.LANG_NOT_SUPPORTED) {
-                tts.shutdown();
-                call.reject("手机系统没有安装简体中文语音数据，请先在系统设置中下载中文语音");
+                if (finished.compareAndSet(false, true)) {
+                    handler.removeCallbacks(timeout);
+                    tts.shutdown();
+                    call.reject("手机系统没有安装简体中文语音数据，请先在系统设置中下载中文语音");
+                }
                 return;
             }
             try {
@@ -105,12 +142,16 @@ public class SystemTtsPlugin extends Plugin {
             tts.setSpeechRate(1.0f);
             tts.setOnUtteranceProgressListener(new UtteranceProgressListener() {
                 private void finishError(String message) {
+                    if (!finished.compareAndSet(false, true)) return;
+                    handler.removeCallbacks(timeout);
                     tts.shutdown();
                     output.delete();
                     call.reject(message);
                 }
                 @Override public void onStart(String utteranceId) {}
                 @Override public void onDone(String utteranceId) {
+                    if (!finished.compareAndSet(false, true)) return;
+                    handler.removeCallbacks(timeout);
                     try (FileInputStream input = new FileInputStream(output);
                          ByteArrayOutputStream bytes = new ByteArrayOutputStream()) {
                         byte[] buffer = new byte[8192];
@@ -118,7 +159,9 @@ public class SystemTtsPlugin extends Plugin {
                         while ((count = input.read(buffer)) != -1) bytes.write(buffer, 0, count);
                         byte[] audio = bytes.toByteArray();
                         if (audio.length < 1024 || audio[0] != 'R' || audio[1] != 'I' || audio[2] != 'F' || audio[3] != 'F') {
-                            finishError("手机语音引擎没有生成标准 WAV 音频");
+                            tts.shutdown();
+                            output.delete();
+                            call.reject("手机语音引擎没有生成标准 WAV 音频");
                             return;
                         }
                         JSObject result = new JSObject();
@@ -129,7 +172,9 @@ public class SystemTtsPlugin extends Plugin {
                         output.delete();
                         call.resolve(result);
                     } catch (Exception error) {
-                        finishError("读取手机语音文件失败：" + error.getMessage());
+                        tts.shutdown();
+                        output.delete();
+                        call.reject("读取手机语音文件失败：" + error.getMessage());
                     }
                 }
                 @Override public void onError(String utteranceId) { finishError("手机中文语音合成失败，请检查系统语音引擎"); }
@@ -138,9 +183,12 @@ public class SystemTtsPlugin extends Plugin {
             Bundle params = new Bundle();
             int result = tts.synthesizeToFile(text, params, output, "sn-tts-" + System.nanoTime());
             if (result != TextToSpeech.SUCCESS) {
-                tts.shutdown();
-                output.delete();
-                call.reject("手机语音引擎拒绝生成配音文件");
+                if (finished.compareAndSet(false, true)) {
+                    handler.removeCallbacks(timeout);
+                    tts.shutdown();
+                    output.delete();
+                    call.reject("手机语音引擎拒绝生成配音文件");
+                }
             }
         });
     }

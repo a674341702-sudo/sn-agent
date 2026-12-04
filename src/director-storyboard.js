@@ -23,7 +23,7 @@ export function applyDirectorStoryboard({
       caption: typeof shot?.caption === 'string' ? shot.caption.trim().slice(0, 120) : '',
       narration: typeof shot?.narration === 'string' ? shot.narration.trim().slice(0, 600) : '',
       shot_size: ['wide', 'medium', 'close_up', 'detail'].includes(shot?.shot_size) ? shot.shot_size : null,
-      story_beat: ['hook', 'setup', 'reveal', 'detail', 'proof', 'cta'].includes(shot?.story_beat) ? shot.story_beat : null,
+      story_beat: ['hook', 'setup', 'reveal', 'detail', 'proof', 'experience', 'atmosphere', 'trust', 'cta'].includes(shot?.story_beat) ? shot.story_beat : null,
       tip: typeof shot?.tip === 'string' ? shot.tip.trim().slice(0, 180) : '',
       motion: ['push_in','pull_out','pan_left_to_right','pan_right_to_left','tilt_up','tilt_down','cinematic_push_in','cinematic_pull_out','reveal_left_to_right','reveal_right_to_left','tilt_reveal_up','tilt_reveal_down'].includes(shot?.motion) ? shot.motion : '',
       transitionOut: shot?.transition_out === 'crossfade' ? 'crossfade' : shot?.transition_out === 'cut' ? 'cut' : null,

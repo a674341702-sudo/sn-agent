@@ -40,3 +40,9 @@ The selected FreePD and HoliznaCC0 tracks are explicitly marked as CC0 by the up
 
 
 - Depth Anything V2 Small Q8 — model and deployment assets from [onnx-community/depth-anything-v2-small](https://huggingface.co/onnx-community/depth-anything-v2-small), pinned revision `4472b7362082ad9968fee890ca0f1e5aca36b93d`. The upstream Depth Anything V2 repository provides an Apache License 2.0; the build downloads and includes its LICENSE file alongside the model. Review the model repository card and upstream license before changing the model revision.
+
+## Additional open-source workflow references
+
+- OpenMontage — https://github.com/yunfei-DONNli/openmontage — studied as a reference-video-to-production-plan workflow: extract pacing, scene structure, narration and sound strategy, then produce a grounded plan and quality checks. No OpenMontage source files are copied into SN.
+- Vedit — https://github.com/onetwothird/vedit — studied for its modular footage-analysis, edit-decision-list, caption, reframe and FFmpeg-render pipeline. SN uses its own existing browser-based editor and renderer; no Vedit source files are copied into SN.
+- These repositories are design references only. SN's new `src/viral-commercial-direction.js` is original prompt/orchestration logic integrated into the existing SN commercial director and storyboard schema. Verify each upstream repository's current license before any future source-code import.

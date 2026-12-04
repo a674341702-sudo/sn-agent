@@ -43,6 +43,7 @@ import { enhanceMerchantHeroImage } from './image-enhancement-client.js';
 import { synthesizeMerchantNarration } from './tts/merchant-narration.js';
 import { transcribeMerchantAudio, generateAiImage } from './provider-adapter-client.js';
 import { isAndroidSystemTtsAvailable, getAndroidSystemTtsStatus, synthesizeWithAndroidSystemTts } from './tts/android-system-tts.js';
+import { normalizePickedMediaFile } from './media-file-selection.js';
 
 // --- Global State ---
 let composition = null;
@@ -278,7 +279,7 @@ function bindHomeDashboard() {
   fileInput?.addEventListener('change', () => {
     selectedAssetPreviewUrls.forEach(url => URL.revokeObjectURL(url));
     selectedAssetPreviewUrls = [];
-    selectedAssets = [...(fileInput.files || [])];
+    selectedAssets = Array.from(fileInput.files || [], normalizePickedMediaFile);
     uploadedCloudAssets.clear();
     if (cloudUploadButton) { cloudUploadButton.disabled = !selectedAssets.some(file => /^image\/(jpeg|png|webp)$/i.test(file.type)); cloudUploadButton.textContent = '☁ 同步图片到云端'; }
     if (cloudUploadStatus) cloudUploadStatus.textContent = '素材暂存在本机；确认后可将 JPG、PNG、WebP 图片同步到私有云存储。';

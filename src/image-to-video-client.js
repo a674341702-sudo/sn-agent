@@ -67,7 +67,7 @@ export async function generateImageToVideoClip({
   maxWaitMs = 15 * 60 * 1000
 } = {}) {
   if (enabled !== true) throw new Error('图片转视频尚未由用户明确启用');
-  if (capabilities?.available !== true || capabilities?.engine !== 'wan2.2-ti2v-5b') {
+  if (capabilities?.available !== true || capabilities?.providerConfigured !== true) {
     throw new Error('当前 AI 服务没有报告可用的图生视频能力');
   }
   if (!isImageBlob(image)) throw new Error('图片转视频只支持 JPG、PNG 或 WebP 图片');

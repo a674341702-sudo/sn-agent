@@ -13,6 +13,7 @@ import { ContextMenu } from './context-menu.js';
 import { Toolbar } from './toolbar.js';
 import { createDefaultStore } from './state.js';
 import { loadFFmpeg, exportComposition, downloadBlob } from './ffmpeg-worker.js';
+import { isAndroidMediaSaverAvailable, saveBlobToAndroidMediaStore } from './android-media-saver.js';
 import { formatTime, showToast } from './utils.js';
 import { getExportErrorMessage } from './export-error-message.js';
 import { getClipPlaybackState, getMediaElementVolume, isTrackAudioEnabled } from './keyframes.js';
@@ -1428,7 +1429,27 @@ async function handleExport() {
     const safeProjectName = String(activeProjectName || '商家视频').trim().replace(/[\/:*?"<>|\\]/g, '_').replace(/[\u0000-\u001f]/g, '_').replace(/\s+/g, '_').slice(0, 48) || '商家视频';
     const timestamp = new Date().toLocaleString('zh-CN', { hour12: false }).replace(/[/: ]/g, '-');
     const filename = isAudioDiagnostic ? `${safeProjectName}_音频诊断_${timestamp}.wav` : `${safeProjectName}_宣传视频_${timestamp}.${ext || 'mp4'}`;
-    const downloadUrl = downloadBlob(blob, filename);
+    if (!isAudioDiagnostic && isAndroidMediaSaverAvailable()) {
+      showProgress('正在保存到手机', '正在把 MP4 写入手机 Movies/SN智能体 文件夹，请不要关闭 SN。', 0);
+      if (progressCancelBtn) {
+        progressCancelBtn.disabled = true;
+        progressCancelBtn.textContent = '正在保存…';
+      }
+      const saved = await saveBlobToAndroidMediaStore(blob, filename, percent => {
+        updateProgress(percent);
+        if (progressSubtitle) progressSubtitle.textContent = '正在保存视频文件：' + percent + '%';
+      });
+      hideProgress();
+      const downloadFallback = document.getElementById('export-download-fallback');
+      if (downloadFallback) {
+        downloadFallback.hidden = true;
+        downloadFallback.removeAttribute('href');
+        downloadFallback.removeAttribute('download');
+      }
+      showToast('视频已保存到手机：Movies/SN智能体/' + filename, 'success', 8000);
+      console.info('[SN导出] Android MediaStore save complete:', saved?.uri, saved?.bytes);
+    } else {
+      const downloadUrl = downloadBlob(blob, filename);
     const downloadFallback = document.getElementById('export-download-fallback');
     if (downloadFallback) {
       downloadFallback.href = downloadUrl;
@@ -1459,6 +1480,7 @@ async function handleExport() {
       }, 5 * 60 * 1000);
     }
     showToast(`导出完成！正在下载 ${filename}`, 'success', 5000);
+    }
   } catch (err) {
     hideProgress();
     console.error('Export error:', err);

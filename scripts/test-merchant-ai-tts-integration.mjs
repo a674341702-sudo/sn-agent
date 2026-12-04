@@ -94,7 +94,7 @@ assert.match(snMain, /中文AI旁白生成失败，已停止成片/,
   'TTS outage must not silently produce a merchant film without the promised Mandarin narration');
 assert.match(snMain, /if \(!narrationAdded \|\| !directorMusicAdded \|\| !hasDirectorAudioTrack\)/,
   'merchant auto-film export requires both narration and music tracks');
-assert.match(snMain, /if \(!hasDirectorAudioTrack\)[\s\S]*?已停止导出，避免生成无声 MP4/,
-  '导演流程未能加入任何音轨时必须阻止静音成片');
+assert.match(snMain, /if \(!narrationAdded \|\| !directorMusicAdded \|\| !hasDirectorAudioTrack\)[\s\S]*?已停止导出，避免生成缺少声音的成片/,
+  '导演流程必须同时加入真实人声和背景音乐后才允许自动成片');
 
 console.log('商家工作流六种已验证在线中文人声与自动配乐接入契约测试通过');

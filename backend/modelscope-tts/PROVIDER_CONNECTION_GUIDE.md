@@ -16,6 +16,9 @@ SN 的服务端统一网关已提供标准入口。后续接入 API 时，只需
 每个供应商槽位需要 PROVIDER、BASE_URL、API_KEY、MODEL 四项。路径可选覆盖：
 - SN_DIRECTOR_API_PATH（默认 /chat/completions）
 - SN_IMAGE_API_PATH（默认 /images/generations）
+- SN_VISION_API_PATH（默认 /chat/completions）
+- SN_TTS_API_PATH（默认 /v1/audio/speech）
+- SN_UPSCALE_API_PATH（默认 /v1/images/upscale）
 - SN_VIDEO_API_PATH（默认 /v1/video/generate）
 - SN_VIDEO_STATUS_PATH（默认 /v1/video/jobs/{job_id}）
 - SN_ASR_API_PATH（默认 /v1/audio/transcriptions）

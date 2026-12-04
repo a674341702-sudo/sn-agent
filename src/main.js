@@ -452,7 +452,9 @@ function bindHomeDashboard() {
             files: directorImages,
             brief,
             industry,
-            duration: 30
+            duration: 30,
+            ratio,
+            referenceNotes: document.querySelector('#xzw-reference-notes')?.value || ''
           });
         } catch (directorError) {
           console.warn('[SN导演] 云端导演暂不可用，继续使用本地导演模板：', directorError);

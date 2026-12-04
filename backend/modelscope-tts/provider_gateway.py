@@ -312,16 +312,17 @@ async def proxy_music_audio(payload: dict):
             data = upstream.json()
         except ValueError as exc:
             raise HTTPException(status_code=502, detail="配乐服务未返回音频或JSON") from exc
-        encoded = data.get("audio_base64") or data.get("b64_audio") or data.get("audio")
+        audio_data = (data.get("data") or [{}])[0] if isinstance(data.get("data"), list) and data.get("data") else {}
+        encoded = data.get("audio_base64") or data.get("b64_audio") or data.get("audio") or audio_data.get("audio_base64") or audio_data.get("b64_audio")
         if not isinstance(encoded, str) or not encoded:
             raise HTTPException(status_code=502, detail="配乐JSON必须返回 audio_base64 字段，禁止返回不受控的第三方下载地址")
         try:
             audio = base64.b64decode(encoded, validate=True)
         except Exception as exc:
             raise HTTPException(status_code=502, detail="配乐Base64音频格式错误") from exc
-        content_type = str(data.get("content_type") or "audio/mpeg").lower()
-        headers["X-Music-License"] = str(data.get("license") or data.get("music_license") or headers.get("X-Music-License", ""))
-        headers["X-Music-Commercial-Use"] = str(data.get("commercial_use", headers.get("X-Music-Commercial-Use", ""))).lower()
+        content_type = str(data.get("content_type") or audio_data.get("content_type") or "audio/mpeg").lower()
+        headers["X-Music-License"] = str(data.get("license") or data.get("music_license") or audio_data.get("license") or headers.get("X-Music-License", ""))
+        headers["X-Music-Commercial-Use"] = str(data.get("commercial_use", audio_data.get("commercial_use", headers.get("X-Music-Commercial-Use", "")))).lower()
     if content_type not in {"audio/mpeg", "audio/mp3", "audio/wav", "audio/x-wav"}:
         raise HTTPException(status_code=502, detail="配乐服务返回的音频格式不受支持")
     if not headers.get("X-Music-License") or str(headers.get("X-Music-Commercial-Use", "")).lower() != "true":

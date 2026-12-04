@@ -80,10 +80,15 @@ jobs:
         run: npx cap sync android
       # Reuse one debug signing key across CI builds so Android accepts APK updates.
       - name: Restore stable Android debug signing key
+        id: android-signing-cache
         uses: actions/cache@v4
         with:
           path: ~/.android/debug.keystore
           key: sn-android-debug-signing-v1
+      - name: Report stable signing key cache result
+        run: |
+          echo "Android signing key exact cache hit: ${{ steps.android-signing-cache.outputs.cache-hit }}"
+          test -s "$HOME/.android/debug.keystore" && sha256sum "$HOME/.android/debug.keystore"
       # A fresh runner has no debug keystore; create it after cache restore so
       # actions/cache can save it in its post-job phase for future builds.
       - name: Ensure stable Android debug signing key exists

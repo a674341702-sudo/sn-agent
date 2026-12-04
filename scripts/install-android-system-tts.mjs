@@ -106,8 +106,8 @@ await writeFile(new URL('SystemTtsPlugin.java', root), plugin);
 const activityPath = new URL('../android/app/src/main/java/com/sn/aidirector/MainActivity.java', import.meta.url);
 let activity = await readFile(activityPath, 'utf8');
 if (!activity.includes('registerPlugin(SystemTtsPlugin.class)')) {
-  activity = activity.replace(/public class MainActivity extends BridgeActivity \\{/,
-    'public class MainActivity extends BridgeActivity {\\n    @Override\\n    public void onCreate(android.os.Bundle savedInstanceState) {\\n        registerPlugin(SystemTtsPlugin.class);\\n        super.onCreate(savedInstanceState);\\n    }');
+  activity = activity.replace(/public class MainActivity extends BridgeActivity \{/,
+    'public class MainActivity extends BridgeActivity {\n    @Override\n    public void onCreate(android.os.Bundle savedInstanceState) {\\n        registerPlugin(SystemTtsPlugin.class);\\n        super.onCreate(savedInstanceState);\n    }');
   if (!activity.includes('registerPlugin(SystemTtsPlugin.class)')) throw new Error('Could not register native SystemTts plugin in MainActivity');
   await writeFile(activityPath, activity);
 }

@@ -1,4 +1,5 @@
 import assert from 'node:assert/strict';
+import { readFileSync } from 'node:fs';
 import { synthesizeMerchantNarration } from '../src/tts/merchant-narration.js';
 
 const wav = new Blob([new Uint8Array(2048)], { type: 'audio/wav' });
@@ -64,5 +65,11 @@ await assert.rejects(() => synthesizeMerchantNarration({
   androidStatus: async () => ({ available: false, error: '未安装中文语音数据' }),
   androidSynthesize: async () => wav
 }), /未安装中文语音数据/);
+
+const mainSource = readFileSync(new URL('../src/main.js', import.meta.url), 'utf8');
+assert.match(mainSource, /synthesizeMerchantNarration/);
+assert.match(mainSource, /isAndroidSystemTtsAvailable/);
+assert.match(mainSource, /androidSynthesize:\s*synthesizeWithAndroidSystemTts/);
+assert.match(mainSource, /这不是云端 AI 音色/);
 
 console.log('SN Mandarin TTS fallback tests passed.');

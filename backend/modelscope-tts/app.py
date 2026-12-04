@@ -359,7 +359,37 @@ async def image_upscale(file: UploadFile = File(...), scale: str = Form("2")):
 
 @app.post("/v1/audio/transcriptions")
 async def audio_transcribe(file: UploadFile = File(...), language: str = "zh"):
-    return await proxy_upload("asr", file, {"language": language}, timeout=240.0)
+    allowed_audio_types = {
+        "audio/wav", "audio/x-wav", "audio/mpeg", "audio/mp3", "audio/mp4",
+        "audio/x-m4a", "audio/aac", "audio/ogg", "audio/webm", "audio/flac",
+        "application/octet-stream",
+    }
+    content_type = (file.content_type or "application/octet-stream").lower().split(";")[0]
+    suffix = Path(file.filename or "").suffix.lower()
+    allowed_suffixes = {".wav", ".mp3", ".m4a", ".aac", ".ogg", ".webm", ".flac"}
+    if content_type not in allowed_audio_types and suffix not in allowed_suffixes:
+        raise HTTPException(status_code=415, detail="语音识别仅支持 WAV、MP3、M4A、AAC、OGG、WebM 或 FLAC")
+    if language not in {"zh", "zh-CN", "auto", "en"}:
+        raise HTTPException(status_code=400, detail="语音识别语言参数不受支持")
+    raw = await file.read()
+    if not raw:
+        raise HTTPException(status_code=400, detail="上传音频为空")
+    if len(raw) > 25 * 1024 * 1024:
+        raise HTTPException(status_code=413, detail="音频文件超过25MB，请先压缩或截取")
+    await file.seek(0)
+    response = await proxy_upload("asr", file, {"language": language}, timeout=240.0)
+    if "json" not in (response.media_type or "").lower():
+        raise HTTPException(status_code=502, detail="语音识别供应商未返回JSON转写结果")
+    try:
+        result = json.loads(response.body)
+    except ValueError as exc:
+        raise HTTPException(status_code=502, detail="语音识别供应商返回的JSON无效") from exc
+    transcript = (result.get("text") or result.get("transcription") or
+                  (result.get("result") or {}).get("text") if isinstance(result, dict) else None)
+    if not isinstance(transcript, str) or not transcript.strip():
+        raise HTTPException(status_code=502, detail="语音识别供应商未返回有效转写文字")
+    return {"success": True, "text": transcript.strip(), "language": language,
+            "provider_response": result}
 
 
 @app.post("/v1/music/generate")

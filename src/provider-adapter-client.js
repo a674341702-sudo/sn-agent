@@ -37,9 +37,19 @@ export const invokeDirectorModel = (payload, options) => jsonPost('directorModel
 export const generateAiImage = (payload, options) => jsonPost('imageGeneration', payload, options);
 
 export async function transcribeMerchantAudio(file, options = {}) {
+  if (!(file instanceof Blob) || !file.size) throw new Error('请先选择有效的录音或音频文件');
+  if (file.size > 25 * 1024 * 1024) throw new Error('音频文件不能超过25MB，请先压缩或截取');
+  if (!/^audio\\//i.test(file.type) && !/\\.(wav|mp3|m4a|aac|ogg|webm|flac)$/i.test(file.name || '')) {
+    throw new Error('语音识别仅支持 WAV、MP3、M4A、AAC、OGG、WebM 或 FLAC 音频');
+  }
   const result = await filePost('asr', file, { language: options.language || 'zh' }, options);
   if (!result.contentType.includes('application/json')) throw new Error('语音识别接口未返回JSON转写结果');
-  return JSON.parse(await result.blob.text());
+  let payload;
+  try { payload = JSON.parse(await result.blob.text()); }
+  catch { throw new Error('语音识别接口返回的JSON无法解析'); }
+  const text = payload?.text || payload?.transcription || payload?.result?.text || payload?.data?.text;
+  if (typeof text !== 'string' || !text.trim()) throw new Error('语音识别没有返回有效文字，请检查音频内容或供应商格式');
+  return { ...payload, text: text.trim() };
 }
 
 export async function upscaleMerchantImage(file, options = {}) {

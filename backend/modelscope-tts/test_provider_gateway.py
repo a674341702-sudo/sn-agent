@@ -52,7 +52,7 @@ class ProviderGatewayTests(unittest.TestCase):
             "SN_DIRECTOR_MODEL": "director-model",
             "SN_DIRECTOR_PROVIDER": "openai-compatible"
         }, clear=True), patch("provider_gateway._chat_completion", new=AsyncMock(return_value={
-            "script": "欢迎到店", "storyboard": [{"asset_index": 0, "role": "门头"}]
+            "script": "欢迎到店", "storyboard": [{"asset_index": 0, "role": "门头", "caption": "门头"}]
         })):
             result = asyncio.run(proxy_director({"brief": {"shop": "测试门店"}, "assets": [{"name": "门头.jpg"}]}))
         self.assertTrue(result["success"])

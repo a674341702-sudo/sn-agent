@@ -81,7 +81,7 @@ export async function analyzeReferenceVideoCuts(file, {
   if (!(file instanceof Blob) || file.size < 1024 || file.size > MAX_REFERENCE_VIDEO_BYTES) {
     throw new Error("参考视频大小异常，需在1KB到100MB之间");
   }
-  const endpoint = getDedicatedAiServiceUrl("videoAnalysis", config) ||
+  const endpoint = getAiServiceUrl("videoAnalysis", config) ||
     (getAiServiceBaseUrl(config) ? getAiServiceBaseUrl(config) + "/v1/video/analyze" : "");
   if (!endpoint) return null;
   const form = new FormData();

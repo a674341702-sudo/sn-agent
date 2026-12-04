@@ -18,6 +18,7 @@ COPY provider_gateway.py .
 COPY test_provider_gateway.py .
 COPY test_provider_registry.py .
 COPY test_reference_analysis.py .
+COPY test_video_jobs.py .
 COPY merchant_pipeline.py .
 COPY start.sh .
 RUN chmod +x /app/start.sh

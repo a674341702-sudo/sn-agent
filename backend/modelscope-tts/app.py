@@ -289,7 +289,47 @@ async def analyze_reference_video_vision(keyframes: list[UploadFile] = File(...)
 
 @app.post("/v1/images/generate")
 async def image_generate(payload: dict):
-    return await proxy_json("image_generation", payload, timeout=240.0)
+    body = dict(payload or {})
+    prompt = str(body.get("prompt") or "").strip()
+    if len(prompt) < 4 or len(prompt) > 2000:
+        raise HTTPException(status_code=400, detail="图片生成提示词长度必须为4到2000个字符")
+    try:
+        count = int(body.get("n", 1))
+    except (TypeError, ValueError):
+        raise HTTPException(status_code=400, detail="图片生成数量只支持1到4张")
+    if not 1 <= count <= 4:
+        raise HTTPException(status_code=400, detail="图片生成数量只支持1到4张")
+    body["prompt"] = prompt
+    body["n"] = count
+    response = await proxy_json("image_generation", body, timeout=240.0)
+    if "json" not in (response.media_type or "").lower():
+        raise HTTPException(status_code=502, detail="图片生成服务未返回JSON图片结果")
+    try:
+        result = json.loads(response.body)
+    except ValueError as exc:
+        raise HTTPException(status_code=502, detail="图片生成服务返回的JSON无效") from exc
+    data = result.get("data") if isinstance(result, dict) else None
+    if not isinstance(data, list) or not data:
+        raise HTTPException(status_code=502, detail="图片生成服务没有返回图片数据")
+    for item in data:
+        if not isinstance(item, dict):
+            raise HTTPException(status_code=502, detail="图片生成结果结构无效")
+        encoded = item.get("b64_json") or item.get("b64")
+        url = item.get("url")
+        if encoded:
+            try:
+                raw = base64.b64decode(encoded, validate=True)
+            except Exception as exc:
+                raise HTTPException(status_code=502, detail="生成图片Base64数据无效") from exc
+            valid = (raw.startswith(b"\\xff\\xd8\\xff") or raw.startswith(b"\\x89PNG\\r\\n\\x1a\\n") or
+                     (len(raw) >= 12 and raw[:4] == b"RIFF" and raw[8:12] == b"WEBP"))
+            if not valid or len(raw) < 128 or len(raw) > 20 * 1024 * 1024:
+                raise HTTPException(status_code=502, detail="生成图片文件无效或大小异常")
+        elif isinstance(url, str) and url.startswith("https://"):
+            continue
+        else:
+            raise HTTPException(status_code=502, detail="图片生成结果必须包含有效图片数据或HTTPS图片地址")
+    return response
 
 
 @app.post("/v1/images/upscale")

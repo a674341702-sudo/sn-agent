@@ -113,7 +113,7 @@ def get_provider_registry(environ=None) -> Dict[str, Any]:
             "api_path_env": spec["api_path_env"],
             "protocol": spec["protocol"],
             "configured": configured,
-            "status": "configured_adapter_pending" if configured else "awaiting_credentials",
+            "status": "configured_adapter_ready_unverified" if configured else "awaiting_credentials",
             "required_environment": [
                 spec["provider_env"], spec["base_url_env"],
                 spec["api_key_env"], spec["model_env"],
@@ -137,10 +137,10 @@ def get_capabilities(environ=None, tts_ready=False) -> Dict[str, Any]:
         "success": True,
         "provider_registry_version": 1,
         "tts": bool(tts_ready),
-        "image_to_video": False,
+        "image_to_video": configured["image_to_video"]["configured"],
         "vision_analysis": configured["vision_analysis"]["configured"],
-        "image_to_video_engine": None,
-        "image_to_video_reason": "尚未接入可执行的视频生成适配器；已预留服务端供应商配置槽位",
+        "image_to_video_engine": configured["image_to_video"]["provider"] if configured["image_to_video"]["configured"] else None,
+        "image_to_video_reason": "已配置SN异步视频适配器；仍需用真实供应商任务完成端到端验收" if configured["image_to_video"]["configured"] else "尚未配置视频供应商",
         "reference_video_analysis": True,
         "reference_video_analysis_engine": "PySceneDetect",
         "configured_provider_slots": [

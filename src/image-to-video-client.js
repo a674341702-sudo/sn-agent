@@ -15,7 +15,9 @@ function isImageBlob(file) {
 export async function getImageToVideoCapabilities({
   fetchImpl = globalThis.fetch,
   config,
-  signal
+  signal,
+  pollIntervalMs = 4000,
+  maxWaitMs = 15 * 60 * 1000
 } = {}) {
   const endpoint = getAiServiceUrl('capabilities', config);
   if (!endpoint) return { configured: false, available: false, engine: null };
@@ -99,9 +101,41 @@ export async function generateImageToVideoClip({
     } catch {}
     throw new Error(detail || ('图片转视频失败（HTTP ' + response.status + '）'));
   }
-  const contentType = (response.headers?.get?.('content-type') || '').toLowerCase();
+  let videoResponse = response;
+  let contentType = (videoResponse.headers?.get?.('content-type') || '').toLowerCase();
+  if (contentType.includes('application/json')) {
+    let job;
+    try { job = await videoResponse.json(); } catch { throw new Error('图生视频任务响应不是有效JSON'); }
+    const jobId = String(job?.job_id || job?.id || '').trim();
+    if (!jobId || jobId.length > 160 || !/^[a-zA-Z0-9_.-]+$/.test(jobId)) {
+      throw new Error('图生视频服务未返回有效任务编号');
+    }
+    const startedAt = Date.now();
+    while (Date.now() - startedAt < maxWaitMs) {
+      if (signal?.aborted) throw new Error('图生视频任务已取消');
+      await new Promise(resolve => setTimeout(resolve, Math.max(1000, pollIntervalMs)));
+      const statusResponse = await fetchImpl(getAiServiceUrl('videoJob', config).replace('{job_id}', encodeURIComponent(jobId)), {
+        method: 'GET', headers: { Accept: 'application/json' }, signal, cache: 'no-store', credentials: 'omit'
+      });
+      if (!statusResponse.ok) throw new Error('查询图生视频任务失败（HTTP ' + statusResponse.status + '）');
+      const status = await statusResponse.json();
+      const state = String(status?.status || status?.state || '').toLowerCase();
+      if (['failed','error','cancelled','canceled'].includes(state)) {
+        throw new Error(status?.error || status?.message || '上游图生视频任务失败');
+      }
+      if (['completed','complete','succeeded','success','done'].includes(state)) {
+        videoResponse = await fetchImpl(getAiServiceUrl('videoResult', config).replace('{job_id}', encodeURIComponent(jobId)), {
+          method: 'GET', headers: { Accept: 'video/mp4' }, signal, cache: 'no-store', credentials: 'omit'
+        });
+        if (!videoResponse.ok) throw new Error('下载图生视频结果失败（HTTP ' + videoResponse.status + '）');
+        contentType = (videoResponse.headers?.get?.('content-type') || '').toLowerCase();
+        break;
+      }
+    }
+    if (Date.now() - startedAt >= maxWaitMs) throw new Error('图生视频任务等待超时，可稍后重新查询任务');
+  }
   if (!contentType.includes('video/mp4')) throw new Error('图片转视频服务没有返回 MP4 视频');
-  const blob = await response.blob();
+  const blob = await videoResponse.blob();
   if (!blob || blob.size < 1024 || blob.size > 250 * 1024 * 1024) {
     throw new Error('图片转视频返回文件大小异常，已停止导入');
   }

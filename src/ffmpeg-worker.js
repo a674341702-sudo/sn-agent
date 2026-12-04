@@ -21,6 +21,7 @@ import { validateMp4Output } from './mp4-output-validation.js';
 import { getDefaultExportFrameBudget } from './export-memory-budget.js';
 import { getAudioRenderMemoryEstimate } from './audio-render-memory.js';
 import { inspectAudioBufferSignal, normalizeAudioBufferPeak } from './audio-buffer-validation.js';
+import { hasActiveTimelineAudio } from './export-audio-requirement.js';
 
 let ffmpeg = null;
 let ffmpegLoaded = false;
@@ -642,6 +643,10 @@ export async function exportWithMediabunny(composition, canvasPreview, onProgres
     if (onProgress) onProgress(5, '正在整理配音和背景音乐');
     mixedAudio = await renderMixedAudio(composition, pct => { if (onProgress) onProgress(5 + Math.round(pct * 0.15), '正在整理配音和背景音乐'); }, abortSignal);
     checkAborted();
+    if (hasActiveTimelineAudio(composition) &&
+        (!mixedAudio || mixedAudio.length <= 0 || mixedAudio.duration <= 0.05)) {
+      throw new Error('时间线上存在配音或背景音乐，但没有生成有效混音数据，已切换兼容引擎重试。');
+    }
     offscreenCanvas = document.createElement('canvas');
     offscreenCanvas.width = width;
     offscreenCanvas.height = height;
@@ -871,6 +876,9 @@ export async function exportComposition(composition, canvasPreview, onProgress, 
 
     checkAborted();
     const hasAudio = Boolean(audioBuffer && audioBuffer.length > 0 && audioBuffer.duration > 0.05);
+    if (hasActiveTimelineAudio(composition) && !hasAudio) {
+      throw new Error('时间线上存在配音或背景音乐，但解码后没有有效混音数据，已停止导出，避免生成无声 MP4。请重新生成配音或重新添加音乐后重试。');
+    }
 
     // Encode mixed audio now, then release its large AudioBuffer before the
     // JPEG frame sequence accumulates in FFmpeg's virtual filesystem.

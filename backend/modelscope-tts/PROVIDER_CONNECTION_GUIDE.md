@@ -21,6 +21,7 @@ SN 的服务端统一网关已提供标准入口。后续接入 API 时，只需
 - SN_UPSCALE_API_PATH（默认 /v1/images/upscale）
 - SN_VIDEO_API_PATH（默认 /v1/video/generate）
 - SN_VIDEO_STATUS_PATH（默认 /v1/video/jobs/{job_id}）
+- SN_VIDEO_RESULT_PATH（默认 /v1/video/jobs/{job_id}/result）
 - SN_ASR_API_PATH（默认 /v1/audio/transcriptions）
 - SN_MUSIC_API_PATH（默认 /v1/music/generate）
 - SN_UPSCALE_API_PATH（默认 /v1/images/upscale）

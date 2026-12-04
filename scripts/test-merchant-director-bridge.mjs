@@ -90,7 +90,8 @@ assert.ok(sentBody.media.every(item => item.dataUrl.startsWith('data:image/jpeg;
 const applied = applyMerchantDirectorPlan({
   result: response,
   fallbackShotPlan: fallback,
-  assetCount: 5
+  assetCount: 5,
+  visualAnalysis: [{ asset_index: 0, scene: '门头', role: '视觉识别门头', confidence: 0.96 }]
 });
 assert.equal(applied.applied, true);
 assert.equal(applied.reordered, true);
@@ -104,6 +105,22 @@ assert.deepEqual(applied.orderedAssignments, [
 assert.equal(applied.shotPlan[1].duration_seconds, 6);
 assert.equal(applied.shotPlan[1].narration, '看看招牌产品。');
 assert.equal(applied.shotPlan[1].motion, 'cinematic_push_in');
+
+const visionFallback = applyMerchantDirectorPlan({
+  result: { configured: false, reason: 'director provider not configured' },
+  fallbackShotPlan: fallback,
+  assetCount: 5,
+  visualAnalysis: [
+    { asset_index: 0, scene: '门头', role: '视觉门头识别', subject: '门店招牌', confidence: 0.96, motion_hint: '从左向右' },
+    { asset_index: 1, scene: '店内环境', role: '视觉环境识别', subject: '大厅', confidence: 0.94 },
+    { asset_index: 2, scene: '商品', role: '视觉商品识别', subject: '招牌商品', confidence: 0.92 },
+    { asset_index: 3, scene: '细节特写', role: '视觉细节识别', subject: '材质细节', confidence: 0.91 },
+    { asset_index: 4, scene: '服务体验', role: '视觉服务识别', subject: '服务人员', confidence: 0.93 }
+  ]
+});
+assert.equal(visionFallback.applied, false, 'vision-only fallback must not be reported as a remote director result');
+assert.equal(visionFallback.shotPlan[0].role, '视觉门头识别', 'local director fallback must consume visual analysis');
+assert.equal(visionFallback.shotPlan[0].motion, 'reveal_left_to_right', 'vision motion hints must reach local fallback camera moves');
 
 delete globalThis.createImageBitmap;
 delete globalThis.document;

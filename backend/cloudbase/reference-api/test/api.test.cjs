@@ -158,6 +158,7 @@ test('POST /video/generate submits an async task through the isolated adapter', 
   process.env.DASHSCOPE_API_KEY = 'test-key-never-real';
   process.env.DASHSCOPE_VIDEO_ENDPOINT = 'https://ws-example.cn-beijing.maas.aliyuncs.com/api/v1/services/aigc/video-generation/video-synthesis';
   global.fetch = async (url, options) => {
+    if (String(url).includes('/auth/v1/user/me')) return { ok: true, status: 200, json: async () => ({ sub: 'test-video-user' }) };
     assert.equal(url, process.env.DASHSCOPE_VIDEO_ENDPOINT);
     assert.equal(options.headers['X-DashScope-Async'], 'enable');
     return { ok: true, status: 200, json: async () => ({ output: { task_id: 'route_task_1', task_status: 'PENDING' } }) };
@@ -166,6 +167,7 @@ test('POST /video/generate submits an async task through the isolated adapter', 
     const response = await main({
       httpMethod: 'POST',
       path: '/video/generate',
+      headers: { authorization: 'Bearer test-user-token' },
       body: {
         image_url: 'https://cdn.example.com/shop.jpg',
         prompt: '门店宣传镜头缓慢推进，主体保持稳定'
@@ -189,6 +191,7 @@ test('GET /video/status queries task state without starting another generation',
   process.env.DASHSCOPE_API_KEY = 'test-key-never-real';
   process.env.DASHSCOPE_VIDEO_ENDPOINT = 'https://ws-example.cn-beijing.maas.aliyuncs.com/api/v1/services/aigc/video-generation/video-synthesis';
   global.fetch = async (url, options) => {
+    if (String(url).includes('/auth/v1/user/me')) return { ok: true, status: 200, json: async () => ({ sub: 'test-video-user' }) };
     assert.equal(url, 'https://ws-example.cn-beijing.maas.aliyuncs.com/api/v1/tasks/route_task_1');
     assert.equal(options.method, 'GET');
     return { ok: true, status: 200, json: async () => ({ output: { task_status: 'RUNNING' } }) };
@@ -197,10 +200,38 @@ test('GET /video/status queries task state without starting another generation',
     const response = await main({
       httpMethod: 'GET',
       path: '/video/status',
+      headers: { authorization: 'Bearer test-user-token' },
       queryStringParameters: { task_id: 'route_task_1' }
     });
     assert.equal(response.statusCode, 200);
     assert.equal(bodyOf(response).task_status, 'RUNNING');
+  } finally {
+    global.fetch = previousFetch;
+    if (previousKey === undefined) delete process.env.DASHSCOPE_API_KEY;
+    else process.env.DASHSCOPE_API_KEY = previousKey;
+    if (previousEndpoint === undefined) delete process.env.DASHSCOPE_VIDEO_ENDPOINT;
+    else process.env.DASHSCOPE_VIDEO_ENDPOINT = previousEndpoint;
+  }
+});
+
+
+test('video generation rejects unauthenticated requests before provider submission', async () => {
+  const previousKey = process.env.DASHSCOPE_API_KEY;
+  const previousEndpoint = process.env.DASHSCOPE_VIDEO_ENDPOINT;
+  const previousFetch = global.fetch;
+  process.env.DASHSCOPE_API_KEY = 'test-key-never-real';
+  process.env.DASHSCOPE_VIDEO_ENDPOINT = 'https://ws-example.cn-beijing.maas.aliyuncs.com/api/v1/services/aigc/video-generation/video-synthesis';
+  let providerCalled = false;
+  global.fetch = async () => { providerCalled = true; throw new Error('should not be called'); };
+  try {
+    const response = await main({
+      httpMethod: 'POST',
+      path: '/video/generate',
+      body: { image_url: 'https://cdn.example.com/shop.jpg', prompt: '门店宣传镜头缓慢推进，主体保持稳定' }
+    });
+    assert.equal(response.statusCode, 401);
+    assert.equal(bodyOf(response).code, 'UNAUTHORIZED');
+    assert.equal(providerCalled, false);
   } finally {
     global.fetch = previousFetch;
     if (previousKey === undefined) delete process.env.DASHSCOPE_API_KEY;

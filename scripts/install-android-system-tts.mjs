@@ -1,9 +1,13 @@
 import { mkdir, readFile, writeFile } from 'node:fs/promises';
 import { dirname } from 'node:path';
 
-const root = new URL('../android/app/src/main/java/com/sn/aidirector/', import.meta.url);
+const capacitorConfig = JSON.parse(await readFile(new URL('../capacitor.config.json', import.meta.url), 'utf8'));
+const packageName = capacitorConfig.appId;
+if (!/^[A-Za-z_$][\\w$]*(\\.[A-Za-z_$][\\w$]*)+$/.test(packageName)) throw new Error('Invalid Android package name in capacitor.config.json: ' + packageName);
+const javaPackagePath = packageName.replaceAll('.', '/');
+const root = new URL(`../android/app/src/main/java/${javaPackagePath}/`, import.meta.url);
 await mkdir(root, { recursive: true });
-const plugin = `package com.sn.aidirector;
+const plugin = `package ${packageName};
 
 import android.speech.tts.TextToSpeech;
 import android.speech.tts.UtteranceProgressListener;
@@ -202,7 +206,7 @@ public class SystemTtsPlugin extends Plugin {
 }
 `;
 await writeFile(new URL('SystemTtsPlugin.java', root), plugin);
-const activityPath = new URL('../android/app/src/main/java/com/sn/aidirector/MainActivity.java', import.meta.url);
+const activityPath = new URL(`../android/app/src/main/java/${javaPackagePath}/MainActivity.java`, import.meta.url);
 let activity = await readFile(activityPath, 'utf8');
 if (!activity.includes('registerPlugin(SystemTtsPlugin.class)')) {
   activity = activity.replace(/public class MainActivity extends BridgeActivity \{/,

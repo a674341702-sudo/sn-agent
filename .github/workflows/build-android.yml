@@ -83,28 +83,28 @@ jobs:
         id: android-signing-cache
         uses: actions/cache@v4
         with:
-          path: ~/.android/debug.keystore
+          path: ~/.config/.android/debug.keystore
           key: sn-android-debug-signing-v1
       - name: Report stable signing key cache result
         run: |
           echo "Android signing key exact cache hit: ${{ steps.android-signing-cache.outputs.cache-hit }}"
-          test -s "$HOME/.android/debug.keystore" && sha256sum "$HOME/.android/debug.keystore"
+          test -s "$HOME/.config/.android/debug.keystore" && sha256sum "$HOME/.config/.android/debug.keystore"
       # A fresh runner has no debug keystore; create it after cache restore so
       # actions/cache can save it in its post-job phase for future builds.
       - name: Ensure stable Android debug signing key exists
         run: |
           set -euo pipefail
-          mkdir -p "$HOME/.android"
-          if [ ! -f "$HOME/.android/debug.keystore" ]; then
+          mkdir -p "$HOME/.config/.android"
+          if [ ! -f "$HOME/.config/.android/debug.keystore" ]; then
             keytool -genkeypair -v \
-              -keystore "$HOME/.android/debug.keystore" \
+              -keystore "$HOME/.config/.android/debug.keystore" \
               -storepass android -keypass android \
               -alias androiddebugkey -keyalg RSA -keysize 2048 \
               -validity 10000 \
               -dname "CN=Android Debug,O=Android,C=US"
           fi
-          test -s "$HOME/.android/debug.keystore"
-          sha256sum "$HOME/.android/debug.keystore"
+          test -s "$HOME/.config/.android/debug.keystore"
+          sha256sum "$HOME/.config/.android/debug.keystore"
       - name: Build debug APK
         working-directory: android
         run: |
@@ -115,7 +115,7 @@ jobs:
           set -euo pipefail
           echo "--- Gradle signing report ---"
           (cd android && ./gradlew :app:signingReport)
-          KEY_CERT="$(keytool -list -v -keystore "$HOME/.android/debug.keystore" -storepass android -alias androiddebugkey | awk -F': ' '/SHA256:/{print $2; exit}' | tr -d ':' | tr '[:upper:]' '[:lower:]')"
+          KEY_CERT="$(keytool -list -v -keystore "$HOME/.config/.android/debug.keystore" -storepass android -alias androiddebugkey | awk -F': ' '/SHA256:/{print $2; exit}' | tr -d ':' | tr '[:upper:]' '[:lower:]')"
           APK_CERT="$("$ANDROID_HOME/build-tools/35.0.0/apksigner" verify --print-certs android/app/build/outputs/apk/debug/app-debug.apk | awk -F': ' '/Signer #1 certificate SHA-256 digest:/{print $2; exit}' | tr -d ':' | tr '[:upper:]' '[:lower:]')"
           echo "Cached keystore certificate: $KEY_CERT"
           echo "Built APK certificate:       $APK_CERT"

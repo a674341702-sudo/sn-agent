@@ -84,11 +84,15 @@ jobs:
         uses: actions/cache@v4
         with:
           path: ~/.config/.android/debug.keystore
-          key: sn-android-debug-signing-v1
+          key: sn-android-debug-signing-v2
       - name: Report stable signing key cache result
         run: |
           echo "Android signing key exact cache hit: ${{ steps.android-signing-cache.outputs.cache-hit }}"
-          test -s "$HOME/.config/.android/debug.keystore" && sha256sum "$HOME/.config/.android/debug.keystore"
+          if [ -s "$HOME/.config/.android/debug.keystore" ]; then
+            sha256sum "$HOME/.config/.android/debug.keystore"
+          else
+            echo "No cached key at Gradle signing path; the next step will create it."
+          fi
       # A fresh runner has no debug keystore; create it after cache restore so
       # actions/cache can save it in its post-job phase for future builds.
       - name: Ensure stable Android debug signing key exists

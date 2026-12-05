@@ -61,6 +61,28 @@ jobs:
         run: node scripts/smoke-depth-model.mjs
       - name: Build web application
         run: BASE_PATH=./ npm run build
+      - name: Inject and verify CloudBase Publishable Key for Android
+        env:
+          CLOUDBASE_PUBLISHABLE_KEY: ${{ secrets.CLOUDBASE_PUBLISHABLE_KEY }}
+        run: |
+          set -euo pipefail
+          if [ -z "${CLOUDBASE_PUBLISHABLE_KEY:-}" ]; then
+            echo "ERROR: CLOUDBASE_PUBLISHABLE_KEY is required for Android CloudBase login, director requests, and PG storage."
+            exit 1
+          fi
+          node --input-type=module <<'NODE'
+          import fs from 'node:fs';
+          const path = 'dist/xiaozhi-config.js';
+          if (!fs.existsSync(path)) throw new Error('Built Android config file is missing: ' + path);
+          let source = fs.readFileSync(path, 'utf8');
+          const marker = "cloudBasePublishableKey: ''";
+          if (!source.includes(marker)) throw new Error('Expected empty CloudBase key marker was not found in built config');
+          source = source.replace(marker, 'cloudBasePublishableKey: ' + JSON.stringify(process.env.CLOUDBASE_PUBLISHABLE_KEY));
+          fs.writeFileSync(path, source);
+          const match = source.match(/cloudBasePublishableKey:\s*(['"])(.*?)\\1/);
+          if (!match || !match[2]) throw new Error('CloudBase Publishable Key injection verification failed');
+          console.log('Android CloudBase Publishable Key injected and verified (value withheld).');
+          NODE
       - name: Setup Java
         uses: actions/setup-java@v4
         with:

@@ -125,6 +125,50 @@ function queryValue(event, name) {
   catch { return ''; }
 }
 
+const videoGenerationWindows = new Map();
+
+async function verifyCloudBaseUser(event) {
+  const authorization = headerValue(event.headers, 'authorization');
+  const match = /^Bearer\\s+(.+)$/i.exec(authorization);
+  const token = String(match?.[1] || '').trim();
+  if (!token || token.length > 8192) return null;
+  const envId = String(process.env.CLOUDBASE_ENV_ID || 'soft-octopus-d2gtilapfb63a731c').trim();
+  if (!/^[a-z0-9-]{5,128}$/i.test(envId)) return null;
+  const controller = new AbortController();
+  const timer = setTimeout(() => controller.abort(), 6000);
+  try {
+    const response = await fetch('https://' + envId + '.api.tcloudbasegateway.com/auth/v1/user/me', {
+      method: 'GET',
+      headers: { authorization: 'Bearer ' + token, accept: 'application/json' },
+      signal: controller.signal
+    });
+    if (!response.ok) return null;
+    const profile = await response.json().catch(() => null);
+    const user = profile?.data && typeof profile.data === 'object' ? profile.data : profile;
+    const uid = String(user?.sub || user?.user_id || '').trim();
+    return uid ? { uid } : null;
+  } catch {
+    return null;
+  } finally {
+    clearTimeout(timer);
+  }
+}
+
+function allowVideoGeneration(uid) {
+  const now = Date.now();
+  const entry = videoGenerationWindows.get(uid) || [];
+  const recent = entry.filter(timestamp => now - timestamp < 60 * 60 * 1000);
+  if (recent.length >= 5) return false;
+  recent.push(now);
+  videoGenerationWindows.set(uid, recent);
+  if (videoGenerationWindows.size > 2000) {
+    for (const [key, timestamps] of videoGenerationWindows) {
+      if (!timestamps.some(timestamp => now - timestamp < 60 * 60 * 1000)) videoGenerationWindows.delete(key);
+    }
+  }
+  return true;
+}
+
 function safeProviderError(error) {
   const message = String(error?.message || '视频服务暂时不可用').slice(0, 400);
   return { success: false, code: 'VIDEO_PROVIDER_ERROR', message };
@@ -149,6 +193,8 @@ exports.main = async function main(event = {}) {
   }
 
   if (method === 'GET' && path.endsWith('/video/status')) {
+    const identity = await verifyCloudBaseUser(event);
+    if (!identity) return json(401, { success: false, code: 'UNAUTHORIZED', message: '请先登录后查询视频任务' }, origin);
     const taskId = queryValue(event, 'task_id');
     if (!taskId) return json(400, { success: false, code: 'MISSING_TASK_ID', message: '缺少 task_id' }, origin);
     try {
@@ -211,6 +257,11 @@ exports.main = async function main(event = {}) {
   }
 
   if (path.endsWith('/video/generate')) {
+    const identity = await verifyCloudBaseUser(event);
+    if (!identity) return json(401, { success: false, code: 'UNAUTHORIZED', message: '请先登录后生成视频' }, origin);
+    if (!allowVideoGeneration(identity.uid)) {
+      return json(429, { success: false, code: 'RATE_LIMITED', message: '视频生成次数过多，请稍后再试' }, origin);
+    }
     try {
       const result = await createHappyHorseTask({
         imageUrl: body.image_url,

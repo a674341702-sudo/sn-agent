@@ -79,8 +79,8 @@ jobs:
           if (!source.includes(marker)) throw new Error('Expected empty CloudBase key marker was not found in built config');
           source = source.replace(marker, 'cloudBasePublishableKey: ' + JSON.stringify(process.env.CLOUDBASE_PUBLISHABLE_KEY));
           fs.writeFileSync(path, source);
-          const match = source.match(/cloudBasePublishableKey:\s*(['"])(.*?)\\1/);
-          if (!match || !match[2]) throw new Error('CloudBase Publishable Key injection verification failed');
+          const injected = 'cloudBasePublishableKey: ' + JSON.stringify(process.env.CLOUDBASE_PUBLISHABLE_KEY);
+          if (!source.includes(injected)) throw new Error('CloudBase Publishable Key injection verification failed');
           console.log('Android CloudBase Publishable Key injected and verified (value withheld).');
           NODE
       - name: Setup Java

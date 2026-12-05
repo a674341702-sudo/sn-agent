@@ -129,7 +129,7 @@ const videoGenerationWindows = new Map();
 
 async function verifyCloudBaseUser(event) {
   const authorization = headerValue(event.headers, 'authorization');
-  const match = /^Bearer\\s+(.+)$/i.exec(authorization);
+  const match = /^Bearer\s+(.+)$/i.exec(authorization);
   const token = String(match?.[1] || '').trim();
   if (!token || token.length > 8192) return null;
   const envId = String(process.env.CLOUDBASE_ENV_ID || 'soft-octopus-d2gtilapfb63a731c').trim();
@@ -193,10 +193,10 @@ exports.main = async function main(event = {}) {
   }
 
   if (method === 'GET' && path.endsWith('/video/status')) {
-    const identity = await verifyCloudBaseUser(event);
-    if (!identity) return json(401, { success: false, code: 'UNAUTHORIZED', message: '请先登录后查询视频任务' }, origin);
     const taskId = queryValue(event, 'task_id');
     if (!taskId) return json(400, { success: false, code: 'MISSING_TASK_ID', message: '缺少 task_id' }, origin);
+    const identity = await verifyCloudBaseUser(event);
+    if (!identity) return json(401, { success: false, code: 'UNAUTHORIZED', message: '请先登录后查询视频任务' }, origin);
     try {
       const result = await getHappyHorseTask({ taskId });
       return json(200, result, origin);

@@ -60,6 +60,13 @@ jobs:
           NODE
           echo "Prepared HTTP function package; credentials and environment identifiers are not printed."
 
+      - name: Run reference API security regression tests
+        run: |
+          set -euo pipefail
+          node --check xiaozhi-source/backend/cloudbase/reference-api/index.js
+          node --check xiaozhi-source/backend/cloudbase/reference-api/happyhorse.js
+          node --test xiaozhi-source/backend/cloudbase/reference-api/test/*.test.*
+      
       - name: Install CloudBase CLI
         run: npm install --global @cloudbase/cli
 

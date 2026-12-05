@@ -1,6 +1,6 @@
 {
-  "appId": "com.sn.aidirector",
-  "appName": "SN智能体",
+  "appId": "com.sn.aidirector.v2",
+  "appName": "SN智能体测试版",
   "webDir": "dist",
   "server": {
     "androidScheme": "https"

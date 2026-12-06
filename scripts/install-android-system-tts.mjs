@@ -3,7 +3,7 @@ import { dirname } from 'node:path';
 
 const capacitorConfig = JSON.parse(await readFile(new URL('../capacitor.config.json', import.meta.url), 'utf8'));
 const packageName = capacitorConfig.appId;
-if (!/^[A-Za-z_$][A-Za-z0-9_$]*(\\.[A-Za-z_$][A-Za-z0-9_$]*)+$/.test(packageName)) throw new Error('Invalid Android package name in capacitor.config.json: ' + packageName);
+if (!/^[A-Za-z_$][A-Za-z0-9_$]*(\.[A-Za-z_$][A-Za-z0-9_$]*)+$/.test(packageName)) throw new Error('Invalid Android package name in capacitor.config.json: ' + packageName);
 const javaPackagePath = packageName.replaceAll('.', '/');
 const root = new URL(`../android/app/src/main/java/${javaPackagePath}/`, import.meta.url);
 await mkdir(root, { recursive: true });

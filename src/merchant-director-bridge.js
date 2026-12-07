@@ -20,10 +20,17 @@ function waitForGatewayRetry(response) {
   return new Promise(resolve => setTimeout(resolve, gatewayRetryDelay(response)));
 }
 
+function isDirectorImageFile(file) {
+  return Boolean(file && (
+    String(file.type || '').toLowerCase().startsWith('image/') ||
+    /\.(?:jpe?g|png|webp|gif|avif)$/i.test(String(file.name || ''))
+  ));
+}
+
 function imageFrame(file, maxDimension = 960) {
   return new Promise((resolve, reject) => {
-    if (!file || !String(file.type || '').startsWith('image/')) {
-      reject(new Error('云端导演目前只接收 JPG、PNG 或 WebP 图片'));
+    if (!isDirectorImageFile(file)) {
+      reject(new Error('云端导演目前只接收 JPG、PNG、WebP、GIF 或 AVIF 图片'));
       return;
     }
     const bitmapPromise = typeof createImageBitmap === 'function'
@@ -121,7 +128,7 @@ export async function requestMerchantDirectorPlan({
     assets: selected.map((file, assetIndex) => ({
       asset_index: assetIndex,
       name: String(file.name || '商家素材').slice(0, 80),
-      media_type: String(file.type || '').startsWith('image/') ? 'image' : 'video',
+      media_type: isDirectorImageFile(file) ? 'image' : 'video',
       size: Number(file.size) || 0
     })),
     visual_analysis: Array.isArray(visualAnalysis) ? visualAnalysis : [],

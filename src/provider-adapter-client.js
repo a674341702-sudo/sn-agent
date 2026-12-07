@@ -12,9 +12,9 @@ function endpoint(service, config) {
   return url;
 }
 
-async function jsonPost(service, payload, { signal, fetchImpl = globalThis.fetch, config, auth = false } = {}) {
+async function jsonPost(service, payload, { signal, fetchImpl = globalThis.fetch, config, auth = false, getAccessToken = getCloudBaseAccessToken } = {}) {
   const headers = { Accept: 'application/json', 'Content-Type': 'application/json' };
-  if (auth) headers.Authorization = 'Bearer ' + await getCloudBaseAccessToken();
+  if (auth) headers.Authorization = 'Bearer ' + await getAccessToken();
   const response = await fetchImpl(endpoint(service, config), {
     method: 'POST', headers,
     body: JSON.stringify(payload || {}), signal, cache: 'no-store', credentials: 'omit'

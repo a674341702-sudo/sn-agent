@@ -56,6 +56,8 @@ jobs:
           chmod +x backend/cloudbase-ai/scf_bootstrap
           node --check backend/cloudbase-ai/index.js
           node --check backend/cloudbase-ai/server.js
+          node --check backend/cloudbase-ai/tencent-media.js
+          node scripts/test-tencent-media-gateway.mjs
 
       - name: Inspect current CloudBase function and gateway route
         env:
@@ -91,7 +93,7 @@ jobs:
             functions: [{
               name: 'sn-agent-cloudbase-ai',
               type: 'HTTP',
-              timeout: 60,
+              timeout: 120,
               runtime: 'Nodejs20.19',
               public: true,
               gatewayPath: '/sn-agent-ai',
@@ -136,7 +138,7 @@ jobs:
             cat /tmp/sn-ai-health.json || true
             exit 1
           fi
-          node -e "const fs=require('fs');const data=JSON.parse(fs.readFileSync('/tmp/sn-ai-health.json','utf8'));const headers=fs.readFileSync('/tmp/sn-ai-headers','utf8').toLowerCase();if(data.status!=='ready'||data.service!=='sn-agent-cloudbase-ai')throw new Error('AI function health response mismatch');if(!headers.includes('access-control-allow-origin: https://a674341702-sudo.github.io'))throw new Error('AI function CORS header missing');console.log('CloudBase AI director health and GitHub Pages CORS passed.');"
+          node -e "const fs=require('fs');const data=JSON.parse(fs.readFileSync('/tmp/sn-ai-health.json','utf8'));const headers=fs.readFileSync('/tmp/sn-ai-headers','utf8').toLowerCase();if(data.status!=='ready'||data.service!=='sn-agent-cloudbase-ai'||data.modelConfigured!==true)throw new Error('AI function health or TokenHub key configuration mismatch');if(!headers.includes('access-control-allow-origin: https://a674341702-sudo.github.io'))throw new Error('AI function CORS header missing');console.log('CloudBase AI director health and GitHub Pages CORS passed.');"
           preflight_status="$(curl --silent --show-error -X OPTIONS \
             -H "Origin: https://a674341702-sudo.github.io" \
             -H "Access-Control-Request-Method: POST" \
@@ -163,3 +165,12 @@ jobs:
             exit 1
           fi
           node -e "const d=JSON.parse(require('fs').readFileSync('/tmp/sn-ai-auth-body','utf8'));if(d.error!=='unauthorized')throw new Error('Invalid token was not rejected by the AI director');console.log('CloudBase AI director rejected an invalid user token before model inference.');"
+          for route in providers capabilities voices; do
+            route_status="$(curl --silent --show-error --retry 2 --retry-delay 1 \
+              -H "Origin: https://a674341702-sudo.github.io" \
+              -o "/tmp/sn-ai-$route.json" -w '%{http_code}' \
+              "https://soft-octopus-d2gtilapfb63a731c-1544214278.ap-shanghai.app.tcloudbase.com/sn-agent-ai/v1/$route" || true)"
+            echo "CloudBase /v1/$route HTTP status: $route_status"
+            if [ "$route_status" != "200" ]; then cat "/tmp/sn-ai-$route.json" || true; exit 1; fi
+          done
+          node -e "for(const route of ['providers','capabilities','voices']){const d=JSON.parse(require('fs').readFileSync('/tmp/sn-ai-'+route+'.json','utf8'));if(d.success!==true)throw new Error('AI '+route+' response mismatch');if(route==='providers'&&(!d.providers?.director_llm?.enabled||!d.providers?.upscale?.enabled||!d.providers?.image_to_video?.enabled||!d.providers?.tts?.enabled))throw new Error('TokenHub director, image enhancement, Hunyuan video and Tenlai TTS must all be enabled');if(route==='capabilities'&&d.provider_slots?.image_to_video?.enabled!==true)throw new Error('Hunyuan video capability is not enabled');if(route==='voices'&&(!Array.isArray(d.voices)||d.voices.length!==6))throw new Error('Tencent Tenlai voice catalog mismatch');}console.log('Tencent TokenHub director, image enhancement, Hunyuan video and Tenlai TTS routes passed.');"

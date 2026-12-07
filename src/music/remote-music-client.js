@@ -1,4 +1,4 @@
-import { getAiServiceUrl } from '../ai-service-client.js';
+import { getDedicatedAiServiceUrl } from '../ai-service-client.js';
 
 const MAX_MUSIC_BYTES = 20 * 1024 * 1024;
 
@@ -10,7 +10,7 @@ export async function generateMerchantMusic({
   fetchImpl = globalThis.fetch,
   config
 } = {}) {
-  const endpoint = getAiServiceUrl('music', config);
+  const endpoint = getDedicatedAiServiceUrl('music', config);
   if (!endpoint) return null;
   const duration = Math.min(60, Math.max(5, Math.round(Number(durationSeconds) || 30)));
   const response = await fetchImpl(endpoint, {

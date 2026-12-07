@@ -47,64 +47,59 @@ await assert.rejects(() => generateImageToVideoClip({
   image: source, prompt: '镜头缓慢推进，保持门店主体稳定', config,
   capabilities: configuredButDisabled, enabled: true,
   fetchImpl: async () => { throw new Error('must not call'); }
-}), /没有报告可用的图生视频能力/);
+}), /尚未启用/);
 
 let request;
-await assert.rejects(() => generateImageToVideoClip({
-  image: source, prompt: '镜头缓慢推进，保持门店主体稳定', config,
-  capabilities: capability, enabled: false,
-  fetchImpl: async () => { throw new Error('must not call'); }
-}), /尚未由用户明确启用/);
+let resultRequest;
+const testVideoDataUrl = 'data:video/mp4;base64,' + Buffer.from(new Uint8Array(2048)).toString('base64');
+const getAccessToken = async () => 'test-cloudbase-session-token';
+const fetchVideoResult = async (url) => {
+  if (url === testVideoDataUrl) return { ok: true, blob: async () => new Blob([new Uint8Array(2048)], { type: 'video/mp4' }) };
+  throw new Error('unexpected data URL');
+};
 const video = await generateImageToVideoClip({
   image: source, prompt: '镜头缓慢推进，保持门店主体稳定', config,
-  capabilities: capability, enabled: true,
+  capabilities: capability, enabled: true, getAccessToken,
   fetchImpl: async (url, options) => {
     request = { url, options };
-    return {
-      ok: true, status: 200,
-      headers: { get: name => name === 'content-type' ? 'video/mp4' : null },
-      blob: async () => new Blob([new Uint8Array(2048)], { type: 'video/mp4' })
-    };
+    if (options.method === 'POST') return { ok: true, status: 202, json: async () => ({ success: true, job_id: 'job-123', status: 'pending' }) };
+    if (url.endsWith('/v1/video/jobs/job-123')) return { ok: true, status: 200, json: async () => ({ success: true, status: 'completed' }) };
+    if (url.endsWith('/v1/video/jobs/job-123/result')) { resultRequest = { url, options }; return { ok: true, status: 200, json: async () => ({ success: true, video_data_url: testVideoDataUrl }) }; }
+    return fetchVideoResult(url);
   }
 });
-assert.equal(request.url, 'https://sn.example.com/v1/video/generate');
-assert.equal(request.options.method, 'POST');
-assert.equal(request.options.credentials, 'omit');
-assert.equal(request.options.headers.Accept, 'application/json, video/mp4');
-assert.equal(request.options.body.get('prompt'), '镜头缓慢推进，保持门店主体稳定');
-assert.equal(request.options.body.get('orientation'), 'portrait');
+assert.equal(resultRequest.url, 'https://sn.example.com/v1/video/jobs/job-123/result');
+assert.equal(resultRequest.options.method, 'GET');
+assert.equal(resultRequest.options.credentials, 'omit');
+assert.equal(resultRequest.options.headers.Authorization, 'Bearer test-cloudbase-session-token');
 assert.equal(video.type, 'video/mp4');
 assert.equal(video.name, 'sn-ai-hero-shot.mp4');
-
 
 let asyncCalls = [];
 const asyncVideo = await generateImageToVideoClip({
   image: source, prompt: '镜头缓慢推进，保持门店主体稳定', config,
-  capabilities: capability, enabled: true, pollIntervalMs: 1000, maxWaitMs: 10000,
+  capabilities: capability, enabled: true, getAccessToken, pollIntervalMs: 1000, maxWaitMs: 10000,
   fetchImpl: async (url, options) => {
     asyncCalls.push({ url, method: options.method });
-    if (options.method === 'POST') {
-      return { ok: true, status: 200, headers: { get: () => 'application/json' }, json: async () => ({ job_id: 'job-123', status: 'queued' }) };
-    }
-    if (url.endsWith('/v1/video/jobs/job-123')) {
-      return { ok: true, status: 200, json: async () => ({ job_id: 'job-123', status: 'completed' }) };
-    }
-    return { ok: true, status: 200, headers: { get: () => 'video/mp4' }, blob: async () => new Blob([new Uint8Array(2048)], { type: 'video/mp4' }) };
+    if (options.method === 'POST') return { ok: true, status: 202, json: async () => ({ job_id: 'job-456', status: 'pending' }) };
+    if (url.endsWith('/v1/video/jobs/job-456')) return { ok: true, status: 200, json: async () => ({ status: 'completed' }) };
+    if (url.endsWith('/v1/video/jobs/job-456/result')) return { ok: true, status: 200, json: async () => ({ video_data_url: testVideoDataUrl }) };
+    return fetchVideoResult(url);
   }
 });
-assert.deepEqual(asyncCalls.map(call => call.method), ['POST', 'GET', 'GET']);
-assert.equal(asyncCalls[1].url, 'https://sn.example.com/v1/video/jobs/job-123');
-assert.equal(asyncCalls[2].url, 'https://sn.example.com/v1/video/jobs/job-123/result');
+assert.deepEqual(asyncCalls.slice(0, 3).map(call => call.method), ['POST', 'GET', 'GET']);
+assert.equal(asyncCalls[1].url, 'https://sn.example.com/v1/video/jobs/job-456');
+assert.equal(asyncCalls[2].url, 'https://sn.example.com/v1/video/jobs/job-456/result');
 assert.equal(asyncVideo.type, 'video/mp4');
 
 await assert.rejects(() => generateImageToVideoClip({
   image: source, prompt: '太短', config, capabilities: capability, enabled: true,
   fetchImpl: async () => { throw new Error('must not call'); }
-}), /8到2000/);
+}), /至少需要8个字符/);
 await assert.rejects(() => generateImageToVideoClip({
   image: source, prompt: '镜头缓慢推进，保持门店主体稳定', config,
   capabilities: unavailable, enabled: true, fetchImpl: async () => { throw new Error('must not call'); }
-}), /没有报告可用的图生视频能力/);
+}), /尚未启用/);
 
 
 import { readFileSync } from 'node:fs';

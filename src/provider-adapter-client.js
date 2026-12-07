@@ -1,4 +1,5 @@
 import { getAiServiceUrl } from './ai-service-client.js';
+import { getCloudBaseAccessToken } from './cloudbase-storage-client.js';
 
 async function parseError(response, fallback) {
   try { const data = await response.json(); return data?.detail || data?.message || data?.error || fallback; }
@@ -11,9 +12,11 @@ function endpoint(service, config) {
   return url;
 }
 
-async function jsonPost(service, payload, { signal, fetchImpl = globalThis.fetch, config } = {}) {
+async function jsonPost(service, payload, { signal, fetchImpl = globalThis.fetch, config, auth = false, getAccessToken = getCloudBaseAccessToken } = {}) {
+  const headers = { Accept: 'application/json', 'Content-Type': 'application/json' };
+  if (auth) headers.Authorization = 'Bearer ' + await getAccessToken();
   const response = await fetchImpl(endpoint(service, config), {
-    method: 'POST', headers: { Accept: 'application/json', 'Content-Type': 'application/json' },
+    method: 'POST', headers,
     body: JSON.stringify(payload || {}), signal, cache: 'no-store', credentials: 'omit'
   });
   if (!response.ok) throw new Error(await parseError(response, 'AI供应商请求失败（HTTP ' + response.status + '）'));
@@ -71,8 +74,46 @@ export async function transcribeMerchantAudio(file, options = {}) {
   return { ...payload, text: text.trim() };
 }
 
+async function readFileAsDataUrl(file) {
+  if (typeof FileReader === 'function') {
+    return new Promise((resolve, reject) => {
+      const reader = new FileReader();
+      reader.onerror = () => reject(new Error('读取待增强图片失败'));
+      reader.onload = () => typeof reader.result === 'string'
+        ? resolve(reader.result)
+        : reject(new Error('图片数据格式不正确'));
+      reader.readAsDataURL(file);
+    });
+  }
+  const bytes = new Uint8Array(await file.arrayBuffer());
+  let binary = '';
+  for (let offset = 0; offset < bytes.length; offset += 0x8000) {
+    binary += String.fromCharCode(...bytes.subarray(offset, offset + 0x8000));
+  }
+  if (typeof btoa !== 'function') throw new Error('当前设备不支持图片 Base64 编码');
+  return 'data:' + file.type + ';base64,' + btoa(binary);
+}
+
 export async function upscaleMerchantImage(file, options = {}) {
-  const result = await filePost('imageUpscale', file, { scale: options.scale || 2 }, options);
-  if (!result.contentType.startsWith('image/')) throw new Error('图片增强接口未返回图片文件');
-  return result.blob;
+  if (!(file instanceof Blob) || !file.size || file.size > 8 * 1024 * 1024) {
+    throw new Error('图片增强仅支持小于8MB的有效图片');
+  }
+  const dataUrl = await readFileAsDataUrl(file);
+  const result = await jsonPost('imageUpscale', {
+    image_data_url: dataUrl,
+    scale: options.scale || 2
+  }, { ...options, auth: true });
+  if (result?.success !== true || typeof result.data_url !== 'string' || !result.data_url.startsWith('data:image/')) {
+    throw new Error('腾讯云图片增强没有返回有效图片');
+  }
+  const response = await fetchImplDataUrl(result.data_url, options.fetchImpl || globalThis.fetch);
+  if (!response.ok) throw new Error('读取腾讯云增强图片失败');
+  const blob = await response.blob();
+  if (!blob.type.startsWith('image/') || !blob.size) throw new Error('腾讯云图片增强返回的图片文件无效');
+  return blob;
+}
+
+async function fetchImplDataUrl(dataUrl, fetchImpl) {
+  if (typeof fetchImpl !== 'function') throw new Error('当前环境不支持读取增强图片');
+  return fetchImpl(dataUrl);
 }

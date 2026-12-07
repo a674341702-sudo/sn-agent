@@ -23,27 +23,30 @@ assert.equal(disabled.status, 'skipped_provider_disabled');
 assert.equal(disabled.file, original);
 assert.equal(calls, 1);
 
-const enabledFetch = async (url, options) => {
+const enabledFetch = async (url, options = {}) => {
   calls += 1;
   if (url.endsWith('/v1/providers')) {
     assert.equal(options.method, 'GET');
     return { ok: true, status: 200, json: async () => ({ success: true, providers: { upscale: { configured: true, enabled: true } } }) };
   }
-  assert.equal(url, 'https://sn.example.com/v1/images/upscale');
-  assert.equal(options.method, 'POST');
-  assert.ok(options.body instanceof FormData);
-  assert.equal(options.body.get('scale'), '2');
-  return {
-    ok: true, status: 200,
-    headers: { get: () => 'image/png' },
-    blob: async () => new Blob([new Uint8Array([0x89, 0x50, 0x4e, 0x47])], { type: 'image/png' })
-  };
+  if (url.endsWith('/v1/images/upscale')) {
+    assert.equal(options.method, 'POST');
+    assert.equal(options.headers.Authorization, 'Bearer test-session');
+    const body = JSON.parse(options.body);
+    assert.match(body.image_data_url, /^data:image\/jpeg;base64,/);
+    assert.equal(body.scale, 2);
+    return { ok: true, status: 200, json: async () => ({ success: true, data_url: 'data:image/png;base64,aGVsbG8=' }) };
+  }
+  if (url === 'data:image/png;base64,aGVsbG8=') {
+    return { ok: true, status: 200, blob: async () => new Blob([new Uint8Array([0x89, 0x50, 0x4e, 0x47])], { type: 'image/png' }) };
+  }
+  throw new Error('unexpected image enhancement request: ' + url);
 };
-const enhanced = await enhanceMerchantHeroImage(original, { enabled: true, config, fetchImpl: enabledFetch });
+const enhanced = await enhanceMerchantHeroImage(original, { enabled: true, config, fetchImpl: enabledFetch, getAccessToken: async () => 'test-session' });
 assert.equal(enhanced.status, 'enhanced');
 assert.equal(enhanced.file.type, 'image/png');
 assert.equal(enhanced.file.name, '门店门头-增强.png');
-assert.equal(calls, 3);
+assert.equal(calls, 4);
 
 const mainSource = readFileSync(new URL('../src/main.js', import.meta.url), 'utf8');
 const htmlSource = readFileSync(new URL('../index.html', import.meta.url), 'utf8');

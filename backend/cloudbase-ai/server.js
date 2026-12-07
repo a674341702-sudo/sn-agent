@@ -25,6 +25,7 @@ const server = http.createServer((request, response) => {
     try {
       const event = {
         httpMethod: request.method,
+        path: request.url,
         headers: request.headers,
         body: Buffer.concat(chunks).toString("utf8")
       };

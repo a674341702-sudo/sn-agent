@@ -10,7 +10,7 @@ assert 'server.listen(9000, "0.0.0.0")' in server
 assert 'exec node server.js' in bootstrap
 for secret in ("TCB_ENV_ID", "TCB_SECRET_ID", "TCB_SECRET_KEY", "SN_AI_API_KEY"):
     assert "secrets." + secret in workflow, f"Missing GitHub Actions secret binding: {secret}"
-assert "timeout: 60" in workflow
+assert "timeout: 120" in workflow
 assert "SN_AI_BASE_URL" in workflow and "SN_AI_MODEL" in workflow
 assert "public: true" in workflow and "gatewayPath: '/sn-agent-ai'" in workflow, "HTTP gateway route must be public while the function enforces CloudBase user-session authentication"
 assert "CLOUDBASE_ENV_ID: process.env.TCB_ENV_ID" in workflow

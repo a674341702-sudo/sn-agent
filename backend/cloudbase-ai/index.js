@@ -1,3 +1,5 @@
+const { upscaleImageWithTokenHub, submitHunyuanImageToVideo, describeHunyuanImageToVideo, downloadHunyuanVideo, getTenlaiVoiceCatalog, synthesizeTenlaiTts } = require('./tencent-media');
+
 const allowedOrigins = new Set(
   String(process.env.CORS_ORIGINS || process.env.CORS_ORIGIN || "https://a674341702-sudo.github.io")
     .split(",").map(value => value.trim().replace(/\/$/, "")).filter(Boolean)
@@ -49,7 +51,7 @@ const json = (statusCode, body, origin) => {
     "Content-Type": "application/json; charset=utf-8",
     "Cache-Control": "no-store",
     "Vary": "Origin",
-    "Access-Control-Allow-Methods": "POST, OPTIONS",
+    "Access-Control-Allow-Methods": "GET, POST, OPTIONS",
     "Access-Control-Allow-Headers": "Content-Type, Authorization"
   };
   if (origin && allowedOrigins.has(origin)) headers["Access-Control-Allow-Origin"] = origin;
@@ -178,21 +180,175 @@ function normalizeShots(input, duration, mediaCount) {
   return shots;
 }
 
+function requestPath(event) {
+  const context = event.requestContext || {};
+  const http = context.http || {};
+  let raw = String(event.path || event.rawPath || http.path || context.path || '/').split('?')[0];
+  while (raw.length > 1 && raw.endsWith('/')) raw = raw.slice(0, -1);
+  return raw || '/';
+}
+
+function headerValue(headers, name) {
+  const target = name.toLowerCase();
+  const key = Object.keys(headers || {}).find(item => item.toLowerCase() === target);
+  return key ? String(headers[key] || '') : '';
+}
+
+async function authenticatedIdentity(event) {
+  const parts = headerValue(event.headers, 'authorization').trim().split(' ');
+  const token = parts.length >= 2 && parts[0].toLowerCase() === 'bearer' ? parts.slice(1).join(' ') : '';
+  return verifyCloudBaseAccessToken(token);
+}
+
+function providerConfiguration() {
+  const tokenHubKey = process.env.SN_DIRECTOR_API_KEY || process.env.SN_AI_API_KEY || process.env.TOKENHUB_API_KEY;
+  return {
+    director: Boolean(tokenHubKey),
+    upscale: Boolean(tokenHubKey),
+    imageToVideo: Boolean(tokenHubKey),
+    tts: Boolean(tokenHubKey)
+  };
+}
+
 exports.main = async (event = {}) => {
   const method = String(event.httpMethod || event.requestContext?.http?.method || event.method || "POST").toUpperCase();
+  const path = requestPath(event);
+
   const headers = event.headers || {};
   const originKey = Object.keys(headers).find(key => key.toLowerCase() === "origin");
   const origin = originKey ? String(headers[originKey]) : "";
   if (origin && !allowedOrigins.has(origin)) return json(403, { error: "origin_not_allowed" });
   if (method === "OPTIONS") return json(204, {}, origin);
-  if (method === "GET") return json(200, {
+
+  if (method === 'GET' && path.endsWith('/v1/voices')) {
+    return json(200, { success: true, voices: getTenlaiVoiceCatalog() }, origin);
+  }
+
+  if (method === 'POST' && path.endsWith('/v1/tts')) {
+    if (!origin || !allowedOrigins.has(origin)) return json(403, { error: 'origin_required' }, origin);
+    const body = readBody(event);
+    if (!body) return json(400, { error: 'invalid_json' }, origin);
+    const identity = await authenticatedIdentity(event);
+    if (!identity) return json(401, { error: 'unauthorized', message: 'CloudBase 登录态无效或已过期' }, origin);
+    const ip = headerValue(headers, 'x-forwarded-for') || headerValue(headers, 'x-real-ip') || 'unknown';
+    if (!allowRequest('ip:' + ip) || !allowRequest('user:' + identity.uid)) return json(429, { error: 'rate_limited' }, origin);
+    try {
+      const apiKey = process.env.SN_DIRECTOR_API_KEY || process.env.SN_AI_API_KEY || process.env.TOKENHUB_API_KEY;
+      const result = await synthesizeTenlaiTts({ text: body.text, voice: body.voice, apiKey });
+      return json(200, result, origin);
+    } catch (error) {
+      return json(502, { error: 'tts_generation_failed', message: String(error.message || error).slice(0, 220) }, origin);
+    }
+  }
+
+  if (method === "GET" && path.endsWith('/v1/providers')) {
+    const ready = providerConfiguration();
+    return json(200, {
+      success: true,
+      providers: {
+        director_llm: { configured: ready.director, enabled: ready.director, provider: '腾讯云 TokenHub', model: process.env.SN_DIRECTOR_MODEL || process.env.SN_AI_MODEL || 'hy4-flash' },
+        upscale: { configured: ready.upscale, enabled: ready.upscale, provider: '腾讯云 TokenHub', model: 'WAND-Enhance+' },
+        image_to_video: { configured: ready.imageToVideo, enabled: ready.imageToVideo, provider: '腾讯云 TokenHub', model: 'hy-video-v1.5' },
+        tts: { configured: ready.tts, enabled: ready.tts, provider: '腾讯云 TokenHub', model: 'tenlai-tts-v1.0' }
+      }
+    }, origin);
+  }
+
+  if (method === "GET" && path.endsWith('/v1/capabilities')) {
+    const ready = providerConfiguration();
+    return json(200, {
+      success: true,
+      image_to_video: ready.imageToVideo,
+      image_to_video_engine: ready.imageToVideo ? '腾讯云 TokenHub hy-video-v1.5' : null,
+      image_to_video_reason: ready.imageToVideo ? '' : '腾讯云 TokenHub API Key 尚未注入云函数',
+      provider_slots: {
+        image_to_video: {
+          configured: ready.imageToVideo,
+          enabled: ready.imageToVideo,
+          status: ready.imageToVideo ? 'ready' : 'not_configured',
+          provider: '腾讯云 TokenHub',
+          model: 'hy-video-v1.5'
+        }
+      }
+    }, origin);
+  }
+
+  if (method === "GET" && (path === '/' || path.endsWith('/health') || path.endsWith('/sn-agent-ai'))) return json(200, {
     success: true,
     service: "sn-agent-cloudbase-ai",
     status: "ready",
+    engine: '腾讯云 TokenHub Tenlai TTS',
     authentication: "cloudbase-user-session",
     modelConfigured: Boolean(process.env.SN_DIRECTOR_API_KEY || process.env.SN_AI_API_KEY || process.env.TOKENHUB_API_KEY)
   }, origin);
+
+  if (method === 'POST' && path.endsWith('/v1/images/upscale')) {
+    if (!origin || !allowedOrigins.has(origin)) return json(403, { error: 'origin_required' }, origin);
+    const body = readBody(event);
+    if (!body) return json(400, { error: 'invalid_json' }, origin);
+    const identity = await authenticatedIdentity(event);
+    if (!identity) return json(401, { error: 'unauthorized', message: 'CloudBase 登录态无效或已过期' }, origin);
+    const ip = headerValue(headers, 'x-forwarded-for') || headerValue(headers, 'x-real-ip') || 'unknown';
+    if (!allowRequest('ip:' + ip) || !allowRequest('user:' + identity.uid)) return json(429, { error: 'rate_limited' }, origin);
+    try {
+      const apiKey = process.env.SN_DIRECTOR_API_KEY || process.env.SN_AI_API_KEY || process.env.TOKENHUB_API_KEY;
+      const result = await upscaleImageWithTokenHub({
+        dataUrl: body.image_data_url || body.data_url,
+        apiKey,
+        scale: body.scale || 2
+      });
+      return json(200, { success: true, data_url: result.dataUrl, task_id: result.task_id }, origin);
+    } catch (error) {
+      return json(502, { error: 'image_upscale_failed', message: String(error.message || error).slice(0, 220) }, origin);
+    }
+  }
+
+  if (method === 'POST' && path.endsWith('/v1/video/generate')) {
+    if (!origin || !allowedOrigins.has(origin)) return json(403, { error: 'origin_required' }, origin);
+    const body = readBody(event);
+    if (!body) return json(400, { error: 'invalid_json' }, origin);
+    const identity = await authenticatedIdentity(event);
+    if (!identity) return json(401, { error: 'unauthorized', message: 'CloudBase 登录态无效或已过期' }, origin);
+    const ip = headerValue(headers, 'x-forwarded-for') || headerValue(headers, 'x-real-ip') || 'unknown';
+    if (!allowRequest('ip:' + ip) || !allowRequest('user:' + identity.uid)) return json(429, { error: 'rate_limited' }, origin);
+    try {
+      const apiKey = process.env.SN_DIRECTOR_API_KEY || process.env.SN_AI_API_KEY || process.env.TOKENHUB_API_KEY;
+      const result = await submitHunyuanImageToVideo({
+        dataUrl: body.image_data_url || body.data_url,
+        prompt: body.prompt,
+        apiKey
+      });
+      return json(202, result, origin);
+    } catch (error) {
+      return json(502, { error: 'image_to_video_submit_failed', message: String(error.message || error).slice(0, 220) }, origin);
+    }
+  }
+
+  const jobPrefix = '/v1/video/jobs/';
+  const jobPosition = path.lastIndexOf(jobPrefix);
+  const jobTail = jobPosition >= 0 ? path.slice(jobPosition + jobPrefix.length) : '';
+  const resultRequested = jobTail.endsWith('/result');
+  const jobId = resultRequested ? jobTail.slice(0, -7) : jobTail;
+  const validJobPath = /^[A-Za-z0-9_-]{6,100}$/.test(jobId);
+  if (method === 'GET' && jobPosition >= 0 && validJobPath) {
+    const identity = await authenticatedIdentity(event);
+    if (!identity) return json(401, { error: 'unauthorized', message: 'CloudBase 登录态无效或已过期' }, origin);
+    try {
+      if (resultRequested) {
+        const apiKey = process.env.SN_DIRECTOR_API_KEY || process.env.SN_AI_API_KEY || process.env.TOKENHUB_API_KEY;
+        const result = await downloadHunyuanVideo({ jobId, apiKey });
+        return json(200, { success: true, video_data_url: result.video_data_url, size: result.size }, origin);
+      }
+      const apiKey = process.env.SN_DIRECTOR_API_KEY || process.env.SN_AI_API_KEY || process.env.TOKENHUB_API_KEY;
+      const result = await describeHunyuanImageToVideo({ jobId, apiKey });
+      return json(200, result, origin);
+    } catch (error) {
+      return json(502, { error: 'image_to_video_query_failed', message: String(error.message || error).slice(0, 220) }, origin);
+    }
+  }
+
   if (method !== "POST") return json(405, { error: "method_not_allowed" }, origin);
+  if (!(path === "/" || path.endsWith("/sn-agent-ai") || path.endsWith("/v1/director/generate")) ) return json(404, { error: "route_not_found" }, origin);
   if (!origin || !allowedOrigins.has(origin)) return json(403, { error: "origin_required", message: "请从 SN 官方页面发起请求" }, origin);
   const body = readBody(event);
   if (!body) return json(400, { error: "invalid_json", message: "请求内容不是有效 JSON" }, origin);

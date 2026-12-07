@@ -9,6 +9,9 @@ assert.match(source, /SN_DIRECTOR_MODEL \|\| process\.env\.SN_AI_MODEL \|\| proc
 assert.match(source, /SN_DIRECTOR_PROVIDER \|\| process\.env\.SN_AI_PROVIDER/);
 assert.match(source, /creativeDirection \? creativeDirection \+ "\\n"/);
 assert.match(source, /modelConfigured: Boolean\(process\.env\.SN_DIRECTOR_API_KEY/);
+assert.match(source, /synthesizeTenlaiTts/);
+assert.match(source, /getTenlaiVoiceCatalog/);
+assert.match(source, /path\.endsWith\('\/v1\/tts'\)/);
 console.log('CloudBase director shared provider configuration tests passed.');
 
 assert.ok(workflow.includes("SN_DIRECTOR_API_KEY: ${{ secrets.SN_DIRECTOR_API_KEY }}"));

@@ -63,7 +63,8 @@ for path, tokens in checks.items():
 
 config = Path("public/xiaozhi-config.js").read_text(encoding="utf-8")
 assert "aiEndpoint" in config and "ttsEndpoint" in config and "cloudBasePublishableKey" in config, "runtime TTS and CloudBase config must exist"
-assert "a674341702-xiaozhi-tts.ms.show" in config, "legacy Chinese voice service endpoint must be preserved"
+assert "soft-octopus-d2gtilapfb63a731c-1544214278.ap-shanghai.app.tcloudbase.com/sn-agent-ai" in config, "Tencent CloudBase gateway must serve the director and Mandarin TTS endpoints"
+assert ".ms.show" not in config, "legacy external speech provider must not remain in runtime configuration"
 assert "/sn-agent/" in Path("vite.config.js").read_text(encoding="utf-8"), "GitHub Pages base path must match SN repository"
 assert "CLOUDBASE_PUBLISHABLE_KEY" in Path(".github/workflows/pages.yml").read_text(encoding="utf-8"), "optional CloudBase publishable key injection must remain"
 

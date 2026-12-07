@@ -11,7 +11,8 @@ export async function enhanceMerchantHeroImage(file, {
   enabled = false,
   signal,
   fetchImpl = globalThis.fetch,
-  config
+  config,
+  getAccessToken
 } = {}) {
   if (enabled !== true) return { status: 'skipped_opt_out', file };
   if (!file || !SUPPORTED_IMAGE_TYPES.has(String(file.type || '').toLowerCase()) || !file.size) {
@@ -28,7 +29,7 @@ export async function enhanceMerchantHeroImage(file, {
         : '图片增强供应商尚未配置'
     };
   }
-  const blob = await upscaleMerchantImage(file, { fetchImpl, config, signal, scale: 2 });
+  const blob = await upscaleMerchantImage(file, { fetchImpl, config, signal, scale: 2, getAccessToken });
   const type = String(blob?.type || '').toLowerCase().split(';')[0];
   if (!SUPPORTED_IMAGE_TYPES.has(type) || !blob.size) {
     throw new Error('图片增强服务返回的文件格式无效');

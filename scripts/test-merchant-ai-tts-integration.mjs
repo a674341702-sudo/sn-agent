@@ -71,7 +71,9 @@ assert.match(client, /hasId3Header/);
 assert.match(client, /MAX_TTS_AUDIO_BYTES/);
 assert.ok(indexHtml.indexOf('xiaozhi-config.js') < indexHtml.indexOf('./src/main.js'),
   'central endpoint configuration must load before app initialization');
-assert.match(config, /ttsEndpoint: 'https:\/\/a674341702-xiaozhi-tts\.ms\.show'/);
+assert.match(config, /ttsEndpoint: 'https:\/\/soft-octopus-d2gtilapfb63a731c-1544214278\.ap-shanghai\.app\.tcloudbase\.com\/sn-agent-ai'/);
+assert.match(client, /腾讯云 TokenHub Tenlai TTS/);
+assert.match(client, /getCloudBaseAccessToken/);
 assert.match(music, /schedulePad/);
 assert.match(music, /scheduleBass/);
 assert.doesNotMatch(music, /schedulePluck/, 'default merchant music must not schedule short electronic pluck tones');

@@ -1,4 +1,5 @@
 import { getAiServiceBaseUrl } from '../ai-service-client.js';
+import { getCloudBaseAccessToken } from '../cloudbase-storage-client.js';
 import { getAndroidSystemTtsStatus, isAndroidSystemTtsAvailable, synthesizeWithAndroidSystemTts } from './android-system-tts.js';
 
 const MAX_TTS_AUDIO_BYTES = 40 * 1024 * 1024;
@@ -100,7 +101,7 @@ export async function checkRemoteTtsHealth({ signal } = {}) {
     return response.json();
   });
   const ready = payload.ready === true || payload.status === 'ready' || payload.status === 'ok';
-  return { configured: true, ready, engine: payload.engine || 'ModelScope xiaozhi-tts', error: payload.error || '' };
+  return { configured: true, ready, engine: payload.engine || '腾讯云 TokenHub Tenlai TTS', error: payload.error || '' };
 }
 
 
@@ -148,7 +149,63 @@ export async function inspectDecodedTtsAudio(blob, AudioContextClass = globalThi
   }
 }
 
-export async function synthesizeMerchantVoice({ text, voice = 'xiaozhi_zh_f_warm', signal } = {}) {
+async function mergeTenlaiAudioChunks(audioDataUrls) {
+  if (!Array.isArray(audioDataUrls) || !audioDataUrls.length || audioDataUrls.length > 8) {
+    throw new Error('腾讯云配音没有返回有效音频片段');
+  }
+  const chunks = [];
+  for (const url of audioDataUrls) {
+    if (typeof url !== 'string' || !url.startsWith('data:audio/')) {
+      throw new Error('腾讯云配音音频片段地址无效');
+    }
+    const response = await fetch(url, { method: 'GET', credentials: 'omit' });
+    if (!response.ok) throw new Error('读取腾讯云配音片段失败');
+    const blob = await response.blob();
+    if (!blob.size || blob.size > 8 * 1024 * 1024) throw new Error('腾讯云配音片段大小异常');
+    chunks.push(blob);
+  }
+  if (chunks.length === 1) return chunks[0].type ? chunks[0] : new Blob(chunks, { type: 'audio/mpeg' });
+
+  const AudioContextClass = globalThis.AudioContext || globalThis.webkitAudioContext;
+  if (typeof AudioContextClass !== 'function') return new Blob(chunks, { type: 'audio/mpeg' });
+  const context = new AudioContextClass();
+  try {
+    const decoded = [];
+    for (const chunk of chunks) decoded.push(await context.decodeAudioData(await chunk.arrayBuffer()));
+    const sampleRate = Number(decoded[0]?.sampleRate) || 24000;
+    const totalFrames = decoded.reduce((sum, item) => sum + Number(item.length || 0), 0);
+    if (!totalFrames || totalFrames > sampleRate * 120) throw new Error('配音合成总时长异常');
+    const samples = new Float32Array(totalFrames);
+    let offset = 0;
+    for (const item of decoded) {
+      const frames = Number(item.length || 0);
+      const channels = Math.max(1, Number(item.numberOfChannels) || 1);
+      for (let frame = 0; frame < frames; frame++) {
+        let value = 0;
+        for (let channel = 0; channel < channels; channel++) value += item.getChannelData(channel)[frame] || 0;
+        samples[offset + frame] = value / channels;
+      }
+      offset += frames;
+    }
+    const wav = new ArrayBuffer(44 + samples.length * 2);
+    const view = new DataView(wav);
+    const write = (offset, value) => view.setUint32(offset, value, true);
+    write(0, 0x46464952); write(4, 36 + samples.length * 2); write(8, 0x45564157);
+    write(12, 0x20746d66); write(16, 16); view.setUint16(20, 1, true);
+    view.setUint16(22, 1, true); write(24, sampleRate); write(28, sampleRate * 2);
+    view.setUint16(32, 2, true); view.setUint16(34, 16, true);
+    write(36, 0x61746164); write(40, samples.length * 2);
+    for (let index = 0; index < samples.length; index++) {
+      const sample = Math.max(-1, Math.min(1, samples[index]));
+      view.setInt16(44 + index * 2, sample < 0 ? sample * 32768 : sample * 32767, true);
+    }
+    return new Blob([wav], { type: 'audio/wav' });
+  } finally {
+    try { await context.close(); } catch (_) {}
+  }
+}
+
+export async function synthesizeMerchantVoice({ text, voice = 'xiaozhi_zh_f_warm', signal, getAccessToken = getCloudBaseAccessToken } = {}) {
   const endpoint = getRemoteTtsEndpoint();
   if (!endpoint) {
     if (!isAndroidSystemTtsAvailable()) throw new Error('统一中文配音服务尚未配置');
@@ -161,18 +218,30 @@ export async function synthesizeMerchantVoice({ text, voice = 'xiaozhi_zh_f_warm
   if (narration.length > 600) throw new Error('配音文案超过600字，请先精简');
   if (!remoteChineseVoiceIds.has(voice)) throw new Error('所选音色不在服务端已验证的中文音色目录中，请刷新音色列表');
 
+  const accessToken = await getAccessToken();
   const { blob, isWav } = await fetchWithTimeout(endpoint + '/v1/tts', {
     method: 'POST',
-    headers: { 'Content-Type': 'application/json', 'Accept': 'audio/wav, audio/mpeg' },
+    headers: {
+      'Content-Type': 'application/json',
+      'Accept': 'application/json, audio/wav, audio/mpeg',
+      Authorization: 'Bearer ' + accessToken
+    },
     body: JSON.stringify({ text: narration, voice, rate: '+0%', pitch: '+0Hz' }),
     signal,
-    cache: 'no-store'
+    cache: 'no-store',
+    credentials: 'omit'
   }, 240000, '中文人声生成或音频下载超过240秒，已停止本次请求；请稍后重试', async response => {
     if (!response.ok) {
       const detail = await readError(response);
       throw new Error(detail || ('AI 配音服务返回错误（HTTP ' + response.status + '）'));
     }
     const contentType = (response.headers.get('content-type') || '').toLowerCase();
+    if (contentType.includes('application/json')) {
+      const payload = await response.json();
+      const audioDataUrls = payload.audio_data_urls || (payload.audio_data_url ? [payload.audio_data_url] : []);
+      const merged = await mergeTenlaiAudioChunks(audioDataUrls);
+      return { blob: merged, isWav: merged.type.includes('wav') };
+    }
     const isMp3 = contentType.includes('audio/mpeg') || contentType.includes('audio/mp3');
     const isWav = contentType.includes('audio/wav') || contentType.includes('audio/x-wav');
     if (!isMp3 && !isWav) throw new Error('AI 配音服务没有返回受支持的 MP3/WAV 音频');

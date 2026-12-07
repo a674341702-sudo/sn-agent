@@ -98,6 +98,7 @@ export async function generateImageToVideoClip({
     throw new Error('腾讯云混元图生视频能力尚未启用');
   }
   if (!isImageBlob(image)) throw new Error('图片转视频只支持 JPG、PNG 或 WebP 图片');
+  if (!['image/jpeg', 'image/png'].includes(String(image.type || '').toLowerCase())) throw new Error('腾讯混元 hy-video-v1.5 图生视频目前只接受 JPG 或 PNG，已保留本地运镜方案');
   if (image.size <= 0 || image.size > MAX_IMAGE_BYTES) throw new Error('腾讯混元图生视频输入图片不能超过8MB');
   const cleanPrompt = String(prompt || '').trim();
   if (cleanPrompt.length < 8) throw new Error('动态镜头提示词至少需要8个字符');

@@ -167,7 +167,7 @@ export async function generateImageToVideoClip({
       !result.video_data_url.startsWith('data:video/mp4;base64,')) {
     throw new Error(result?.message || result?.error || ('下载腾讯混元视频结果失败（HTTP ' + resultResponse.status + '）'));
   }
-  const decoded = await fetchImpl(result.video_data_url);
+  const decoded = await fetchImpl(result.video_data_url, { method: 'GET', credentials: 'omit' });
   if (!decoded.ok) throw new Error('腾讯混元视频数据解码失败');
   const blob = await decoded.blob();
   if (!blob || blob.size < 1024 || blob.size > 12 * 1024 * 1024) {

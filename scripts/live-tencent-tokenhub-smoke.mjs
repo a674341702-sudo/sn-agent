@@ -1,8 +1,11 @@
 import assert from 'node:assert/strict';
 import zlib from 'node:zlib';
+import { upscaleImageWithTencentTiia } from '../backend/cloudbase-ai/tencent-media.js';
 
 const BASE = 'https://tokenhub.tencentmaas.com/v1';
 const API_KEY = String(process.env.SN_DIRECTOR_API_KEY || process.env.SN_AI_API_KEY || process.env.TOKENHUB_API_KEY || '').trim();
+const TENCENT_SECRET_ID = String(process.env.TCB_SECRET_ID || process.env.TENCENTCLOUD_SECRET_ID || '').trim();
+const TENCENT_SECRET_KEY = String(process.env.TCB_SECRET_KEY || process.env.TENCENTCLOUD_SECRET_KEY || '').trim();
 if (!API_KEY) throw new Error('Live smoke test requires SN_DIRECTOR_API_KEY or SN_AI_API_KEY');
 
 function crc32(buffer) {
@@ -103,23 +106,19 @@ assert.ok((typeof directorText === 'string' && directorText.length > 20) ||
 'Hy4-Flash returned no useful multimodal director content');
 console.log('PASS Hy4-Flash multimodal director');
 
-// 2. WAND-Enhance+ image super-resolution.
-const upscale = await tokenHubJson('/wand/tool/image-super-resolution', {
-  method: 'POST',
-  timeoutMs: 30000,
-  body: { image_url: imageDataUrl, mode: 'percent', percent: 2 }
+// 2. Tencent Cloud TIIA EnhanceImage.
+assert.ok(TENCENT_SECRET_ID && TENCENT_SECRET_KEY, 'Live TIIA smoke test requires Tencent Cloud SecretId and SecretKey');
+const enhanced = await upscaleImageWithTencentTiia({
+  dataUrl: imageDataUrl,
+  env: {
+    TENCENTCLOUD_SECRET_ID: TENCENT_SECRET_ID,
+    TENCENTCLOUD_SECRET_KEY: TENCENT_SECRET_KEY,
+    TENCENTCLOUD_REGION: 'ap-shanghai'
+  }
 });
-assert.ok(upscale.task_id, 'WAND-Enhance+ did not return task_id');
-let enhancedUrl = '';
-for (let attempt = 0; attempt < 30; attempt++) {
-  await delay(2500);
-  const status = await tokenHubJson('/wand/tool/image-super-resolution/tasks/' + encodeURIComponent(upscale.task_id), { timeoutMs: 20000 });
-  if (status.status === 'failed') throw new Error('WAND-Enhance+ task failed: ' + JSON.stringify(status.error || {}));
-  if (status.status === 'completed') { enhancedUrl = status.output?.file_url || ''; break; }
-}
-assert.ok(enhancedUrl, 'WAND-Enhance+ task did not complete within 75 seconds');
-const enhanced = await download(enhancedUrl, 'image/', 12 * 1024 * 1024);
-console.log('PASS WAND-Enhance+ image result (' + enhanced.buffer.length + ' bytes)');
+const enhancedBuffer = Buffer.from(enhanced.dataUrl.split(',')[1], 'base64');
+assert.ok(enhancedBuffer.length > 1024, 'TIIA EnhanceImage result is unexpectedly small');
+console.log('PASS Tencent TIIA EnhanceImage (' + enhancedBuffer.length + ' bytes)');
 
 // 3. Hunyuan Video hy-video-v1.5 image-to-video.
 const videoTask = await tokenHubJson('/wand/hunyuan-video/generation', {

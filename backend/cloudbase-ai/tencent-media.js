@@ -2,8 +2,7 @@
 
 const crypto = require('node:crypto');
 const TOKENHUB_BASE = 'https://tokenhub.tencentmaas.com/v1';
-const MAX_IMAGE_BYTES = 8 * 1024 * 1024;
-const MAX_VIDEO_BYTES = 12 * 1024 * 1024;
+const MAX_IMAGE_BYTES = 4 * 1024 * 1024;
 
 function tokenHubKey(env = process.env) {
   return String(env.SN_DIRECTOR_API_KEY || env.SN_AI_API_KEY || env.TOKENHUB_API_KEY || '').trim();
@@ -128,7 +127,7 @@ async function synthesizeTenlaiTts({ text, voice = 'xiaozhi_zh_f_warm', apiKey, 
         model: 'tenlai-tts-v1.0',
         text: chunk,
         voice_setting: { voice_id: selected.voice_id, speed: 1, volume: 0 },
-        audio_setting: { sample_rate: 24000 },
+        audio_setting: { sample_rate: 16000 },
         output_format: 'mp3'
       }
     });
@@ -224,7 +223,7 @@ async function upscaleImageWithTencentTiia({ dataUrl, env = process.env, fetchIm
 }
 
 async function submitHunyuanImageToVideo({ dataUrl, prompt, apiKey, fetchImpl = globalThis.fetch } = {}) {
-  const image = imageDataUrl(dataUrl, 10 * 1024 * 1024);
+  const image = imageDataUrl(dataUrl, 4 * 1024 * 1024);
   if (!['image/jpeg', 'image/png'].includes(image.mime)) {
     throw new Error('腾讯混元 hy-video-v1.5 图生视频目前仅接受 JPG 或 PNG 图片');
   }
@@ -274,13 +273,9 @@ async function describeHunyuanImageToVideo({ jobId, apiKey, fetchImpl = globalTh
 async function downloadHunyuanVideo({ jobId, apiKey, fetchImpl = globalThis.fetch } = {}) {
   const status = await describeHunyuanImageToVideo({ jobId, apiKey, fetchImpl });
   if (status.status !== 'completed' || !status.video_url) throw new Error(status.error || '腾讯混元视频尚未生成完成');
-  const response = await fetchImpl(status.video_url, { method: 'GET', redirect: 'follow', signal: AbortSignal.timeout(30000) });
-  if (!response.ok) throw new Error('下载腾讯混元视频失败（HTTP ' + response.status + '）');
-  const mime = String(response.headers.get('content-type') || '').toLowerCase();
-  if (!mime.includes('video/mp4')) throw new Error('腾讯混元结果不是 MP4 视频');
-  const buffer = await readLimited(response, MAX_VIDEO_BYTES, '动态镜头视频');
-  if (buffer.length < 1024) throw new Error('腾讯混元返回的视频文件无效');
-  return { video_data_url: 'data:video/mp4;base64,' + buffer.toString('base64'), size: buffer.length };
+  // Return the short-lived signed Tencent COS URL instead of embedding MP4
+  // Base64 in CloudBase's 6 MB-limited HTTP response.
+  return { video_url: status.video_url };
 }
 
 module.exports = {

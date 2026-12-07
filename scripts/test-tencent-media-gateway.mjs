@@ -1,7 +1,7 @@
 import assert from 'node:assert/strict';
 import {
   imageDataUrl,
-  upscaleImageWithTokenHub,
+  upscaleImageWithTencentTiia,
   submitHunyuanImageToVideo,
   describeHunyuanImageToVideo,
   downloadHunyuanVideo,
@@ -14,39 +14,32 @@ const image = 'data:image/jpeg;base64,' + Buffer.from('fake-jpeg').toString('bas
 assert.equal(imageDataUrl(image).mime, 'image/jpeg');
 assert.throws(() => imageDataUrl('https://example.com/image.jpg'), /Base64/);
 
-let upscaleCalls = 0;
-const enhanced = await upscaleImageWithTokenHub({
+const tiiaEnv = {
+  TENCENTCLOUD_SECRET_ID: 'test-tencent-secret-id',
+  TENCENTCLOUD_SECRET_KEY: 'test-tencent-secret-key',
+  TENCENTCLOUD_REGION: 'ap-shanghai'
+};
+let tiiaAction = '';
+const enhanced = await upscaleImageWithTencentTiia({
   dataUrl: image,
-  apiKey: 'test-tokenhub-key',
+  env: tiiaEnv,
   fetchImpl: async (url, options) => {
-    upscaleCalls++;
-    if (url.endsWith('/wand/tool/image-super-resolution')) {
-      assert.equal(options.method, 'POST');
-      assert.equal(options.headers.Authorization, 'Bearer test-tokenhub-key');
-      const body = JSON.parse(options.body);
-      assert.equal(body.mode, 'percent');
-      assert.equal(body.percent, 2);
-      assert.match(body.image_url, /^data:image\/jpeg;base64,/);
-      return new Response(JSON.stringify({ task_id: 'task_123456', status: 'queued' }), { status: 200 });
-    }
-    if (url.endsWith('/tasks/task_123456')) {
-      return new Response(JSON.stringify({
-        task_id: 'task_123456',
-        status: 'completed',
-        output: { file_url: 'https://bucket.cos.ap-shanghai.myqcloud.com/enhanced.png' }
-      }), { status: 200 });
-    }
-    if (url.startsWith('https://bucket.cos.ap-shanghai.myqcloud.com/')) {
-      return new Response(Buffer.from([0x89, 0x50, 0x4e, 0x47]), {
-        status: 200,
-        headers: { 'content-type': 'image/png' }
-      });
-    }
-    throw new Error('Unexpected TokenHub URL: ' + url);
+    assert.equal(url, 'https://tiia.tencentcloudapi.com/');
+    assert.equal(options.method, 'POST');
+    tiiaAction = options.headers['X-TC-Action'];
+    assert.equal(tiiaAction, 'EnhanceImage');
+    assert.equal(options.headers['X-TC-Version'], '2019-05-29');
+    assert.equal(options.headers['X-TC-Region'], 'ap-shanghai');
+    assert.match(options.headers.Authorization, /^TC3-HMAC-SHA256 Credential=test-tencent-secret-id\\//);
+    const body = JSON.parse(options.body);
+    assert.equal(body.ImageBase64, Buffer.from('fake-jpeg').toString('base64'));
+    return new Response(JSON.stringify({
+      Response: { EnhancedImage: Buffer.from([0x89, 0x50, 0x4e, 0x47]).toString('base64'), RequestId: 'tiia-request-1' }
+    }), { status: 200 });
   }
 });
-assert.equal(upscaleCalls, 3);
-assert.match(enhanced.dataUrl, /^data:image\/png;base64,/);
+assert.equal(tiiaAction, 'EnhanceImage');
+assert.match(enhanced.dataUrl, /^data:image\\/png;base64,/);
 
 let videoSubmitted = false;
 const videoEnv = { SN_DIRECTOR_API_KEY: 'test-tokenhub-key' };
@@ -102,6 +95,8 @@ const downloaded = await downloadHunyuanVideo({
 assert.equal(downloaded.size, 2048);
 assert.match(downloaded.video_data_url, /^data:video\/mp4;base64,/);
 process.env.SN_DIRECTOR_API_KEY = 'test-tokenhub-key';
+process.env.TENCENTCLOUD_SECRET_ID = 'test-tencent-secret-id';
+process.env.TENCENTCLOUD_SECRET_KEY = 'test-tencent-secret-key';
 const narration = '门店环境优雅，招牌菜品新鲜。'.repeat(12);
 let ttsCalls = 0;
 const tts = await synthesizeTenlaiTts({

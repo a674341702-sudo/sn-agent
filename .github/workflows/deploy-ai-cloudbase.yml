@@ -217,6 +217,7 @@ jobs:
 
       # A commit containing [live-smoke] runs the enabled Tencent live model checks once.
       # Re-run after smoke-test contract updates to verify the currently deployed Tencent models.
+      # POST route probes above validate auth guards without invoking paid Tencent providers.
       - name: Live Tencent TokenHub model smoke tests
         if: contains(github.event.head_commit.message, '[live-smoke]')
         env:

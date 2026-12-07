@@ -113,6 +113,7 @@ const tts = await synthesizeTenlaiTts({
       const body = JSON.parse(options.body);
       assert.equal(body.model, 'tenlai-tts-v1.0');
       assert.equal(body.voice_setting.voice_id, 502001);
+      assert.equal(body.audio_setting.sample_rate, 16000);
       assert.ok([...body.text].length <= 95);
       return new Response(JSON.stringify({
         status: 'completed',
@@ -131,6 +132,17 @@ assert.ok(ttsCalls >= 2, 'long narration should be split under the Tenlai 100-ch
 assert.ok(getTenlaiVoiceCatalog().some(voice => voice.id === 'xiaozhi_zh_f_warm'));
 
 const origin = 'https://a674341702-sudo.github.io';
+process.env.SN_TENCENT_TIIA_ENABLED = 'false';
+const disabledUpscale = await main({
+  httpMethod: 'GET',
+  path: '/sn-agent-ai/v1/providers',
+  headers: { origin }
+});
+const disabledBody = JSON.parse(disabledUpscale.body);
+assert.equal(disabledBody.providers.upscale.configured, true);
+assert.equal(disabledBody.providers.upscale.enabled, false);
+assert.match(disabledBody.providers.upscale.reason, /尚未在控制台启用/);
+process.env.SN_TENCENT_TIIA_ENABLED = 'true';
 const providers = await main({
   httpMethod: 'GET',
   path: '/sn-agent-ai/v1/providers',
@@ -139,7 +151,7 @@ const providers = await main({
 assert.equal(providers.statusCode, 200);
 const providerBody = JSON.parse(providers.body);
 assert.equal(providerBody.success, true);
-assert.ok('upscale' in providerBody.providers);
+assert.equal(providerBody.providers.upscale.enabled, true);
 assert.equal(providerBody.providers.tts.enabled, true);
 
 const voices = await main({ httpMethod: 'GET', path: '/sn-agent-ai/v1/voices', headers: { origin } });

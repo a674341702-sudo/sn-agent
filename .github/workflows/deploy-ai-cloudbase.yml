@@ -56,6 +56,8 @@ jobs:
           chmod +x backend/cloudbase-ai/scf_bootstrap
           node --check backend/cloudbase-ai/index.js
           node --check backend/cloudbase-ai/server.js
+          node --check backend/cloudbase-ai/tencent-media.js
+          node scripts/test-tencent-media-gateway.mjs
 
       - name: Inspect current CloudBase function and gateway route
         env:
@@ -163,3 +165,12 @@ jobs:
             exit 1
           fi
           node -e "const d=JSON.parse(require('fs').readFileSync('/tmp/sn-ai-auth-body','utf8'));if(d.error!=='unauthorized')throw new Error('Invalid token was not rejected by the AI director');console.log('CloudBase AI director rejected an invalid user token before model inference.');"
+          for route in providers capabilities; do
+            route_status="$(curl --silent --show-error --retry 2 --retry-delay 1 \
+              -H "Origin: https://a674341702-sudo.github.io" \
+              -o "/tmp/sn-ai-$route.json" -w '%{http_code}' \
+              "https://soft-octopus-d2gtilapfb63a731c-1544214278.ap-shanghai.app.tcloudbase.com/sn-agent-ai/v1/$route" || true)"
+            echo "CloudBase /v1/$route HTTP status: $route_status"
+            if [ "$route_status" != "200" ]; then cat "/tmp/sn-ai-$route.json" || true; exit 1; fi
+          done
+          node -e "for(const route of ['providers','capabilities']){const d=JSON.parse(require('fs').readFileSync('/tmp/sn-ai-'+route+'.json','utf8'));if(d.success!==true)throw new Error('AI '+route+' response mismatch');}console.log('Tencent media capability and provider routes passed.');"

@@ -1,7 +1,8 @@
 import { getAiServiceUrl } from './ai-service-client.js';
 import { getCloudBaseAccessToken } from './cloudbase-storage-client.js';
+import { imageBlobToDataUrl } from './image-data-url.js';
 
-const MAX_IMAGE_BYTES = 8 * 1024 * 1024;
+const MAX_IMAGE_BYTES = 20 * 1024 * 1024;
 const MAX_PROMPT_LENGTH = 200;
 
 function isImageBlob(file) {
@@ -56,30 +57,6 @@ export async function getImageToVideoCapabilities({
  * Generate one short hero-shot clip. The caller must explicitly opt in and
  * pass a positive capability check; no automatic paid/hosted fallback exists.
  */
-async function imageFileToDataUrl(file) {
-  if (typeof FileReader === 'function') {
-    return new Promise((resolve, reject) => {
-      const reader = new FileReader();
-      reader.onerror = () => reject(new Error('读取图生视频素材失败'));
-      reader.onload = () => typeof reader.result === 'string'
-        ? resolve(reader.result)
-        : reject(new Error('图生视频素材格式不正确'));
-      reader.readAsDataURL(file);
-    });
-  }
-  const bytes = new Uint8Array(await file.arrayBuffer());
-  let binary = '';
-  for (let offset = 0; offset < bytes.length; offset += 0x8000) {
-    binary += String.fromCharCode(...bytes.subarray(offset, offset + 0x8000));
-  }
-  if (typeof btoa !== 'function') throw new Error('当前设备不支持图片 Base64 编码');
-  return 'data:' + file.type + ';base64,' + btoa(binary);
-}
-
-/**
- * Submit one first-frame clip to Tencent Hunyuan Video and retrieve its MP4.
- * The CloudBase gateway keeps Tencent credentials server-side.
- */
 export async function generateImageToVideoClip({
   image,
   prompt,
@@ -98,8 +75,8 @@ export async function generateImageToVideoClip({
     throw new Error('腾讯云混元图生视频能力尚未启用');
   }
   if (!isImageBlob(image)) throw new Error('图片转视频只支持 JPG、PNG 或 WebP 图片');
-  if (!['image/jpeg', 'image/png'].includes(String(image.type || '').toLowerCase())) throw new Error('腾讯混元 hy-video-v1.5 图生视频目前只接受 JPG 或 PNG，已保留本地运镜方案');
-  if (image.size <= 0 || image.size > MAX_IMAGE_BYTES) throw new Error('腾讯混元图生视频输入图片不能超过8MB');
+  
+  if (image.size <= 0 || image.size > MAX_IMAGE_BYTES) throw new Error('腾讯混元图生视频输入图片不能超过20MB');
   const cleanPrompt = String(prompt || '').trim();
   if (cleanPrompt.length < 8) throw new Error('动态镜头提示词至少需要8个字符');
   if (!['portrait', 'landscape'].includes(orientation)) throw new Error('视频方向只支持竖屏或横屏');
@@ -107,7 +84,7 @@ export async function generateImageToVideoClip({
   const endpoint = getAiServiceUrl('imageToVideo', config);
   if (!endpoint) throw new Error('腾讯云统一 AI 服务尚未配置');
   const accessToken = await getAccessToken();
-  const dataUrl = await imageFileToDataUrl(image);
+  const dataUrl = await imageBlobToDataUrl(image, { forceJpeg: true });
   const response = await fetchImpl(endpoint, {
     method: 'POST',
     headers: {
@@ -164,14 +141,18 @@ export async function generateImageToVideoClip({
     credentials: 'omit'
   });
   const result = await resultResponse.json().catch(() => null);
-  if (!resultResponse.ok || typeof result?.video_data_url !== 'string' ||
-      !result.video_data_url.startsWith('data:video/mp4;base64,')) {
+  if (!resultResponse.ok || typeof result?.video_url !== 'string' ||
+      !result.video_url.startsWith('https://')) {
     throw new Error(result?.message || result?.error || ('下载腾讯混元视频结果失败（HTTP ' + resultResponse.status + '）'));
   }
-  const decoded = await fetchImpl(result.video_data_url, { method: 'GET', credentials: 'omit' });
-  if (!decoded.ok) throw new Error('腾讯混元视频数据解码失败');
+  const decoded = await fetchImpl(result.video_url, { method: 'GET', credentials: 'omit', signal, cache: 'no-store' });
+  if (!decoded.ok) throw new Error('下载腾讯混元视频失败（HTTP ' + decoded.status + '），请稍后重试');
+  const contentType = String(decoded.headers?.get?.('content-type') || '').toLowerCase();
+  if (contentType && !contentType.includes('video/mp4') && !contentType.includes('application/octet-stream')) {
+    throw new Error('腾讯混元返回的文件不是 MP4 视频');
+  }
   const blob = await decoded.blob();
-  if (!blob || blob.size < 1024 || blob.size > 12 * 1024 * 1024) {
+  if (!blob || blob.size < 1024 || blob.size > 80 * 1024 * 1024) {
     throw new Error('腾讯混元视频文件大小异常，已停止导入');
   }
   return new File([blob], 'sn-ai-hero-shot.mp4', { type: 'video/mp4', lastModified: Date.now() });

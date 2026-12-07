@@ -29,6 +29,24 @@ assert.equal(statusOnlyCalls[0].url, 'https://sn.example.test/v1/providers');
 assert.equal(statusOnlyCalls[0].method, 'GET');
 assert.equal(statusOnlyCalls[0].body, undefined);
 
+const files = Array.from({ length: 5 }, (_, index) => ({
+  name: 'merchant-' + index + '.jpg',
+  type: 'image/jpeg'
+}));
+globalThis.createImageBitmap = async () => ({
+  width: 1200, height: 800,
+  close() {}
+});
+globalThis.document = {
+  createElement() {
+    return {
+      width: 0, height: 0,
+      getContext() { return { drawImage() {} }; },
+      toDataURL() { return 'data:image/jpeg;base64,AAAA'; }
+    };
+  }
+};
+
 let providerStatusCalls = 0;
 let safeStatusPostCalls = 0;
 const recoveredProviderStatus = await requestMerchantDirectorPlan({
@@ -60,23 +78,6 @@ assert.equal(recoveredProviderStatus.configured, true, 'provider status GET shou
 assert.equal(providerStatusCalls, 2, 'provider status GET retries only once');
 assert.equal(safeStatusPostCalls, 1, 'a recovered provider status must send exactly one director request');
 
-const files = Array.from({ length: 5 }, (_, index) => ({
-  name: 'merchant-' + index + '.jpg',
-  type: 'image/jpeg'
-}));
-globalThis.createImageBitmap = async () => ({
-  width: 1200, height: 800,
-  close() {}
-});
-globalThis.document = {
-  createElement() {
-    return {
-      width: 0, height: 0,
-      getContext() { return { drawImage() {} }; },
-      toDataURL() { return 'data:image/jpeg;base64,AAAA'; }
-    };
-  }
-};
 let sentBody;
 const response = await requestMerchantDirectorPlan({
   files,

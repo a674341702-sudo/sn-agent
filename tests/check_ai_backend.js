@@ -35,7 +35,7 @@ const event = (body, extra = {}) => {
   assert.equal(response.statusCode, 403, "untrusted browser origins must be rejected");
   assert.equal(response.headers["Access-Control-Allow-Origin"], undefined, "untrusted origins must never receive CORS permission");
 
-  response = await main({ httpMethod: "POST", headers: {}, body: "{}" });
+  response = await main({ httpMethod: "POST", headers: {}, body: JSON.stringify({ media: Array.from({ length: 5 }, () => ({ dataUrl: "data:image/jpeg;base64,AAAA" })) }) });
   assert.equal(response.statusCode, 401, "native requests without Origin must still require a verified CloudBase user session");
 
   response = await main(event({ media: [] }));

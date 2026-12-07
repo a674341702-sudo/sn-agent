@@ -105,7 +105,7 @@ jobs:
                 CLOUDBASE_ENV_ID: process.env.TCB_ENV_ID,
                 SN_TENCENT_SECRET_ID: process.env.TCB_SECRET_ID,
                 SN_TENCENT_SECRET_KEY: process.env.TCB_SECRET_KEY,
-                SN_TENCENT_REGION: 'ap-shanghai',
+                SN_TENCENT_REGION: 'ap-guangzhou',
                 SN_DIRECTOR_API_KEY: process.env.SN_DIRECTOR_API_KEY || process.env.SN_AI_API_KEY,
                 SN_DIRECTOR_BASE_URL: process.env.SN_DIRECTOR_BASE_URL || process.env.SN_AI_BASE_URL || 'https://tokenhub.tencentmaas.com/v1',
                 SN_DIRECTOR_MODEL: process.env.SN_DIRECTOR_MODEL || process.env.SN_AI_MODEL || 'hy4-flash',

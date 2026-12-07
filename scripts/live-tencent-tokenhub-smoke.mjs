@@ -151,9 +151,10 @@ try {
   }
   assert.ok(videoUrl, 'Tencent Hunyuan Video task did not complete within five minutes');
   const videoResult = await downloadHunyuanVideo({ url: videoUrl });
-  const videoBuffer = Buffer.from(videoResult.video_data_url.split(',')[1], 'base64');
-  assert.ok(videoBuffer.length > 1024, 'Tencent Hunyuan Video MP4 is unexpectedly small');
-  console.log('PASS Tencent Hunyuan Video (' + videoBuffer.length + ' bytes)');
+  assert.equal(videoResult.video_url, videoUrl);
+  const videoDownload = await download(videoUrl, 'video/mp4', 80 * 1024 * 1024);
+  assert.ok(videoDownload.buffer.length > 1024, 'Tencent Hunyuan Video MP4 is unexpectedly small');
+  console.log('PASS Tencent Hunyuan Video (' + videoDownload.buffer.length + ' bytes)');
 } catch (error) {
   liveFailures.push('Hunyuan Video: ' + String(error.message || error));
   console.log('FAIL Tencent Hunyuan Video: ' + String(error.message || error));
@@ -168,7 +169,7 @@ try {
       model: 'tenlai-tts-v1.0',
       text: '欢迎来到我们的门店，期待为您提供优质体验。',
       voice_setting: { voice_id: 502001, speed: 1, volume: 0 },
-      audio_setting: { sample_rate: 24000 },
+      audio_setting: { sample_rate: 16000 },
       output_format: 'mp3'
     }
   });

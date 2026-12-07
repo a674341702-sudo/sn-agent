@@ -726,15 +726,8 @@ function bindHomeDashboard() {
           remoteConfigured: isRemoteTtsConfigured(),
           remoteHealth: checkRemoteTtsHealth,
           remoteVoices: getRemoteTtsVoiceCatalog,
-          remoteSynthesize: async ({ text, voice, signal }) => {
-            const controller = new AbortController();
-            const timeout = setTimeout(() => controller.abort(), 25000);
-            try {
-              return await synthesizeMerchantVoice({ text, voice, signal: signal || controller.signal });
-            } finally {
-              clearTimeout(timeout);
-            }
-          },
+          remoteSynthesize: async ({ text, voice, signal }) =>
+            synthesizeMerchantVoice({ text, voice, signal }),
           androidAvailable: isAndroidSystemTtsAvailable(),
           androidStatus: getAndroidSystemTtsStatus,
           androidSynthesize: synthesizeWithAndroidSystemTts

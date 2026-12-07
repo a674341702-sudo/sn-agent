@@ -233,7 +233,7 @@ exports.main = async (event = {}) => {
   }
 
   if (method === 'POST' && path.endsWith('/v1/tts')) {
-    if (!origin || !allowedOrigins.has(origin)) return json(403, { error: 'origin_required' }, origin);
+    // Native APK requests may omit Origin; the verified CloudBase user session below remains mandatory.
     const body = readBody(event);
     if (!body) return json(400, { error: 'invalid_json' }, origin);
     const identity = await authenticatedIdentity(event);
@@ -293,7 +293,7 @@ exports.main = async (event = {}) => {
     if (!providerConfiguration().upscale) {
       return json(503, { error: 'image_upscale_not_enabled', message: '腾讯云 TIIA EnhanceImage 尚未在控制台启用，已保留原图继续制作' }, origin);
     }
-    if (!origin || !allowedOrigins.has(origin)) return json(403, { error: 'origin_required' }, origin);
+    // Native APK requests may omit Origin; the verified CloudBase user session below remains mandatory.
     const body = readBody(event);
     if (!body) return json(400, { error: 'invalid_json' }, origin);
     const identity = await authenticatedIdentity(event);
@@ -312,7 +312,7 @@ exports.main = async (event = {}) => {
   }
 
   if (method === 'POST' && path.endsWith('/v1/video/generate')) {
-    if (!origin || !allowedOrigins.has(origin)) return json(403, { error: 'origin_required' }, origin);
+    // Native APK requests may omit Origin; the verified CloudBase user session below remains mandatory.
     const body = readBody(event);
     if (!body) return json(400, { error: 'invalid_json' }, origin);
     const identity = await authenticatedIdentity(event);
@@ -365,7 +365,7 @@ exports.main = async (event = {}) => {
 
   if (method !== "POST") return json(405, { error: "method_not_allowed" }, origin);
   if (!(path === "/" || path.endsWith("/sn-agent-ai") || path.endsWith("/v1/director/generate")) ) return json(404, { error: "route_not_found" }, origin);
-  if (!origin || !allowedOrigins.has(origin)) return json(403, { error: "origin_required", message: "请从 SN 官方页面发起请求" }, origin);
+  // Native APK requests may omit Origin; the verified CloudBase user session below remains mandatory.
   const body = readBody(event);
   if (!body) return json(400, { error: "invalid_json", message: "请求内容不是有效 JSON" }, origin);
   const shop = String(body.shop || "").slice(0, 80);

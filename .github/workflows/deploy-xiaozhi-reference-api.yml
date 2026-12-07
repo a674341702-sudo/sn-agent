@@ -6,6 +6,7 @@ on:
     branches: [main]
     paths:
       - '.github/workflows/deploy-xiaozhi-reference-api.yml'
+      - 'backend/cloudbase/reference-api/**'
 
 permissions:
   contents: read
@@ -36,11 +37,11 @@ jobs:
           TCB_ENV_ID="$(printf '%s' "$TCB_ENV_ID" | tr -d '\r\n' | sed 's/^[[:space:]]*//;s/[[:space:]]*$//')"
           test -n "${TCB_ENV_ID:-}" || { echo "Missing repository secret TCB_ENV_ID"; exit 1; }
           mkdir -p deploy/xiaozhireferenceapi
-          cp xiaozhi-source/backend/cloudbase/reference-api/index.js deploy/xiaozhireferenceapi/
-          cp xiaozhi-source/backend/cloudbase/reference-api/happyhorse.js deploy/xiaozhireferenceapi/
-          cp xiaozhi-source/backend/cloudbase/reference-api/server.js deploy/xiaozhireferenceapi/
-          cp xiaozhi-source/backend/cloudbase/reference-api/scf_bootstrap deploy/xiaozhireferenceapi/
-          cp xiaozhi-source/backend/cloudbase/reference-api/package.json deploy/xiaozhireferenceapi/
+          cp backend/cloudbase/reference-api/index.js deploy/xiaozhireferenceapi/
+          cp backend/cloudbase/reference-api/happyhorse.js deploy/xiaozhireferenceapi/
+          cp backend/cloudbase/reference-api/server.js deploy/xiaozhireferenceapi/
+          cp backend/cloudbase/reference-api/scf_bootstrap deploy/xiaozhireferenceapi/
+          cp backend/cloudbase/reference-api/package.json deploy/xiaozhireferenceapi/
           chmod +x deploy/xiaozhireferenceapi/scf_bootstrap
           node --input-type=module <<'NODE'
           import fs from 'node:fs';
@@ -63,9 +64,9 @@ jobs:
       - name: Run reference API security regression tests
         run: |
           set -euo pipefail
-          node --check xiaozhi-source/backend/cloudbase/reference-api/index.js
-          node --check xiaozhi-source/backend/cloudbase/reference-api/happyhorse.js
-          node --test xiaozhi-source/backend/cloudbase/reference-api/test/*.test.*
+          node --check backend/cloudbase/reference-api/index.js
+          node --check backend/cloudbase/reference-api/happyhorse.js
+          node --test backend/cloudbase/reference-api/test/*.test.*
       
       - name: Install CloudBase CLI
         run: npm install --global @cloudbase/cli

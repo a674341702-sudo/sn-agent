@@ -325,6 +325,7 @@ exports.main = async (event = {}) => {
   }
 
   if (method !== "POST") return json(405, { error: "method_not_allowed" }, origin);
+  if (!(path.endsWith("/sn-agent-ai") || path.endsWith("/v1/director/generate"))) return json(404, { error: "route_not_found" }, origin);
   if (!origin || !allowedOrigins.has(origin)) return json(403, { error: "origin_required", message: "请从 SN 官方页面发起请求" }, origin);
   const body = readBody(event);
   if (!body) return json(400, { error: "invalid_json", message: "请求内容不是有效 JSON" }, origin);

@@ -2,7 +2,6 @@
 
 const TOKENHUB_BASE = 'https://tokenhub.tencentmaas.com/v1';
 const MAX_IMAGE_BYTES = 4 * 1024 * 1024;
-const MAX_VIDEO_BYTES = 80 * 1024 * 1024;
 
 function tokenHubKey(env = process.env) {
   return String(env.SN_DIRECTOR_API_KEY || env.SN_AI_API_KEY || env.TOKENHUB_API_KEY || '').trim();
@@ -78,12 +77,12 @@ async function tokenHubJson(path, { apiKey, method = 'GET', body, fetchImpl = gl
 
 
 const TENLAI_VOICES = Object.freeze([
-  { id: 'xiaozhi_zh_f_warm', name: '温柔女声', gender: 'female', voice_id: 502001 },
-  { id: 'xiaozhi_zh_f_clear', name: '清晰女声', gender: 'female', voice_id: 603007 },
-  { id: 'xiaozhi_zh_m_steady', name: '稳重男声', gender: 'male', voice_id: 603006 },
-  { id: 'xiaozhi_zh_m_bright', name: '明亮男声', gender: 'male', voice_id: 403003 },
-  { id: 'xiaozhi_zh_f_soft', name: '柔和女声', gender: 'female', voice_id: 603004 },
-  { id: 'xiaozhi_zh_m_deep', name: '深沉男声', gender: 'male', voice_id: 403004 }
+  { id: 'xiaozhi_zh_f_warm', name: '智小柔', gender: 'female', voice_id: 502001 },
+  { id: 'xiaozhi_zh_f_clear', name: '邻家女孩', gender: 'female', voice_id: 603007 },
+  { id: 'xiaozhi_zh_m_steady', name: '沉稳青叔', gender: 'male', voice_id: 603006 },
+  { id: 'xiaozhi_zh_m_bright', name: '云小天', gender: 'male', voice_id: 403003 },
+  { id: 'xiaozhi_zh_f_soft', name: '温柔小柠', gender: 'female', voice_id: 603004 },
+  { id: 'xiaozhi_zh_m_deep', name: '云大川', gender: 'male', voice_id: 403004 }
 ]);
 
 function splitTenlaiText(value, maxChars = 95) {
@@ -127,7 +126,7 @@ async function synthesizeTenlaiTts({ text, voice = 'xiaozhi_zh_f_warm', apiKey, 
         model: 'tenlai-tts-v1.0',
         text: chunk,
         voice_setting: { voice_id: selected.voice_id, speed: 1, volume: 0 },
-        audio_setting: { sample_rate: 24000 },
+        audio_setting: { sample_rate: 16000 },
         output_format: 'mp3'
       }
     });

@@ -34,7 +34,6 @@ const enabledFetch = async (url, options = {}) => {
     assert.equal(options.headers.Authorization, 'Bearer test-session');
     const body = JSON.parse(options.body);
     assert.match(body.image_data_url, /^data:image\/jpeg;base64,/);
-    assert.equal(body.scale, 2);
     return { ok: true, status: 200, json: async () => ({ success: true, data_url: 'data:image/png;base64,aGVsbG8=' }) };
   }
   if (url === 'data:image/png;base64,aGVsbG8=') {

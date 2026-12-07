@@ -17,6 +17,7 @@ on:
       - 'capacitor.config.json'
       - 'capacitor.config.ts'
       - '.github/workflows/build-android.yml'
+      - '.github/workflows/deploy-xiaozhi-reference-api.yml'
 
 permissions:
   contents: read

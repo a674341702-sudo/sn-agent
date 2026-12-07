@@ -123,6 +123,25 @@ const event = (body, extra = {}) => {
   response = await main(event(validBody));
   assert.equal(response.statusCode, 200, "text-block and fenced JSON model responses must be parsed successfully");
 
+  // Responses using the Responses-style output/content envelope must also parse.
+  global.fetch = async url => String(url).endsWith('/auth/v1/user/me')
+    ? ({ ok: true, status: 200, json: async () => ({ sub: 'cloudbase-output-envelope-user' }) })
+    : ({
+      ok: true, status: 200,
+      json: async () => ({ output: [{ type: "message", content: [{
+        type: "output_text",
+        text: JSON.stringify({
+          script: "欢迎到店体验。",
+          shots: Array.from({ length: 5 }, (_, index) => ({
+            title: "镜头" + index, visual: "真实素材", caption: "到店",
+            narration: "欢迎到店体验。", seconds: 6, assetIndex: index
+          }))
+        })
+      }] }] })
+    });
+  response = await main(event(validBody));
+  assert.equal(response.statusCode, 200, "Responses-style output content must be extracted and parsed");
+
   // Capacitor/native APK requests may omit an Origin header. They must
   // still authenticate with a real CloudBase user token before model inference.
   const nativeRequest = event(validBody, {

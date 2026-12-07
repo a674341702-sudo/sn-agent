@@ -1,4 +1,4 @@
-const { upscaleImageWithTokenHub, submitHunyuanImageToVideo, describeHunyuanImageToVideo, downloadHunyuanVideo } = require('./tencent-media');
+const { upscaleImageWithTokenHub, submitHunyuanImageToVideo, describeHunyuanImageToVideo, downloadHunyuanVideo, getTenlaiVoiceCatalog, synthesizeTenlaiTts } = require('./tencent-media');
 
 const allowedOrigins = new Set(
   String(process.env.CORS_ORIGINS || process.env.CORS_ORIGIN || "https://a674341702-sudo.github.io")
@@ -219,6 +219,27 @@ exports.main = async (event = {}) => {
   if (origin && !allowedOrigins.has(origin)) return json(403, { error: "origin_not_allowed" });
   if (method === "OPTIONS") return json(204, {}, origin);
 
+  if (method === 'GET' && path.endsWith('/v1/voices')) {
+    return json(200, { success: true, voices: getTenlaiVoiceCatalog() }, origin);
+  }
+
+  if (method === 'POST' && path.endsWith('/v1/tts')) {
+    if (!origin || !allowedOrigins.has(origin)) return json(403, { error: 'origin_required' }, origin);
+    const body = readBody(event);
+    if (!body) return json(400, { error: 'invalid_json' }, origin);
+    const identity = await authenticatedIdentity(event);
+    if (!identity) return json(401, { error: 'unauthorized', message: 'CloudBase 登录态无效或已过期' }, origin);
+    const ip = headerValue(headers, 'x-forwarded-for') || headerValue(headers, 'x-real-ip') || 'unknown';
+    if (!allowRequest('ip:' + ip) || !allowRequest('user:' + identity.uid)) return json(429, { error: 'rate_limited' }, origin);
+    try {
+      const apiKey = process.env.SN_DIRECTOR_API_KEY || process.env.SN_AI_API_KEY || process.env.TOKENHUB_API_KEY;
+      const result = await synthesizeTenlaiTts({ text: body.text, voice: body.voice, apiKey });
+      return json(200, result, origin);
+    } catch (error) {
+      return json(502, { error: 'tts_generation_failed', message: String(error.message || error).slice(0, 220) }, origin);
+    }
+  }
+
   if (method === "GET" && path.endsWith('/v1/providers')) {
     const ready = providerConfiguration();
     return json(200, {
@@ -254,6 +275,7 @@ exports.main = async (event = {}) => {
     success: true,
     service: "sn-agent-cloudbase-ai",
     status: "ready",
+    engine: '腾讯云 TokenHub Tenlai TTS',
     authentication: "cloudbase-user-session",
     modelConfigured: Boolean(process.env.SN_DIRECTOR_API_KEY || process.env.SN_AI_API_KEY || process.env.TOKENHUB_API_KEY)
   }, origin);

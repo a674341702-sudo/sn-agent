@@ -62,8 +62,8 @@ const video = await generateImageToVideoClip({
   capabilities: capability, enabled: true, getAccessToken,
   fetchImpl: async (url, options) => {
     request = { url, options };
-    if (options.method === 'POST') return { ok: true, status: 202, json: async () => ({ success: true, job_id: 'job-123', status: 'pending' }) };
-    if (url.endsWith('/v1/video/jobs/job-123')) return { ok: true, status: 200, json: async () => ({ success: true, status: 'completed' }) };
+    if (options.method === 'POST') return { ok: true, status: 202, json: async () => ({ success: true, task_id: 'job-123', status: 'pending' }) };
+    if (url.endsWith('/v1/video/jobs/job-123')) return { ok: true, status: 200, json: async () => ({ success: true, status: 'succeeded' }) };
     if (url.endsWith('/v1/video/jobs/job-123/result')) { resultRequest = { url, options }; return { ok: true, status: 200, json: async () => ({ success: true, video_url: testVideoUrl }) }; }
     return fetchVideoResult(url);
   }

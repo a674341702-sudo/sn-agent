@@ -40,7 +40,7 @@ function json(statusCode, payload, origin = '') {
   if (origin && allowedOrigin.includes(origin)) {
     headers['access-control-allow-origin'] = origin;
     headers['access-control-allow-methods'] = 'GET,POST,OPTIONS';
-    headers['access-control-allow-headers'] = 'content-type';
+    headers['access-control-allow-headers'] = 'authorization, content-type, x-requested-with';
   }
   return { statusCode, headers, body: JSON.stringify(payload) };
 }

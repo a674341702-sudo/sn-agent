@@ -25,7 +25,7 @@ export async function enhanceMerchantHeroImage(file, {
       status: 'skipped_provider_disabled',
       file,
       reason: slot?.configured === true
-        ? '图片增强供应商已配置，但管理员尚未开启远程调用或每日额度'
+        ? '腾讯云 TIIA 图片增强服务尚未在控制台启用，已保留原图'
         : '图片增强供应商尚未配置'
     };
   }

@@ -194,6 +194,7 @@ async function upscaleImageWithTokenHub({ dataUrl, apiKey, scale = 2, fetchImpl 
   return { dataUrl: 'data:' + mime + ';base64,' + output.toString('base64'), task_id: taskId };
 }
 
+// hy-video-v1.5 has a fixed 5-second, 720p output; the request must not send a resolution field.
 async function submitHunyuanImageToVideo({ dataUrl, prompt, apiKey, fetchImpl = globalThis.fetch } = {}) {
   const image = imageDataUrl(dataUrl, 10 * 1024 * 1024);
   if (!['image/jpeg', 'image/png'].includes(image.mime)) {

@@ -46,42 +46,50 @@ const enhanced = await upscaleImageWithTokenHub({
 assert.equal(upscaleCalls, 3);
 assert.match(enhanced.dataUrl, /^data:image\/png;base64,/);
 
-let videoAction = '';
-const videoEnv = { TENCENTCLOUD_SECRET_ID: 'test-secret-id', TENCENTCLOUD_SECRET_KEY: 'test-secret-key', TENCENTCLOUD_REGION: 'ap-shanghai' };
+let videoSubmitted = false;
+const videoEnv = { SN_DIRECTOR_API_KEY: 'test-tokenhub-key' };
+const videoTaskId = '251435731-WandVideo-05c42d57d3a74c1fa39d56ff59b31e20';
 const submitted = await submitHunyuanImageToVideo({
   dataUrl: image,
   prompt: '镜头缓慢推进，门头灯光自然亮起',
   env: videoEnv,
+  apiKey: 'test-tokenhub-key',
   fetchImpl: async (url, options) => {
-    videoAction = options.headers['X-TC-Action'];
-    assert.match(options.headers.Authorization, /^TC3-HMAC-SHA256 Credential=test-secret-id\//);
-    assert.equal(options.headers['X-TC-Region'], 'ap-shanghai');
+    assert.ok(url.endsWith('/wand/hunyuan-video/generation'));
+    assert.equal(options.method, 'POST');
+    assert.equal(options.headers.Authorization, 'Bearer test-tokenhub-key');
     const body = JSON.parse(options.body);
-    assert.ok(body.Image.Base64);
-    assert.equal(body.Prompt, '镜头缓慢推进，门头灯光自然亮起');
-    return new Response(JSON.stringify({ Response: { JobId: '1234567890123456789', RequestId: 'request-1' } }), { status: 200 });
+    assert.equal(body.model, 'hy-video-v1.5');
+    assert.equal(body.prompt, '镜头缓慢推进，门头灯光自然亮起');
+    assert.match(body.image, /^data:image\/jpeg;base64,/);
+    assert.equal(body.resolution, '720p');
+    videoSubmitted = true;
+    return new Response(JSON.stringify({ task_id: videoTaskId, request_id: 'request-1' }), { status: 200 });
   }
 });
-assert.equal(videoAction, 'SubmitImageToVideoGeneralJob');
-assert.equal(submitted.job_id, '1234567890123456789');
+assert.equal(videoSubmitted, true);
+assert.equal(submitted.job_id, videoTaskId);
 
 const status = await describeHunyuanImageToVideo({
   jobId: submitted.job_id,
-  env: videoEnv,
+  apiKey: 'test-tokenhub-key',
   fetchImpl: async (url, options) => {
-    assert.equal(options.headers['X-TC-Action'], 'DescribeImageToVideoGeneralJob');
-    return new Response(JSON.stringify({ Response: { Status: 'RUN' } }), { status: 200 });
+    assert.ok(url.endsWith('/wand/hunyuan-video/tasks/' + videoTaskId));
+    assert.equal(options.headers.Authorization, 'Bearer test-tokenhub-key');
+    return new Response(JSON.stringify({ task_id: videoTaskId, status: 'running' }), { status: 200 });
   }
 });
 assert.equal(status.status, 'running');
 
 const downloaded = await downloadHunyuanVideo({
   jobId: submitted.job_id,
-  env: videoEnv,
-  fetchImpl: async (url, options) => {
-    if (options.headers?.['X-TC-Action'] === 'DescribeImageToVideoGeneralJob') {
+  apiKey: 'test-tokenhub-key',
+  fetchImpl: async (url, options = {}) => {
+    if (url.endsWith('/wand/hunyuan-video/tasks/' + videoTaskId)) {
       return new Response(JSON.stringify({
-        Response: { Status: 'DONE', ResultVideoUrl: 'https://bucket.cos.ap-shanghai.myqcloud.com/result.mp4' }
+        task_id: videoTaskId,
+        status: 'succeeded',
+        videos: [{ url: 'https://bucket.cos.ap-shanghai.myqcloud.com/result.mp4' }]
       }), { status: 200 });
     }
     return new Response(Buffer.alloc(2048, 1), {
@@ -92,7 +100,7 @@ const downloaded = await downloadHunyuanVideo({
 });
 assert.equal(downloaded.size, 2048);
 assert.match(downloaded.video_data_url, /^data:video\/mp4;base64,/);
-
+process.env.SN_DIRECTOR_API_KEY = 'test-tokenhub-key';
 const origin = 'https://a674341702-sudo.github.io';
 const providers = await main({
   httpMethod: 'GET',

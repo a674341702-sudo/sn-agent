@@ -4,7 +4,9 @@ import {
   upscaleImageWithTokenHub,
   submitHunyuanImageToVideo,
   describeHunyuanImageToVideo,
-  downloadHunyuanVideo
+  downloadHunyuanVideo,
+  getTenlaiVoiceCatalog,
+  synthesizeTenlaiTts
 } from '../backend/cloudbase-ai/tencent-media.js';
 import { main } from '../backend/cloudbase-ai/index.js';
 
@@ -101,6 +103,37 @@ const downloaded = await downloadHunyuanVideo({
 assert.equal(downloaded.size, 2048);
 assert.match(downloaded.video_data_url, /^data:video\/mp4;base64,/);
 process.env.SN_DIRECTOR_API_KEY = 'test-tokenhub-key';
+const narration = '门店环境优雅，招牌菜品新鲜。'.repeat(12);
+let ttsCalls = 0;
+const tts = await synthesizeTenlaiTts({
+  text: narration,
+  voice: 'xiaozhi_zh_f_warm',
+  apiKey: 'test-tokenhub-key',
+  fetchImpl: async (url, options = {}) => {
+    if (url.endsWith('/tenlai/ttsproxy/text_to_voice')) {
+      ttsCalls++;
+      assert.equal(options.method, 'POST');
+      assert.equal(options.headers.Authorization, 'Bearer test-tokenhub-key');
+      const body = JSON.parse(options.body);
+      assert.equal(body.model, 'tenlai-tts-v1.0');
+      assert.equal(body.voice_setting.voice_id, 502001);
+      assert.ok([...body.text].length <= 95);
+      return new Response(JSON.stringify({
+        status: 'completed',
+        data: { audio_url: 'https://bucket.cos.ap-shanghai.myqcloud.com/voice.mp3' }
+      }), { status: 200 });
+    }
+    return new Response(Buffer.alloc(2048, 2), {
+      status: 200,
+      headers: { 'content-type': 'audio/mpeg' }
+    });
+  }
+});
+assert.equal(tts.success, true);
+assert.equal(tts.audio_data_urls.length, ttsCalls);
+assert.ok(ttsCalls >= 2, 'long narration should be split under the Tenlai 100-character limit');
+assert.ok(getTenlaiVoiceCatalog().some(voice => voice.id === 'xiaozhi_zh_f_warm'));
+
 const origin = 'https://a674341702-sudo.github.io';
 const providers = await main({
   httpMethod: 'GET',
@@ -111,6 +144,11 @@ assert.equal(providers.statusCode, 200);
 const providerBody = JSON.parse(providers.body);
 assert.equal(providerBody.success, true);
 assert.ok('upscale' in providerBody.providers);
+assert.equal(providerBody.providers.tts.enabled, true);
+
+const voices = await main({ httpMethod: 'GET', path: '/sn-agent-ai/v1/voices', headers: { origin } });
+assert.equal(voices.statusCode, 200);
+assert.equal(JSON.parse(voices.body).voices.length, 6);
 
 const capabilities = await main({
   httpMethod: 'GET',

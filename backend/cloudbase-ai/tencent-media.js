@@ -2,8 +2,7 @@
 
 const crypto = require('node:crypto');
 const TOKENHUB_BASE = 'https://tokenhub.tencentmaas.com/v1';
-const MAX_IMAGE_BYTES = 8 * 1024 * 1024;
-const MAX_VIDEO_BYTES = 12 * 1024 * 1024;
+const MAX_IMAGE_BYTES = 4 * 1024 * 1024;
 
 function tokenHubKey(env = process.env) {
   return String(env.SN_DIRECTOR_API_KEY || env.SN_AI_API_KEY || env.TOKENHUB_API_KEY || '').trim();
@@ -230,7 +229,7 @@ async function upscaleImageWithTencentTiia({ dataUrl, env = process.env, fetchIm
 }
 
 async function submitHunyuanImageToVideo({ dataUrl, prompt, env = process.env, fetchImpl = globalThis.fetch } = {}) {
-  const image = imageDataUrl(dataUrl, 8 * 1024 * 1024);
+  const image = imageDataUrl(dataUrl, 4 * 1024 * 1024);
   const text = String(prompt || '').trim().slice(0, 200);
   if (!text) throw new Error('图生视频提示词不能为空');
   const result = await callTencentCloudApi({
@@ -275,15 +274,10 @@ async function describeHunyuanImageToVideo({ jobId, env = process.env, fetchImpl
   return { status: result.Status === 'WAIT' ? 'queued' : 'running' };
 }
 
-async function downloadHunyuanVideo({ url, fetchImpl = globalThis.fetch } = {}) {
+async function downloadHunyuanVideo({ url } = {}) {
   const videoUrl = safeTencentAssetUrl(url);
-  const response = await fetchImpl(videoUrl, { method: 'GET', redirect: 'follow', signal: AbortSignal.timeout(30000) });
-  if (!response.ok) throw new Error('下载腾讯混元视频失败（HTTP ' + response.status + '）');
-  const mime = String(response.headers.get('content-type') || '').toLowerCase();
-  if (!mime.includes('video/mp4')) throw new Error('腾讯混元结果不是 MP4 视频');
-  const buffer = await readLimited(response, MAX_VIDEO_BYTES, '动态镜头视频');
-  if (buffer.length < 1024) throw new Error('腾讯混元返回的视频文件无效');
-  return { video_data_url: 'data:video/mp4;base64,' + buffer.toString('base64'), size: buffer.length };
+  // Return the signed COS URL, not Base64 MP4: CloudBase HTTP responses are limited to 6 MB.
+  return { video_url: videoUrl };
 }
 
 module.exports = {

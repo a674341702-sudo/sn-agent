@@ -29,7 +29,7 @@ const enhanced = await upscaleImageWithTencentTiia({
     tiiaAction = options.headers['X-TC-Action'];
     assert.equal(tiiaAction, 'EnhanceImage');
     assert.equal(options.headers['X-TC-Version'], '2019-05-29');
-    assert.equal(options.headers['X-TC-Region'], 'ap-guangzhou');
+    assert.equal(options.headers['X-TC-Region'], 'ap-shanghai');
     assert.ok(options.headers.Authorization.startsWith('TC3-HMAC-SHA256 Credential=test-tencent-secret-id/'));
     const body = JSON.parse(options.body);
     assert.equal(body.ImageBase64, Buffer.from('fake-jpeg').toString('base64'));

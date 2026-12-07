@@ -15,9 +15,9 @@ assert.equal(imageDataUrl(image).mime, 'image/jpeg');
 assert.throws(() => imageDataUrl('https://example.com/image.jpg'), /Base64/);
 
 const tiiaEnv = {
-  TENCENTCLOUD_SECRET_ID: 'test-tencent-secret-id',
-  TENCENTCLOUD_SECRET_KEY: 'test-tencent-secret-key',
-  TENCENTCLOUD_REGION: 'ap-shanghai'
+  SN_TENCENT_SECRET_ID: 'test-tencent-secret-id',
+  SN_TENCENT_SECRET_KEY: 'test-tencent-secret-key',
+  SN_TENCENT_REGION: 'ap-shanghai'
 };
 let tiiaAction = '';
 const enhanced = await upscaleImageWithTencentTiia({
@@ -95,8 +95,8 @@ const downloaded = await downloadHunyuanVideo({
 assert.equal(downloaded.size, 2048);
 assert.match(downloaded.video_data_url, /^data:video\/mp4;base64,/);
 process.env.SN_DIRECTOR_API_KEY = 'test-tokenhub-key';
-process.env.TENCENTCLOUD_SECRET_ID = 'test-tencent-secret-id';
-process.env.TENCENTCLOUD_SECRET_KEY = 'test-tencent-secret-key';
+process.env.SN_TENCENT_SECRET_ID = 'test-tencent-secret-id';
+process.env.SN_TENCENT_SECRET_KEY = 'test-tencent-secret-key';
 const narration = '门店环境优雅，招牌菜品新鲜。'.repeat(12);
 let ttsCalls = 0;
 const tts = await synthesizeTenlaiTts({

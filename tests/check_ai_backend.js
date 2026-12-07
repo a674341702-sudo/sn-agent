@@ -77,25 +77,6 @@ const event = (body, extra = {}) => {
   };
   response = await main(event(validBody, { headers: { origin: "https://example.github.io", "x-forwarded-for": "198.51.100.80" } }));
   assert.equal(response.statusCode, 200, "valid model response should pass");
-  // Capacitor/native APK requests may omit an Origin header. They must
-  // still authenticate with a real CloudBase user token before model inference.
-  const nativeRequest = event(validBody, {
-    headers: { authorization: "Bearer cloudbase-native-access-token", "x-forwarded-for": "198.51.100.81" }
-  });
-  delete nativeRequest.headers.origin;
-  global.fetch = async (url) => String(url).endsWith('/auth/v1/user/me')
-    ? ({ ok: true, status: 200, json: async () => ({ sub: 'cloudbase-native-user' }) })
-    : ({ ok: true, status: 200, json: async () => ({ choices: [{ message: { content: JSON.stringify({
-      script: "欢迎到店体验。",
-      shots: Array.from({ length: 5 }, (_, index) => ({
-        title: "镜头" + index, visual: "真实素材", caption: "到店",
-        narration: "欢迎到店体验。", seconds: 6, assetIndex: index
-      }))
-    }) } }] }) });
-  response = await main(nativeRequest);
-  assert.equal(response.statusCode, 200, "native APK requests without Origin must pass after CloudBase token verification");
-  assert.equal(response.headers["Access-Control-Allow-Origin"], undefined, "native requests without Origin must not receive a fabricated browser CORS origin");
-
   const result = JSON.parse(response.body);
   assert.equal(result.success, true);
   assert.equal(response.headers["Access-Control-Allow-Origin"], "https://example.github.io", "successful AI responses must retain the allowed browser origin");
@@ -122,6 +103,25 @@ const event = (body, extra = {}) => {
   assert.deepEqual([...new Set(result.shots.map(shot => shot.assetIndex))].sort(), [0, 1, 2, 3, 4], "every uploaded photo must be used exactly once");
   assert.ok(result.shots.every(shot => Number.isInteger(shot.seconds) && shot.seconds >= 1), "all shot durations must be positive integers");
   assert.ok(result.shots.every(shot => Number.isInteger(shot.assetIndex)), "all shots must map to an uploaded asset");
+
+  // Capacitor/native APK requests may omit an Origin header. They must
+  // still authenticate with a real CloudBase user token before model inference.
+  const nativeRequest = event(validBody, {
+    headers: { authorization: "Bearer cloudbase-native-access-token", "x-forwarded-for": "198.51.100.81" }
+  });
+  delete nativeRequest.headers.origin;
+  global.fetch = async (url) => String(url).endsWith('/auth/v1/user/me')
+    ? ({ ok: true, status: 200, json: async () => ({ sub: 'cloudbase-native-user' }) })
+    : ({ ok: true, status: 200, json: async () => ({ choices: [{ message: { content: JSON.stringify({
+      script: "欢迎到店体验。",
+      shots: Array.from({ length: 5 }, (_, index) => ({
+        title: "镜头" + index, visual: "真实素材", caption: "到店",
+        narration: "欢迎到店体验。", seconds: 6, assetIndex: index
+      }))
+    }) } }] }) });
+  response = await main(nativeRequest);
+  assert.equal(response.statusCode, 200, "native APK requests without Origin must pass after CloudBase token verification");
+  assert.equal(response.headers["Access-Control-Allow-Origin"], undefined, "native requests without Origin must not receive a fabricated browser CORS origin");
 
   global.fetch = async url => String(url).endsWith('/auth/v1/user/me')
     ? ({ ok: true, status: 200, json: async () => ({ sub: 'cloudbase-test-user-2' }) })

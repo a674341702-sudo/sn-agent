@@ -231,55 +231,58 @@ async function upscaleImageWithTencentTiia({ dataUrl, env = process.env, fetchIm
   return { dataUrl: 'data:' + mime + ';base64,' + output.toString('base64'), request_id: result.RequestId || '' };
 }
 
-async function submitHunyuanImageToVideo({ dataUrl, prompt, env = process.env, fetchImpl = globalThis.fetch } = {}) {
-  const image = imageDataUrl(dataUrl, 8 * 1024 * 1024);
-  const text = String(prompt || '').trim().slice(0, 200);
-  if (!text) throw new Error('图生视频提示词不能为空');
-  const result = await callTencentCloudApi({
-    service: 'vclm',
-    host: 'vclm.tencentcloudapi.com',
-    version: '2024-05-23',
-    action: 'SubmitImageToVideoGeneralJob',
-    env,
+async function submitHunyuanImageToVideo({ dataUrl, prompt, apiKey, fetchImpl = globalThis.fetch } = {}) {
+  const image = imageDataUrl(dataUrl, 4 * 1024 * 1024);
+  if (!['image/jpeg', 'image/png'].includes(image.mime)) {
+    throw new Error('腾讯混元 hy-video-v1.5 图生视频目前仅接受 JPG 或 PNG 图片');
+  }
+  const cleanPrompt = String(prompt || '').trim();
+  if (cleanPrompt.length > 200) throw new Error('动态镜头描述不能超过200个字符');
+  const result = await tokenHubJson('/wand/hunyuan-video/generation', {
+    apiKey,
+    method: 'POST',
     fetchImpl,
-    payload: {
-      Image: { Base64: image.buffer.toString('base64') },
-      Prompt: text,
-      Resolution: '720p',
-      Fps: 24,
-      LogoAdd: 1
+    timeoutMs: 35000,
+    body: {
+      model: 'hy-video-v1.5',
+      prompt: cleanPrompt,
+      image: 'data:' + image.mime + ';base64,' + image.buffer.toString('base64'),
+      resolution: '720p'
     }
   });
-  if (!result.JobId) throw new Error('腾讯混元生视频没有返回任务编号');
-  return { success: true, task_id: String(result.JobId), request_id: String(result.RequestId || '') };
+  if (result.status === 'failed' || result.error) {
+    throw new Error('腾讯混元图生视频提交失败：' + String(result.error?.message || result.error || '上游拒绝任务').slice(0, 200));
+  }
+  const taskId = String(result.task_id || '').trim();
+  if (!taskId || taskId.length > 256 || !/^[A-Za-z0-9_.-]+$/.test(taskId)) {
+    throw new Error('腾讯混元没有返回有效视频任务编号');
+  }
+  return { success: true, job_id: taskId, status: 'pending', engine: '腾讯云 TokenHub hy-video-v1.5', request_id: result.request_id || '' };
 }
 
-async function describeHunyuanImageToVideo({ jobId, env = process.env, fetchImpl = globalThis.fetch } = {}) {
+async function describeHunyuanImageToVideo({ jobId, apiKey, fetchImpl = globalThis.fetch } = {}) {
   const id = String(jobId || '').trim();
-  if (!/^[A-Za-z0-9_-]{6,100}$/.test(id)) throw new Error('图生视频任务编号无效');
-  const result = await callTencentCloudApi({
-    service: 'vclm',
-    host: 'vclm.tencentcloudapi.com',
-    version: '2024-05-23',
-    action: 'DescribeImageToVideoGeneralJob',
-    env,
-    fetchImpl,
-    payload: { JobId: id }
+  if (!id || id.length > 256 || !/^[A-Za-z0-9_.-]+$/.test(id)) throw new Error('视频任务编号格式不正确');
+  const result = await tokenHubJson('/wand/hunyuan-video/tasks/' + encodeURIComponent(id), {
+    apiKey, fetchImpl, timeoutMs: 15000
   });
-  if (result.Status === 'FAIL') {
-    return { status: 'failed', error: { message: String(result.ErrorMessage || result.ErrorCode || '腾讯混元生视频任务失败') } };
+  const status = String(result.status || '').toLowerCase();
+  if (status === 'failed') {
+    return { success: false, status: 'failed', error: String(result.error?.message || result.error?.code || '腾讯混元视频任务失败').slice(0, 200) };
   }
-  if (result.Status === 'DONE') {
-    return { status: 'succeeded', videos: result.ResultVideoUrl ? [{ url: result.ResultVideoUrl }] : [] };
+  if (status === 'succeeded') {
+    const videoUrl = safeTencentAssetUrl(result.videos?.[0]?.url);
+    return { success: true, status: 'completed', video_url: videoUrl };
   }
-  return { status: result.Status === 'WAIT' ? 'queued' : 'running' };
+  if (status === 'queued' || status === 'running') {
+    return { success: true, status: status === 'queued' ? 'pending' : 'running' };
+  }
+  return { success: true, status: 'unknown' };
 }
 
 async function downloadHunyuanVideo({ jobId, apiKey, fetchImpl = globalThis.fetch } = {}) {
   const status = await describeHunyuanImageToVideo({ jobId, apiKey, fetchImpl });
   if (status.status !== 'completed' || !status.video_url) throw new Error(status.error || '腾讯混元视频尚未生成完成');
-  // Return the short-lived signed Tencent COS URL instead of embedding MP4
-  // Base64 in CloudBase's 6 MB-limited HTTP response.
   return { video_url: status.video_url };
 }
 

@@ -30,7 +30,7 @@ import { assertProjectMediaComplete } from './project-media-integrity.js';
 import { buildProjectMediaRestorePlan } from './project-media-restore-plan.js';
 import { HOME_ACTION_TARGETS } from './home-action-targets.js';
 import { getPhotoMotionKeyframes } from './photo-motion.js';
-import { getMerchantShotPlan } from './merchant-templates.js';
+import { getMerchantShotPlan, inferMerchantIndustry } from './merchant-templates.js';
 import { requestMerchantDirectorPlan, applyMerchantDirectorPlan } from './merchant-director-bridge.js';
 import { createDefaultMusicFile } from './default-music.js';
 import { getImageToVideoCapabilities, generateImageToVideoClip } from './image-to-video-client.js';
@@ -523,9 +523,7 @@ function bindHomeDashboard() {
       if (exportQualityEl) exportQualityEl.value = 'medium';
 
       const brief = promptInput?.value || '';
-      const industry = /酒店|民宿|客房|入住/.test(brief) ? '酒店民宿'
-        : /美容|美发|美甲|美睫|护肤|美业/.test(brief) ? '美容美发'
-        : /商品|零售|服装|产品|上新/.test(brief) ? '商品宣传' : '餐饮探店';
+      const industry = inferMerchantIndustry(brief);
       let shotPlan = getMerchantShotPlan(industry, Math.min(10, selectedAssets.length));
       let selectedFiles = selectedAssets.slice(0, 10);
       let directorResult = { configured: false };

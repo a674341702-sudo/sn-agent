@@ -31,12 +31,12 @@ async function fetchWithTimeout(url, options, timeoutMs, timeoutMessage, consume
 }
 
 const KNOWN_VOICE_LABELS = Object.freeze({
-  xiaozhi_zh_f_warm: '温柔女声',
-  xiaozhi_zh_f_clear: '清晰女声',
-  xiaozhi_zh_m_steady: '稳重男声',
-  xiaozhi_zh_m_bright: '明亮男声',
-  xiaozhi_zh_f_soft: '柔和女声',
-  xiaozhi_zh_m_deep: '深沉男声',
+  xiaozhi_zh_f_warm: '智小柔',
+  xiaozhi_zh_f_clear: '邻家女孩',
+  xiaozhi_zh_m_steady: '沉稳青叔',
+  xiaozhi_zh_m_bright: '云小天',
+  xiaozhi_zh_f_soft: '温柔小柠',
+  xiaozhi_zh_m_deep: '云大川',
 });
 
 export function getRemoteTtsEndpoint() {

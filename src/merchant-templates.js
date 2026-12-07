@@ -53,6 +53,14 @@ export const MERCHANT_SHOT_TEMPLATES = {
     { role: '消费信息', caption: '价格与规则以现场公示为准', tip: '拍清晰价目和服务规则' },
     { role: '到店引导', caption: '收藏起来，计划一次体验', tip: '拍地址标识和预约入口' }
   ],
+  '健身运动': [
+    { role: '训练空间', caption: '先看看训练空间与整体环境', tip: '用全景展示真实训练区域与动线' },
+    { role: '核心器械', caption: '常用训练器械与设施一览', tip: '拍摄实际开放使用的器械与设施' },
+    { role: '训练动作', caption: '不同训练动作的现场展示', tip: '使用规范动作示范，避免危险模仿' },
+    { role: '课程体验', caption: '课程内容与训练氛围', tip: '只展示实际开设的课程与真实场景' },
+    { role: '教练指导', caption: '专业指导与训练细节', tip: '展示真实指导过程，先取得出镜者同意' },
+    { role: '体验引导', caption: '想了解课程，可以预约到店体验', tip: '展示真实前台、联系方式或预约方式' }
+  ],
   '其他门店': [
     { role: '门店亮相', caption: '今天带你认识这家门店', tip: '拍门头和店内整体环境' },
     { role: '核心产品', caption: '看看门店的特色产品', tip: '选择最能代表门店的产品拍特写' },
@@ -62,6 +70,20 @@ export const MERCHANT_SHOT_TEMPLATES = {
     { role: '到店引导', caption: '欢迎到店了解更多', tip: '拍门头、地址标识或联系方式' }
   ]
 };
+
+
+/** Infer the closest merchant template from the user's brief; generic shops never default to restaurants. */
+export function inferMerchantIndustry(brief = '') {
+  const text = String(brief || '').toLowerCase();
+  if (/酒店|民宿|客房|住宿|入住|旅馆/.test(text)) return '酒店民宿';
+  if (/美容|美发|美甲|美睫|护肤|美业|理发|造型/.test(text)) return '美容美发';
+  if (/服装|穿搭|鞋包|女装|男装|童装|服饰|试穿/.test(text)) return '服装穿搭';
+  if (/健身|健身房|瑜伽|普拉提|力量训练|私教|运动馆|训练馆/.test(text)) return '健身运动';
+  if (/餐饮|饭店|餐厅|火锅|烧烤|咖啡|奶茶|小吃|菜品|美食|烘焙/.test(text)) return '餐饮探店';
+  if (/商品|零售|电商|产品上新|数码|家居|百货|专卖店/.test(text)) return '商品宣传';
+  if (/娱乐|游乐|桌游|KTV|电玩|密室|体验馆/.test(text)) return '休闲娱乐';
+  return '其他门店';
+}
 
 const FALLBACK_STORY_BEATS = ['hook', 'reveal', 'setup', 'detail', 'proof', 'experience', 'detail', 'atmosphere', 'trust', 'cta'];
 const FALLBACK_SHOT_SIZES = ['wide', 'close_up', 'medium', 'detail', 'close_up', 'wide', 'detail', 'wide', 'medium', 'wide'];

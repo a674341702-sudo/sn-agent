@@ -23,7 +23,7 @@ Set these only in CloudBase function configuration:
 | `SN_DIRECTOR_API_KEY` | TokenHub API key; shared by director, Hunyuan video and Tenlai TTS |
 | `SN_TENCENT_SECRET_ID` | Tencent Cloud API SecretId used by TIIA image enhancement |
 | `SN_TENCENT_SECRET_KEY` | Tencent Cloud API SecretKey used by TIIA image enhancement |
-| `SN_TENCENT_REGION` | TIIA region; defaults to `ap-shanghai` |
+| `SN_TENCENT_REGION` | TIIA region; defaults to `ap-guangzhou` |
 | `SN_TENCENT_TIIA_ENABLED` | Set to `true` only after TIIA EnhanceImage is activated in Tencent Cloud; defaults to disabled |
 | `SN_DIRECTOR_BASE_URL` | Defaults to `https://tokenhub.tencentmaas.com/v1` |
 | `SN_DIRECTOR_MODEL` | Defaults to `hy4-flash` |

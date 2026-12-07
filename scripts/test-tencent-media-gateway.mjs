@@ -17,7 +17,7 @@ assert.throws(() => imageDataUrl('https://example.com/image.jpg'), /Base64/);
 const tiiaEnv = {
   SN_TENCENT_SECRET_ID: 'test-tencent-secret-id',
   SN_TENCENT_SECRET_KEY: 'test-tencent-secret-key',
-  SN_TENCENT_REGION: 'ap-shanghai'
+  SN_TENCENT_REGION: 'ap-guangzhou'
 };
 let tiiaAction = '';
 const enhanced = await upscaleImageWithTencentTiia({
@@ -29,7 +29,7 @@ const enhanced = await upscaleImageWithTencentTiia({
     tiiaAction = options.headers['X-TC-Action'];
     assert.equal(tiiaAction, 'EnhanceImage');
     assert.equal(options.headers['X-TC-Version'], '2019-05-29');
-    assert.equal(options.headers['X-TC-Region'], 'ap-shanghai');
+    assert.equal(options.headers['X-TC-Region'], 'ap-guangzhou');
     assert.ok(options.headers.Authorization.startsWith('TC3-HMAC-SHA256 Credential=test-tencent-secret-id/'));
     const body = JSON.parse(options.body);
     assert.equal(body.ImageBase64, Buffer.from('fake-jpeg').toString('base64'));
@@ -45,7 +45,7 @@ let videoSubmitted = false;
 const videoEnv = {
   SN_TENCENT_SECRET_ID: 'test-tencent-secret-id',
   SN_TENCENT_SECRET_KEY: 'test-tencent-secret-key',
-  SN_TENCENT_REGION: 'ap-shanghai'
+  SN_TENCENT_REGION: 'ap-guangzhou'
 };
 const videoTaskId = '1355169569101660160';
 const submitted = await submitHunyuanImageToVideo({

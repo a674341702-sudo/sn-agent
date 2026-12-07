@@ -8,6 +8,18 @@ const DEFAULT_DIRECTOR_ENDPOINTS = [
   'https://soft-octopus-d2gtilapfb63a731c-1544214278.ap-shanghai.app.tcloudbase.com/sn-agent-ai'
 ];
 
+function gatewayRetryDelay(response) {
+  const retryAfter = Number(response?.headers?.get?.('retry-after'));
+  if (Number.isFinite(retryAfter) && retryAfter > 0) {
+    return Math.min(3000, Math.max(800, retryAfter * 1000));
+  }
+  return 1000;
+}
+
+function waitForGatewayRetry(response) {
+  return new Promise(resolve => setTimeout(resolve, gatewayRetryDelay(response)));
+}
+
 function imageFrame(file, maxDimension = 960) {
   return new Promise((resolve, reject) => {
     if (!file || !String(file.type || '').startsWith('image/')) {
@@ -69,10 +81,16 @@ export async function requestMerchantDirectorPlan({
   }
   if (typeof fetchImpl !== 'function') throw new Error('当前环境不支持网络请求');
   if (useUnifiedGateway) {
-    const statusResponse = await fetchImpl(unifiedBase + '/v1/providers', {
-      method: 'GET', headers: { Accept: 'application/json' }, signal,
-      cache: 'no-store', credentials: 'omit'
-    });
+    let statusResponse = null;
+    for (let attempt = 0; attempt < 2; attempt++) {
+      statusResponse = await fetchImpl(unifiedBase + '/v1/providers', {
+        method: 'GET', headers: { Accept: 'application/json' }, signal,
+        cache: 'no-store', credentials: 'omit'
+      });
+      if (statusResponse.status !== 503 || attempt === 1) break;
+      // This GET only reads provider configuration, so retrying once is safe.
+      await waitForGatewayRetry(statusResponse);
+    }
     if (!statusResponse.ok) throw new Error('无法读取 SN 供应商状态（HTTP ' + statusResponse.status + '）');
     const status = await statusResponse.json().catch(() => null);
     if (status?.providers?.director_llm?.enabled !== true) {
@@ -134,7 +152,9 @@ export async function requestMerchantDirectorPlan({
         });
         payload = await response.json().catch(() => null);
         if (response.status !== 503 || attempt === 1) break;
-        await new Promise(resolve => setTimeout(resolve, 350));
+        // Retry only the gateway's explicit 503 response, never ambiguous network
+        // failures or provider 502s that may have followed a billable model request.
+        await waitForGatewayRetry(response);
       }
       if (response.status === 404) continue;
       break;

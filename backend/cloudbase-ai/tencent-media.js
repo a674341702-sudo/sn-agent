@@ -209,8 +209,7 @@ async function submitHunyuanImageToVideo({ dataUrl, prompt, apiKey, fetchImpl = 
     body: {
       model: 'hy-video-v1.5',
       prompt: cleanPrompt,
-      image: 'data:' + image.mime + ';base64,' + image.buffer.toString('base64'),
-      resolution: '720p'
+      image: 'data:' + image.mime + ';base64,' + image.buffer.toString('base64')
     }
   });
   if (result.status === 'failed' || result.error) {

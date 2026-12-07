@@ -1,4 +1,5 @@
 from html.parser import HTMLParser
+import json
 from pathlib import Path
 import subprocess
 import tempfile
@@ -48,6 +49,7 @@ checks = {
     "src/music/remote-music-client.js": ["music", "fetch"],
     "src/default-music.js": ["getDefaultMusicChordPlan", "encodeAudioBufferAsWav"],
     "src/image-to-video-client.js": ["getImageToVideoCapabilities", "generateImageToVideoClip", "providerConfigured"],
+    "src/image-data-url.js": ["imageBlobToDataUrl", "DEFAULT_MAX_BYTES"],
     "src/merchant-director-bridge.js": ["requestMerchantDirectorPlan", "DEFAULT_DIRECTOR_ENDPOINTS"],
     "src/cloudbase-storage-client.js": ["getCloudBaseAccessToken", "cloudBasePublishableKey"],
     "src/local-project-store.js": ["saveLocalProject", "loadLocalProject"],
@@ -60,6 +62,9 @@ for path, tokens in checks.items():
     source = Path(path).read_text(encoding="utf-8")
     for token in tokens:
         assert token in source, f"{path} missing required production capability token: {token}"
+
+capacitor = json.loads(Path("capacitor.config.json").read_text(encoding="utf-8"))
+assert capacitor.get("plugins", {}).get("CapacitorHttp", {}).get("enabled") is True, "Android must use native Capacitor HTTP for signed Tencent COS MP4 downloads"
 
 config = Path("public/xiaozhi-config.js").read_text(encoding="utf-8")
 assert "aiEndpoint" in config and "ttsEndpoint" in config and "cloudBasePublishableKey" in config, "runtime TTS and CloudBase config must exist"

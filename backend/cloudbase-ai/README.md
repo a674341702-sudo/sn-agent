@@ -23,7 +23,8 @@ Set these only in CloudBase function configuration:
 | `SN_DIRECTOR_API_KEY` | TokenHub API key; shared by Hy4-Flash director and the Hunyuan `hy-video-v1.5` fallback |
 | `SN_TENCENT_SECRET_ID` | Tencent Cloud API SecretId used by TIIA, VCLM and TextToVoice |
 | `SN_TENCENT_SECRET_KEY` | Tencent Cloud API SecretKey used by TIIA, VCLM and TextToVoice |
-| `SN_TENCENT_REGION` | Tencent API region; defaults to `ap-guangzhou` |
+| `SN_TENCENT_REGION` | Tencent VCLM region; defaults to `ap-guangzhou` |
+| `SN_TENCENT_TIIA_REGION` | TIIA image enhancement region; defaults to `ap-shanghai` |
 | `SN_TENCENT_TTS_REGION` | Tencent TextToVoice region; defaults to `ap-shanghai` |
 | `SN_TENCENT_TIIA_ENABLED` | Set to `true` only after TIIA EnhanceImage is activated in Tencent Cloud; defaults to disabled |
 | `SN_DIRECTOR_BASE_URL` | Defaults to `https://tokenhub.tencentmaas.com/v1` |

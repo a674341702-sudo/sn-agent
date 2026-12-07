@@ -151,9 +151,10 @@ try {
   }
   assert.ok(videoUrl, 'Tencent Hunyuan Video task did not complete within five minutes');
   const videoResult = await downloadHunyuanVideo({ url: videoUrl });
-  const videoBuffer = Buffer.from(videoResult.video_data_url.split(',')[1], 'base64');
-  assert.ok(videoBuffer.length > 1024, 'Tencent Hunyuan Video MP4 is unexpectedly small');
-  console.log('PASS Tencent Hunyuan Video (' + videoBuffer.length + ' bytes)');
+  assert.equal(videoResult.video_url, videoUrl);
+  const videoDownload = await download(videoUrl, 'video/mp4', 80 * 1024 * 1024);
+  assert.ok(videoDownload.buffer.length > 1024, 'Tencent Hunyuan Video MP4 is unexpectedly small');
+  console.log('PASS Tencent Hunyuan Video (' + videoDownload.buffer.length + ' bytes)');
 } catch (error) {
   liveFailures.push('Hunyuan Video: ' + String(error.message || error));
   console.log('FAIL Tencent Hunyuan Video: ' + String(error.message || error));

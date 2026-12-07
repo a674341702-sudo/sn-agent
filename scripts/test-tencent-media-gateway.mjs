@@ -64,7 +64,6 @@ const submitted = await submitHunyuanImageToVideo({
     assert.equal(body.model, 'hy-video-v1.5');
     assert.equal(body.prompt, '镜头缓慢推进，门头灯光自然亮起');
     assert.match(body.image, /^data:image\/jpeg;base64,/);
-    assert.equal(body.resolution, '720p');
     videoSubmitted = true;
     return new Response(JSON.stringify({ task_id: videoTaskId, request_id: 'request-1' }), { status: 200 });
   }

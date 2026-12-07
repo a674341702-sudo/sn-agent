@@ -84,7 +84,7 @@ export async function generateImageToVideoClip({
   const endpoint = getAiServiceUrl('imageToVideo', config);
   if (!endpoint) throw new Error('腾讯云统一 AI 服务尚未配置');
   const accessToken = await getAccessToken();
-  const dataUrl = await imageBlobToDataUrl(image);
+  const dataUrl = await imageBlobToDataUrl(image, { forceJpeg: true });
   const response = await fetchImpl(endpoint, {
     method: 'POST',
     headers: {

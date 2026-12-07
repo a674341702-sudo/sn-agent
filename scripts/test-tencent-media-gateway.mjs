@@ -42,60 +42,49 @@ assert.equal(tiiaAction, 'EnhanceImage');
 assert.ok(enhanced.dataUrl.startsWith('data:image/png;base64,'));
 
 let videoSubmitted = false;
-const videoEnv = {
-  SN_TENCENT_SECRET_ID: 'test-tencent-secret-id',
-  SN_TENCENT_SECRET_KEY: 'test-tencent-secret-key',
-  SN_TENCENT_REGION: 'ap-shanghai'
-};
-const videoTaskId = '1355169569101660160';
+const videoTaskId = '251435731-WandVideo-05c42d57d3a74c1fa39d56ff59b31e20';
+const videoApiKey = 'test-tokenhub-key';
 const submitted = await submitHunyuanImageToVideo({
   dataUrl: image,
   prompt: '镜头缓慢推进，门头灯光自然亮起',
-  env: videoEnv,
+  apiKey: videoApiKey,
   fetchImpl: async (url, options) => {
-    assert.equal(url, 'https://vclm.tencentcloudapi.com/');
+    assert.ok(url.endsWith('/wand/hunyuan-video/generation'));
     assert.equal(options.method, 'POST');
-    assert.equal(options.headers['X-TC-Action'], 'SubmitImageToVideoGeneralJob');
-    assert.equal(options.headers['X-TC-Version'], '2024-05-23');
-    assert.ok(options.headers.Authorization.startsWith('TC3-HMAC-SHA256 Credential=test-tencent-secret-id/'));
+    assert.equal(options.headers.Authorization, 'Bearer ' + videoApiKey);
     const body = JSON.parse(options.body);
-    assert.equal(body.Prompt, '镜头缓慢推进，门头灯光自然亮起');
-    assert.equal(body.Resolution, '720p');
-    assert.equal(body.Fps, 24);
-    assert.equal(body.LogoAdd, 1);
-    assert.equal(body.Image.Base64, Buffer.from('fake-jpeg').toString('base64'));
+    assert.equal(body.model, 'hy-video-v1.5');
+    assert.equal(body.prompt, '镜头缓慢推进，门头灯光自然亮起');
+    assert.match(body.image, /^data:image\/jpeg;base64,/);
+    assert.equal(body.resolution, '720p');
     videoSubmitted = true;
-    return new Response(JSON.stringify({ Response: { JobId: videoTaskId, RequestId: 'request-1' } }), { status: 200 });
+    return new Response(JSON.stringify({ task_id: videoTaskId, request_id: 'request-1' }), { status: 200 });
   }
 });
 assert.equal(videoSubmitted, true);
-assert.equal(submitted.task_id, videoTaskId);
+assert.equal(submitted.job_id, videoTaskId);
 
 const status = await describeHunyuanImageToVideo({
-  jobId: submitted.task_id,
-  env: videoEnv,
+  jobId: submitted.job_id,
+  apiKey: videoApiKey,
   fetchImpl: async (url, options) => {
-    assert.equal(url, 'https://vclm.tencentcloudapi.com/');
-    assert.equal(options.headers['X-TC-Action'], 'DescribeImageToVideoGeneralJob');
-    assert.equal(options.headers['X-TC-Version'], '2024-05-23');
-    assert.equal(JSON.parse(options.body).JobId, videoTaskId);
-    return new Response(JSON.stringify({ Response: { Status: 'RUN', ResultVideoUrl: '' } }), { status: 200 });
+    assert.ok(url.endsWith('/wand/hunyuan-video/tasks/' + videoTaskId));
+    assert.equal(options.headers.Authorization, 'Bearer ' + videoApiKey);
+    return new Response(JSON.stringify({ task_id: videoTaskId, status: 'running' }), { status: 200 });
   }
 });
 assert.equal(status.status, 'running');
 
 const downloaded = await downloadHunyuanVideo({
-  url: 'https://bucket.cos.ap-shanghai.myqcloud.com/result.mp4',
-  fetchImpl: async (url, options = {}) => {
-    assert.equal(url, 'https://bucket.cos.ap-shanghai.myqcloud.com/result.mp4');
-    return new Response(Buffer.alloc(2048, 1), {
-      status: 200,
-      headers: { 'content-type': 'video/mp4' }
-    });
-  }
+  jobId: submitted.job_id,
+  apiKey: videoApiKey,
+  fetchImpl: async (url, options = {}) => new Response(JSON.stringify({
+    task_id: videoTaskId,
+    status: 'succeeded',
+    videos: [{ url: 'https://bucket.cos.ap-shanghai.myqcloud.com/result.mp4' }]
+  }), { status: 200 })
 });
-assert.equal(downloaded.size, 2048);
-assert.ok(downloaded.video_data_url.startsWith('data:video/mp4;base64,'));
+assert.equal(downloaded.video_url, 'https://bucket.cos.ap-shanghai.myqcloud.com/result.mp4');
 process.env.SN_DIRECTOR_API_KEY = 'test-tokenhub-key';
 process.env.SN_TENCENT_SECRET_ID = 'test-tencent-secret-id';
 process.env.SN_TENCENT_SECRET_KEY = 'test-tencent-secret-key';

@@ -77,16 +77,32 @@ function extractModelText(content) {
       if (typeof item === "string") return item;
       if (!item || typeof item !== "object") return "";
       return typeof item.text === "string" ? item.text :
-        typeof item.content === "string" ? item.content :
+        typeof item.content === "string" ? extractModelText(item.content) :
         typeof item.output_text === "string" ? item.output_text : "";
     }).filter(Boolean).join("\n");
   }
   if (content && typeof content === "object") {
     return typeof content.text === "string" ? content.text :
-      typeof content.content === "string" ? content.content :
+      typeof content.content === "string" ? extractModelText(content.content) :
       typeof content.output_text === "string" ? content.output_text : "";
   }
   return "";
+}
+
+function extractResponseText(data) {
+  const choice = data?.choices?.[0];
+  const messageText = extractModelText(choice?.message?.content);
+  if (messageText.trim()) return messageText;
+  if (typeof choice?.text === "string" && choice.text.trim()) return choice.text;
+  if (typeof data?.output_text === "string" && data.output_text.trim()) return data.output_text;
+  if (Array.isArray(data?.output)) {
+    const outputText = data.output.map(item => {
+      if (typeof item?.text === "string") return item.text;
+      return extractModelText(item?.content);
+    }).filter(Boolean).join("\n");
+    if (outputText.trim()) return outputText;
+  }
+  return extractModelText(data?.content);
 }
 
 function parseModelJson(content) {
@@ -470,10 +486,17 @@ exports.main = async (event = {}) => {
       const message = data.error?.message || data.message || "AI 模型服务请求失败";
       return json(response.status === 429 ? 429 : 502, { error: "model_request_failed", message: String(message).slice(0, 240) }, origin);
     }
-    const firstChoice = data.choices?.[0] || {};
-    const modelMessage = firstChoice.message || {};
-    const modelContent = modelMessage.content ?? firstChoice.text ?? "";
-    const result = parseModelJson(extractModelText(modelContent));
+    const modelText = extractResponseText(data);
+    if (!modelText.trim()) {
+      const responseShape = {
+        topLevelKeys: Object.keys(data || {}).slice(0, 20),
+        hasChoices: Array.isArray(data?.choices) && data.choices.length > 0,
+        hasOutput: Array.isArray(data?.output) && data.output.length > 0,
+        finishReason: String(data?.choices?.[0]?.finish_reason || "").slice(0, 40)
+      };
+      return json(502, { error: "model_empty_content", message: "腾讯云模型响应中没有可解析的文本内容", diagnostics: responseShape }, origin);
+    }
+    const result = parseModelJson(modelText);
     if (!result || typeof result.script !== "string" || !result.script.trim() || !Array.isArray(result.shots)) {
       return json(502, { error: "invalid_model_result", message: "模型输出缺少脚本或分镜" }, origin);
     }

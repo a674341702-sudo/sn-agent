@@ -1,6 +1,6 @@
 import assert from 'node:assert/strict';
 import zlib from 'node:zlib';
-import { upscaleImageWithTencentTiia } from '../backend/cloudbase-ai/tencent-media.js';
+import { upscaleImageWithTencentTiia, submitHunyuanImageToVideo, describeHunyuanImageToVideo, downloadHunyuanVideo } from '../backend/cloudbase-ai/tencent-media.js';
 
 const BASE = 'https://tokenhub.tencentmaas.com/v1';
 const API_KEY = String(process.env.SN_DIRECTOR_API_KEY || process.env.SN_AI_API_KEY || process.env.TOKENHUB_API_KEY || '').trim();
@@ -128,28 +128,30 @@ if (TIIA_ENABLED && TENCENT_SECRET_ID && TENCENT_SECRET_KEY) {
   console.log('SKIP Tencent TIIA EnhanceImage: service is not activated; original image remains the safe fallback');
 }
 
-// 3. Hunyuan Video hy-video-v1.5 image-to-video.
-const videoTask = await tokenHubJson('/wand/hunyuan-video/generation', {
-  method: 'POST',
-  timeoutMs: 45000,
-  body: {
-    model: 'hy-video-v1.5',
-    prompt: '镜头平稳缓慢推进，突出店铺门头和招牌，保持画面真实自然。',
-    image: imageDataUrl
-  }
+// 3. Tencent Hunyuan VCLM image-to-video.
+const tencentEnv = {
+  SN_TENCENT_SECRET_ID: TENCENT_SECRET_ID,
+  SN_TENCENT_SECRET_KEY: TENCENT_SECRET_KEY,
+  SN_TENCENT_REGION: 'ap-shanghai'
+};
+const videoTask = await submitHunyuanImageToVideo({
+  dataUrl: imageDataUrl,
+  prompt: '镜头平稳缓慢推进，突出店铺门头和招牌，保持画面真实自然。',
+  env: tencentEnv
 });
-assert.ok(videoTask.task_id, 'Hunyuan Video did not return task_id');
+assert.ok(videoTask.task_id, 'Tencent Hunyuan Video did not return JobId');
 let videoUrl = '';
 for (let attempt = 0; attempt < 75; attempt++) {
   await delay(4000);
-  const status = await tokenHubJson('/wand/hunyuan-video/tasks/' + encodeURIComponent(videoTask.task_id), { timeoutMs: 20000 });
-  if (status.status === 'failed') throw new Error('Hunyuan Video task failed: ' + JSON.stringify(status.error || {}));
+  const status = await describeHunyuanImageToVideo({ jobId: videoTask.task_id, env: tencentEnv });
+  if (status.status === 'failed') throw new Error('Tencent Hunyuan Video task failed: ' + JSON.stringify(status.error || {}));
   if (status.status === 'succeeded') { videoUrl = status.videos?.[0]?.url || ''; break; }
 }
-assert.ok(videoUrl, 'Hunyuan Video task did not complete within five minutes');
-const video = await download(videoUrl, 'video/mp4', 20 * 1024 * 1024);
-assert.ok(video.buffer.length > 1024, 'Hunyuan Video MP4 is unexpectedly small');
-console.log('PASS Hunyuan Video hy-video-v1.5 (' + video.buffer.length + ' bytes)');
+assert.ok(videoUrl, 'Tencent Hunyuan Video task did not complete within five minutes');
+const videoResult = await downloadHunyuanVideo({ url: videoUrl });
+const videoBuffer = Buffer.from(videoResult.video_data_url.split(',')[1], 'base64');
+assert.ok(videoBuffer.length > 1024, 'Tencent Hunyuan Video MP4 is unexpectedly small');
+console.log('PASS Tencent Hunyuan Video (' + videoBuffer.length + ' bytes)');
 
 // 4. Tenlai Mandarin TTS.
 const tts = await tokenHubJson('/tenlai/ttsproxy/text_to_voice', {

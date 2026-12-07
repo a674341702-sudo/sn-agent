@@ -78,13 +78,13 @@ async function tokenHubJson(path, { apiKey, method = 'GET', body, fetchImpl = gl
 }
 
 
-const TENLAI_VOICES = Object.freeze([
-  { id: 'xiaozhi_zh_f_warm', name: '温柔女声', gender: 'female', voice_id: 502001 },
-  { id: 'xiaozhi_zh_f_clear', name: '清晰女声', gender: 'female', voice_id: 603007 },
-  { id: 'xiaozhi_zh_m_steady', name: '稳重男声', gender: 'male', voice_id: 603006 },
-  { id: 'xiaozhi_zh_m_bright', name: '明亮男声', gender: 'male', voice_id: 403003 },
-  { id: 'xiaozhi_zh_f_soft', name: '柔和女声', gender: 'female', voice_id: 603004 },
-  { id: 'xiaozhi_zh_m_deep', name: '深沉男声', gender: 'male', voice_id: 403004 }
+const TENCENT_TTS_VOICES = Object.freeze([
+  { id: 'xiaozhi_zh_f_warm', name: '温柔女声', gender: 'female', voice_type: 1003 },
+  { id: 'xiaozhi_zh_f_clear', name: '清晰女声', gender: 'female', voice_type: 1002 },
+  { id: 'xiaozhi_zh_m_steady', name: '稳重男声', gender: 'male', voice_type: 1001 },
+  { id: 'xiaozhi_zh_m_bright', name: '明亮男声', gender: 'male', voice_type: 1004 },
+  { id: 'xiaozhi_zh_f_soft', name: '柔和女声', gender: 'female', voice_type: 1005 },
+  { id: 'xiaozhi_zh_m_deep', name: '深沉男声', gender: 'male', voice_type: 1008 }
 ]);
 
 function splitTenlaiText(value, maxChars = 95) {
@@ -105,53 +105,49 @@ function splitTenlaiText(value, maxChars = 95) {
   return chunks.filter(Boolean);
 }
 
-function getTenlaiVoiceCatalog() {
-  return TENLAI_VOICES.map(({ id, name, gender }) => ({
-    id, name, gender, style: name
-  }));
+function getTencentVoiceCatalog() {
+  return TENCENT_TTS_VOICES.map(({ id, name, gender }) => ({ id, name, gender, style: name }));
 }
 
-async function synthesizeTenlaiTts({ text, voice = 'xiaozhi_zh_f_warm', apiKey, fetchImpl = globalThis.fetch } = {}) {
+async function synthesizeTencentTts({ text, voice = 'xiaozhi_zh_f_warm', env = process.env, fetchImpl = globalThis.fetch } = {}) {
   const narration = String(text || '').trim();
   if (!narration) throw new Error('配音文案不能为空');
   if ([...narration].length > 600) throw new Error('配音文案超过600字，请先精简');
-  const selected = TENLAI_VOICES.find(item => item.id === voice) || TENLAI_VOICES[0];
-  const chunks = splitTenlaiText(narration);
+  const selected = TENCENT_TTS_VOICES.find(item => item.id === voice) || TENCENT_TTS_VOICES[0];
+  const chunks = splitTenlaiText(narration, 140);
   const audioDataUrls = [];
+  const requestIds = [];
   for (const chunk of chunks) {
-    const result = await tokenHubJson('/tenlai/ttsproxy/text_to_voice', {
-      apiKey,
-      method: 'POST',
+    const result = await callTencentCloudApi({
+      service: 'tts',
+      host: 'tts.tencentcloudapi.com',
+      version: '2019-08-23',
+      action: 'TextToVoice',
+      region: env.SN_TENCENT_TTS_REGION || 'ap-shanghai',
+      env,
       fetchImpl,
-      timeoutMs: 55000,
-      body: {
-        model: 'tenlai-tts-v1.0',
-        text: chunk,
-        voice_setting: { voice_id: selected.voice_id, speed: 1, volume: 0 },
-        audio_setting: { sample_rate: 24000 },
-        output_format: 'mp3'
+      payload: {
+        Text: chunk,
+        SessionId: 'sn-' + crypto.randomUUID(),
+        Volume: 0,
+        Speed: 0,
+        ProjectId: 0,
+        ModelType: 1,
+        VoiceType: selected.voice_type,
+        PrimaryLanguage: 1,
+        SampleRate: 16000,
+        Codec: 'mp3',
+        EnableSubtitle: false
       }
     });
-    if (result.status === 'failed') throw new Error('腾讯云中文配音生成失败');
-    const audioValue = result?.data?.audio_url || result?.data?.audio;
-    if (typeof audioValue !== 'string' || !audioValue) throw new Error('腾讯云 Tenlai 没有返回音频数据');
-    if (audioValue.startsWith('https://')) {
-      const audioUrl = safeTencentAssetUrl(audioValue);
-      const response = await fetchImpl(audioUrl, { method: 'GET', redirect: 'follow', signal: AbortSignal.timeout(25000) });
-      if (!response.ok) throw new Error('下载腾讯云配音文件失败（HTTP ' + response.status + '）');
-      const audio = await readLimited(response, 8 * 1024 * 1024, '配音');
-      audioDataUrls.push('data:audio/mpeg;base64,' + audio.toString('base64'));
-    } else if (audioValue.startsWith('data:audio/')) {
-      audioDataUrls.push(audioValue);
-    } else {
-      const encoded = audioValue.split('').filter(char => char !== ' ' && char !== '\n' && char !== '\r' && char !== '\t').join('');
-      if (!/^[A-Za-z0-9+/=]+$/.test(encoded)) throw new Error('腾讯云 Tenlai 返回的音频编码无效');
-      const audio = Buffer.from(encoded, 'base64');
-      if (audio.length < 1024 || audio.length > 8 * 1024 * 1024) throw new Error('腾讯云配音数据大小异常');
-      audioDataUrls.push('data:audio/mpeg;base64,' + encoded);
-    }
+    const encoded = String(result.Audio || '').trim();
+    if (!encoded || !/^[A-Za-z0-9+/=]+$/.test(encoded)) throw new Error('腾讯云 TTS 没有返回有效音频数据');
+    const audio = Buffer.from(encoded, 'base64');
+    if (audio.length < 1024 || audio.length > 8 * 1024 * 1024) throw new Error('腾讯云 TTS 音频数据大小异常');
+    audioDataUrls.push('data:audio/mpeg;base64,' + encoded);
+    if (result.RequestId) requestIds.push(String(result.RequestId));
   }
-  return { success: true, audio_data_urls: audioDataUrls, voice: selected.id };
+  return { success: true, audio_data_urls: audioDataUrls, voice: selected.id, request_ids: requestIds };
 }
 
 function hmac(key, value, encoding) {
@@ -162,10 +158,10 @@ function sha256(value) {
   return crypto.createHash('sha256').update(value, 'utf8').digest('hex');
 }
 
-async function callTencentCloudApi({ service, host, version, action, payload, env = process.env, fetchImpl = globalThis.fetch } = {}) {
+async function callTencentCloudApi({ service, host, version, action, payload, region: requestedRegion, env = process.env, fetchImpl = globalThis.fetch } = {}) {
   const secretId = String(env.SN_TENCENT_SECRET_ID || env.TCB_SECRET_ID || '').trim();
   const secretKey = String(env.SN_TENCENT_SECRET_KEY || env.TCB_SECRET_KEY || '').trim();
-  const region = String(env.SN_TENCENT_REGION || 'ap-guangzhou').trim();
+  const region = String(requestedRegion || env.SN_TENCENT_REGION || 'ap-guangzhou').trim();
   if (!secretId || !secretKey) throw new Error('腾讯云 API 凭证尚未配置');
   const timestamp = Math.floor(Date.now() / 1000);
   const date = new Date(timestamp * 1000).toISOString().slice(0, 10);
@@ -209,6 +205,7 @@ async function callTencentTiia(action, payload, env = process.env, fetchImpl = g
     version: '2019-05-29',
     action,
     payload,
+    region: env.SN_TENCENT_TIIA_REGION || 'ap-shanghai',
     env,
     fetchImpl
   });
@@ -241,6 +238,7 @@ async function submitHunyuanImageToVideo({ dataUrl, prompt, env = process.env, f
     host: 'vclm.tencentcloudapi.com',
     version: '2024-05-23',
     action: 'SubmitImageToVideoGeneralJob',
+    region: env.SN_TENCENT_VCLM_REGION || 'ap-guangzhou',
     env,
     fetchImpl,
     payload: {
@@ -263,6 +261,7 @@ async function describeHunyuanImageToVideo({ jobId, env = process.env, fetchImpl
     host: 'vclm.tencentcloudapi.com',
     version: '2024-05-23',
     action: 'DescribeImageToVideoGeneralJob',
+    region: env.SN_TENCENT_VCLM_REGION || 'ap-guangzhou',
     env,
     fetchImpl,
     payload: { JobId: id }

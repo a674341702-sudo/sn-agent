@@ -121,11 +121,9 @@ jobs:
         run: |
           tcb fn deploy sn-agent-cloudbase-ai --dir backend/cloudbase-ai --yes -e "$TCB_ENV_ID"
 
-      - name: Configure AI model and function secrets
-        env:
-          TCB_ENV_ID: ${{ secrets.TCB_ENV_ID }}
+      - name: Verify Tencent credentials are present in the deployment manifest
         run: |
-          tcb fn config update sn-agent-cloudbase-ai -e "$TCB_ENV_ID"
+          node -e "const c=JSON.parse(require('fs').readFileSync('cloudbaserc.json','utf8'));const e=c.functions?.[0]?.envVariables||{};if(!e.SN_DIRECTOR_API_KEY||!e.CLOUDBASE_ENV_ID)throw new Error('CloudBase deployment manifest is missing TokenHub or CloudBase configuration');console.log('TokenHub and CloudBase environment variables are present in the deployment manifest.');"
 
       - name: Verify deployed AI function health and CORS
         run: |

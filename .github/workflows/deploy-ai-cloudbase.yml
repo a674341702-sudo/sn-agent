@@ -74,9 +74,6 @@ jobs:
       - name: Prepare CloudBase HTTP function configuration
         env:
           TCB_ENV_ID: ${{ secrets.TCB_ENV_ID }}
-          TCB_SECRET_ID: ${{ secrets.TCB_SECRET_ID }}
-          TCB_SECRET_KEY: ${{ secrets.TCB_SECRET_KEY }}
-          TENCENTCLOUD_REGION: ${{ secrets.TENCENTCLOUD_REGION }}
           SN_DIRECTOR_API_KEY: ${{ secrets.SN_DIRECTOR_API_KEY }}
           SN_DIRECTOR_BASE_URL: ${{ secrets.SN_DIRECTOR_BASE_URL }}
           SN_DIRECTOR_MODEL: ${{ secrets.SN_DIRECTOR_MODEL }}
@@ -100,9 +97,6 @@ jobs:
               gatewayPath: '/sn-agent-ai',
               envVariables: {
                 CLOUDBASE_ENV_ID: process.env.TCB_ENV_ID,
-                TENCENTCLOUD_SECRET_ID: process.env.TCB_SECRET_ID,
-                TENCENTCLOUD_SECRET_KEY: process.env.TCB_SECRET_KEY,
-                TENCENTCLOUD_REGION: process.env.TENCENTCLOUD_REGION || 'ap-shanghai',
                 SN_DIRECTOR_API_KEY: process.env.SN_DIRECTOR_API_KEY || process.env.SN_AI_API_KEY,
                 SN_DIRECTOR_BASE_URL: process.env.SN_DIRECTOR_BASE_URL || process.env.SN_AI_BASE_URL || 'https://tokenhub.tencentmaas.com/v1',
                 SN_DIRECTOR_MODEL: process.env.SN_DIRECTOR_MODEL || process.env.SN_AI_MODEL || 'hy4-flash',

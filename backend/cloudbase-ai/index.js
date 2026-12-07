@@ -339,7 +339,7 @@ exports.main = async (event = {}) => {
       if (resultRequested) {
         const apiKey = process.env.SN_DIRECTOR_API_KEY || process.env.SN_AI_API_KEY || process.env.TOKENHUB_API_KEY;
         const result = await downloadHunyuanVideo({ jobId, apiKey });
-        return json(200, { success: true, video_data_url: result.video_data_url, size: result.size }, origin);
+        return json(200, { success: true, video_url: result.video_url }, origin);
       }
       const apiKey = process.env.SN_DIRECTOR_API_KEY || process.env.SN_AI_API_KEY || process.env.TOKENHUB_API_KEY;
       const result = await describeHunyuanImageToVideo({ jobId, apiKey });

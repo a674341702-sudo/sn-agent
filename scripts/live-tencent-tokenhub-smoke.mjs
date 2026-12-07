@@ -185,4 +185,4 @@ try {
 }
 if (liveFailures.length) throw new Error('Live Tencent model smoke failures: ' + liveFailures.join(' | '));
 
-console.log('ALL LIVE TENCENT TOKENHUB MODEL SMOKE TESTS PASSED');
+console.log('PASS live Tencent core model checks: Hy4-Flash, VCLM Hunyuan and Tenlai TTS; TIIA image enhancement ' + (TIIA_ENABLED ? 'was tested' : 'was skipped because the service is not activated'));

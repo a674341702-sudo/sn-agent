@@ -115,7 +115,7 @@ if (TIIA_ENABLED && TENCENT_SECRET_ID && TENCENT_SECRET_KEY) {
       env: {
         SN_TENCENT_SECRET_ID: TENCENT_SECRET_ID,
         SN_TENCENT_SECRET_KEY: TENCENT_SECRET_KEY,
-        SN_TENCENT_REGION: 'ap-shanghai'
+        SN_TENCENT_REGION: 'ap-guangzhou'
       }
     });
     const enhancedBuffer = Buffer.from(enhanced.dataUrl.split(',')[1], 'base64');
@@ -132,7 +132,7 @@ if (TIIA_ENABLED && TENCENT_SECRET_ID && TENCENT_SECRET_KEY) {
 const tencentEnv = {
   SN_TENCENT_SECRET_ID: TENCENT_SECRET_ID,
   SN_TENCENT_SECRET_KEY: TENCENT_SECRET_KEY,
-  SN_TENCENT_REGION: 'ap-shanghai'
+  SN_TENCENT_REGION: 'ap-guangzhou'
 };
 const videoTask = await submitHunyuanImageToVideo({
   dataUrl: imageDataUrl,

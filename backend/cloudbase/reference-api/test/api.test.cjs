@@ -6,6 +6,14 @@ function bodyOf(response) {
   return JSON.parse(response.body);
 }
 
+function makeTaskRef(uid, taskId, secret) {
+  const crypto = require('node:crypto');
+  const payload = Buffer.from(JSON.stringify({ uid, taskId, exp: Date.now() + 60_000 })).toString('base64url');
+  const key = crypto.createHash('sha256').update('sn-video-task-v1:' + secret).digest();
+  const signature = crypto.createHmac('sha256', key).update(payload).digest('base64url');
+  return payload + '.' + signature;
+}
+
 test('GET /health returns explicit parser-not-configured status', async () => {
   const response = await main({ httpMethod: 'GET', path: '/health' });
   assert.equal(response.statusCode, 200);
@@ -148,6 +156,7 @@ test('CORS preflight returns configured origin headers', async () => {
   assert.equal(response.statusCode, 204);
   assert.equal(response.headers['access-control-allow-origin'], 'https://a674341702-sudo.github.io');
   assert.equal(response.headers['access-control-allow-methods'], 'GET,POST,OPTIONS');
+  assert.match(response.headers['access-control-allow-headers'], /authorization/i);
 });
 
 
@@ -175,6 +184,7 @@ test('POST /video/generate submits an async task through the isolated adapter', 
     });
     assert.equal(response.statusCode, 202);
     assert.equal(bodyOf(response).task_id, 'route_task_1');
+    assert.equal(typeof bodyOf(response).task_ref, 'string');
   } finally {
     global.fetch = previousFetch;
     if (previousKey === undefined) delete process.env.DASHSCOPE_API_KEY;
@@ -201,7 +211,7 @@ test('GET /video/status queries task state without starting another generation',
       httpMethod: 'GET',
       path: '/video/status',
       headers: { authorization: 'Bearer test-user-token' },
-      queryStringParameters: { task_id: 'route_task_1' }
+      queryStringParameters: { task_ref: makeTaskRef('test-video-user', 'route_task_1', 'test-key-never-real') }
     });
     assert.equal(response.statusCode, 200);
     assert.equal(bodyOf(response).task_status, 'RUNNING');
@@ -241,10 +251,42 @@ test('video generation rejects unauthenticated requests before provider submissi
   }
 });
 
-test('GET /video/status requires a task id', async () => {
+test('GET /video/status requires an owner-bound task reference', async () => {
   const response = await main({ httpMethod: 'GET', path: '/video/status' });
   assert.equal(response.statusCode, 400);
-  assert.equal(bodyOf(response).code, 'MISSING_TASK_ID');
+  assert.equal(bodyOf(response).code, 'MISSING_TASK_REF');
+});
+
+test('GET /video/status denies another authenticated user task reference', async () => {
+  const previousKey = process.env.DASHSCOPE_API_KEY;
+  const previousEndpoint = process.env.DASHSCOPE_VIDEO_ENDPOINT;
+  const previousFetch = global.fetch;
+  process.env.DASHSCOPE_API_KEY = 'test-key-never-real';
+  process.env.DASHSCOPE_VIDEO_ENDPOINT = 'https://ws-example.cn-beijing.maas.aliyuncs.com/api/v1/services/aigc/video-generation/video-synthesis';
+  let providerCalled = false;
+  global.fetch = async (url) => {
+    if (String(url).includes('/auth/v1/user/me')) return { ok: true, status: 200, json: async () => ({ sub: 'different-user' }) };
+    providerCalled = true;
+    throw new Error('provider must not be called for a foreign task');
+  };
+  try {
+    const taskRef = makeTaskRef('original-owner', 'route_task_1', 'test-key-never-real');
+    const response = await main({
+      httpMethod: 'GET',
+      path: '/video/status',
+      headers: { authorization: 'Bearer test-user-token' },
+      queryStringParameters: { task_ref: taskRef }
+    });
+    assert.equal(response.statusCode, 403);
+    assert.equal(bodyOf(response).code, 'TASK_ACCESS_DENIED');
+    assert.equal(providerCalled, false);
+  } finally {
+    global.fetch = previousFetch;
+    if (previousKey === undefined) delete process.env.DASHSCOPE_API_KEY;
+    else process.env.DASHSCOPE_API_KEY = previousKey;
+    if (previousEndpoint === undefined) delete process.env.DASHSCOPE_VIDEO_ENDPOINT;
+    else process.env.DASHSCOPE_VIDEO_ENDPOINT = previousEndpoint;
+  }
 });
 
 test('POST / auth-anonymous proxies credentials without exposing device headers to browser CORS', async () => {

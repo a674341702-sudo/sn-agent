@@ -278,7 +278,7 @@ exports.main = async (event = {}) => {
           enabled: ready.imageToVideo,
           status: ready.imageToVideo ? 'configured_unverified' : 'not_configured',
           provider: '腾讯云混元生视频',
-          model: 'SubmitImageToVideoGeneralJob'
+          model: 'hy-video-v1.5 / VCLM（按可用凭证选择）'
         }
       }
     }, origin);

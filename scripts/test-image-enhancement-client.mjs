@@ -46,7 +46,7 @@ const enhanced = await enhanceMerchantHeroImage(original, { enabled: true, confi
 assert.equal(enhanced.status, 'enhanced');
 assert.equal(enhanced.file.type, 'image/png');
 assert.equal(enhanced.file.name, '门店门头-增强.png');
-assert.equal(calls, 3);
+assert.equal(calls, 4);
 
 const mainSource = readFileSync(new URL('../src/main.js', import.meta.url), 'utf8');
 const htmlSource = readFileSync(new URL('../index.html', import.meta.url), 'utf8');

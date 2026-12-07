@@ -202,18 +202,22 @@ async function authenticatedIdentity(event) {
 
 // TIIA remains configured but disabled until its separate Tencent service activation is confirmed.
 function providerConfiguration() {
-  const tokenHubKey = process.env.SN_DIRECTOR_API_KEY || process.env.SN_AI_API_KEY || process.env.TOKENHUB_API_KEY;
+  const tokenHubKey = String(process.env.SN_DIRECTOR_API_KEY || process.env.SN_AI_API_KEY || process.env.TOKENHUB_API_KEY || '').trim();
   const tencentImageConfigured = Boolean(
     (process.env.SN_TENCENT_SECRET_ID || process.env.TCB_SECRET_ID) &&
     (process.env.SN_TENCENT_SECRET_KEY || process.env.TCB_SECRET_KEY)
   );
   const tencentImageEnabled = tencentImageConfigured &&
     String(process.env.SN_TENCENT_TIIA_ENABLED || '').toLowerCase() === 'true';
+  // Image-to-video can use either Tencent VCLM credentials or the Tencent
+  // TokenHub key. Do not hide the capability just because VCLM keys are absent.
+  // TokenHub validates the hy-video-v1.5 entitlement when the first job is submitted.
+  const imageToVideoConfigured = Boolean(tokenHubKey || tencentImageConfigured);
   return {
     director: Boolean(tokenHubKey),
     upscale: tencentImageEnabled,
     upscaleConfigured: tencentImageConfigured,
-    imageToVideo: Boolean((process.env.SN_TENCENT_SECRET_ID || process.env.TCB_SECRET_ID) && (process.env.SN_TENCENT_SECRET_KEY || process.env.TCB_SECRET_KEY)),
+    imageToVideo: imageToVideoConfigured,
     tts: tencentImageConfigured
   };
 }
@@ -255,7 +259,7 @@ exports.main = async (event = {}) => {
       providers: {
         director_llm: { configured: ready.director, enabled: ready.director, provider: '腾讯云 TokenHub', model: process.env.SN_DIRECTOR_MODEL || process.env.SN_AI_MODEL || 'hy4-flash' },
         upscale: { configured: ready.upscaleConfigured, enabled: ready.upscale, provider: '腾讯云图像处理', model: 'EnhanceImage', reason: ready.upscale ? '' : '腾讯云 TIIA EnhanceImage 尚未在控制台启用' },
-        image_to_video: { configured: ready.imageToVideo, enabled: ready.imageToVideo, provider: '腾讯云混元生视频', model: 'SubmitImageToVideoGeneralJob' },
+        image_to_video: { configured: ready.imageToVideo, enabled: ready.imageToVideo, provider: '腾讯云混元生视频', model: 'hy-video-v1.5 / VCLM（按可用凭证选择）' },
         tts: { configured: ready.tts, enabled: ready.tts, provider: '腾讯云语音合成', model: 'TextToVoice' }
       }
     }, origin);
@@ -266,13 +270,13 @@ exports.main = async (event = {}) => {
     return json(200, {
       success: true,
       image_to_video: ready.imageToVideo,
-      image_to_video_engine: ready.imageToVideo ? '腾讯云混元生视频 API' : null,
-      image_to_video_reason: ready.imageToVideo ? '' : '腾讯云混元生视频 API 凭证尚未注入云函数',
+      image_to_video_engine: ready.imageToVideo ? '腾讯云 TokenHub hy-video-v1.5 / VCLM' : null,
+      image_to_video_reason: ready.imageToVideo ? 'TokenHub 模型订阅权限将在提交任务时由腾讯云校验' : '腾讯云 TokenHub API Key 尚未注入云函数',
       provider_slots: {
         image_to_video: {
           configured: ready.imageToVideo,
           enabled: ready.imageToVideo,
-          status: ready.imageToVideo ? 'ready' : 'not_configured',
+          status: ready.imageToVideo ? 'configured_unverified' : 'not_configured',
           provider: '腾讯云混元生视频',
           model: 'SubmitImageToVideoGeneralJob'
         }

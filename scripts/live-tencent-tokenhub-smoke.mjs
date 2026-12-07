@@ -6,6 +6,7 @@ const BASE = 'https://tokenhub.tencentmaas.com/v1';
 const API_KEY = String(process.env.SN_DIRECTOR_API_KEY || process.env.SN_AI_API_KEY || process.env.TOKENHUB_API_KEY || '').trim();
 const TENCENT_SECRET_ID = String(process.env.TCB_SECRET_ID || process.env.TENCENTCLOUD_SECRET_ID || '').trim();
 const TENCENT_SECRET_KEY = String(process.env.TCB_SECRET_KEY || process.env.TENCENTCLOUD_SECRET_KEY || '').trim();
+const TIIA_ENABLED = String(process.env.SN_TENCENT_TIIA_ENABLED || '').toLowerCase() === 'true';
 if (!API_KEY) throw new Error('Live smoke test requires SN_DIRECTOR_API_KEY or SN_AI_API_KEY');
 
 function crc32(buffer) {
@@ -107,7 +108,7 @@ assert.ok((typeof directorText === 'string' && directorText.length > 20) ||
 console.log('PASS Hy4-Flash multimodal director');
 
 // 2. Tencent Cloud TIIA EnhanceImage (may remain disabled until the account service is activated).
-if (TENCENT_SECRET_ID && TENCENT_SECRET_KEY) {
+if (TIIA_ENABLED && TENCENT_SECRET_ID && TENCENT_SECRET_KEY) {
   try {
     const enhanced = await upscaleImageWithTencentTiia({
       dataUrl: imageDataUrl,
@@ -124,7 +125,7 @@ if (TENCENT_SECRET_ID && TENCENT_SECRET_KEY) {
     console.log('SKIP Tencent TIIA EnhanceImage: ' + String(error.message || error));
   }
 } else {
-  console.log('SKIP Tencent TIIA EnhanceImage: SecretId/SecretKey not configured');
+  console.log('SKIP Tencent TIIA EnhanceImage: service is not activated; original image remains the safe fallback');
 }
 
 // 3. Hunyuan Video hy-video-v1.5 image-to-video.

@@ -90,7 +90,7 @@ function extractModelText(content) {
 }
 
 function parseModelJson(content) {
-  const raw = String(content || "").replace(/^\\uFEFF/, "").trim()
+  const raw = String(content || "").replace(/^\uFEFF/, "").trim()
     .replace(/^\x60\x60\x60(?:json)?\s*/i, "").replace(/\s*\x60\x60\x60$/, "");
   const start = raw.indexOf("{");
   if (start < 0) throw new Error("模型没有返回有效 JSON");
@@ -99,7 +99,7 @@ function parseModelJson(content) {
     const ch = raw[i];
     if (inString) {
       if (escaped) escaped = false;
-      else if (ch === "\\\\") escaped = true;
+      else if (ch === "\\") escaped = true;
       else if (ch === '"') inString = false;
       continue;
     }

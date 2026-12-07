@@ -213,7 +213,7 @@ function providerConfiguration() {
     director: Boolean(tokenHubKey),
     upscale: tencentImageEnabled,
     upscaleConfigured: tencentImageConfigured,
-    imageToVideo: Boolean(tokenHubKey),
+    imageToVideo: Boolean((process.env.SN_TENCENT_SECRET_ID || process.env.TCB_SECRET_ID) && (process.env.SN_TENCENT_SECRET_KEY || process.env.TCB_SECRET_KEY)),
     tts: Boolean(tokenHubKey)
   };
 }
@@ -256,7 +256,7 @@ exports.main = async (event = {}) => {
       providers: {
         director_llm: { configured: ready.director, enabled: ready.director, provider: '腾讯云 TokenHub', model: process.env.SN_DIRECTOR_MODEL || process.env.SN_AI_MODEL || 'hy4-flash' },
         upscale: { configured: ready.upscaleConfigured, enabled: ready.upscale, provider: '腾讯云图像处理', model: 'EnhanceImage', reason: ready.upscale ? '' : '腾讯云 TIIA EnhanceImage 尚未在控制台启用' },
-        image_to_video: { configured: ready.imageToVideo, enabled: ready.imageToVideo, provider: '腾讯云 TokenHub', model: 'hy-video-v1.5' },
+        image_to_video: { configured: ready.imageToVideo, enabled: ready.imageToVideo, provider: '腾讯云混元生视频', model: 'SubmitImageToVideoGeneralJob' },
         tts: { configured: ready.tts, enabled: ready.tts, provider: '腾讯云 TokenHub', model: 'tenlai-tts-v1.0' }
       }
     }, origin);
@@ -267,15 +267,15 @@ exports.main = async (event = {}) => {
     return json(200, {
       success: true,
       image_to_video: ready.imageToVideo,
-      image_to_video_engine: ready.imageToVideo ? '腾讯云 TokenHub hy-video-v1.5' : null,
-      image_to_video_reason: ready.imageToVideo ? '' : '腾讯云 TokenHub API Key 尚未注入云函数',
+      image_to_video_engine: ready.imageToVideo ? '腾讯云混元生视频 API' : null,
+      image_to_video_reason: ready.imageToVideo ? '' : '腾讯云混元生视频 API 凭证尚未注入云函数',
       provider_slots: {
         image_to_video: {
           configured: ready.imageToVideo,
           enabled: ready.imageToVideo,
           status: ready.imageToVideo ? 'ready' : 'not_configured',
-          provider: '腾讯云 TokenHub',
-          model: 'hy-video-v1.5'
+          provider: '腾讯云混元生视频',
+          model: 'SubmitImageToVideoGeneralJob'
         }
       }
     }, origin);
@@ -318,11 +318,10 @@ exports.main = async (event = {}) => {
     const ip = headerValue(headers, 'x-forwarded-for') || headerValue(headers, 'x-real-ip') || 'unknown';
     if (!allowRequest('ip:' + ip) || !allowRequest('user:' + identity.uid)) return json(429, { error: 'rate_limited' }, origin);
     try {
-      const apiKey = process.env.SN_DIRECTOR_API_KEY || process.env.SN_AI_API_KEY || process.env.TOKENHUB_API_KEY;
       const result = await submitHunyuanImageToVideo({
         dataUrl: body.image_data_url || body.data_url,
         prompt: body.prompt,
-        apiKey
+        env: process.env
       });
       return json(202, result, origin);
     } catch (error) {
@@ -345,8 +344,7 @@ exports.main = async (event = {}) => {
         const result = await downloadHunyuanVideo({ jobId, apiKey });
         return json(200, { success: true, video_data_url: result.video_data_url, size: result.size }, origin);
       }
-      const apiKey = process.env.SN_DIRECTOR_API_KEY || process.env.SN_AI_API_KEY || process.env.TOKENHUB_API_KEY;
-      const result = await describeHunyuanImageToVideo({ jobId, apiKey });
+      const result = await describeHunyuanImageToVideo({ jobId, env: process.env });
       return json(200, result, origin);
     } catch (error) {
       return json(502, { error: 'image_to_video_query_failed', message: String(error.message || error).slice(0, 220) }, origin);

@@ -1,4 +1,5 @@
 from html.parser import HTMLParser
+import json
 from pathlib import Path
 import subprocess
 import tempfile
@@ -61,6 +62,9 @@ for path, tokens in checks.items():
     source = Path(path).read_text(encoding="utf-8")
     for token in tokens:
         assert token in source, f"{path} missing required production capability token: {token}"
+
+capacitor = json.loads(Path("capacitor.config.json").read_text(encoding="utf-8"))
+assert capacitor.get("plugins", {}).get("CapacitorHttp", {}).get("enabled") is True, "Android must use native Capacitor HTTP for signed Tencent COS MP4 downloads"
 
 config = Path("public/xiaozhi-config.js").read_text(encoding="utf-8")
 assert "aiEndpoint" in config and "ttsEndpoint" in config and "cloudBasePublishableKey" in config, "runtime TTS and CloudBase config must exist"

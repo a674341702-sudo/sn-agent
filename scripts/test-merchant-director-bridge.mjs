@@ -83,6 +83,33 @@ const response = await requestMerchantDirectorPlan({
 });
 assert.equal(response.configured, true);
 assert.equal(sentBody.brief.shop, '昆明门店宣传');
+let directorAttempts = 0;
+const retriedDirector = await requestMerchantDirectorPlan({
+  files,
+  brief: '503恢复测试',
+  config: { directorEndpoint: 'https://example.invalid/sn-agent-ai', cloudBasePublishableKey: 'publishable-test-key' },
+  getAccessToken: async () => 'cloudbase-user-jwt',
+  fetchImpl: async () => {
+    directorAttempts++;
+    if (directorAttempts === 1) {
+      return { ok: false, status: 503, json: async () => ({ message: 'CloudBase gateway temporarily unavailable' }) };
+    }
+    return {
+      ok: true, status: 200,
+      json: async () => ({
+        success: true, model: 'mock',
+        script: '欢迎到店。',
+        storyboard: fallback.map((shot, index) => ({
+          asset_index: index, role: shot.role, caption: shot.caption,
+          narration: '欢迎到店。', duration_seconds: shot.duration_seconds
+        }))
+      })
+    };
+  }
+});
+assert.equal(retriedDirector.configured, true, 'one transient CloudBase 503 should be retried');
+assert.equal(directorAttempts, 2, 'retry at most once for a gateway 503');
+
 assert.equal(sentBody.brief.industry, '餐饮探店');
 assert.equal(sentBody.media.length, 5);
 assert.equal(sentBody.assets.length, 5);

@@ -1,4 +1,4 @@
-const { upscaleImageWithTokenHub, submitHunyuanImageToVideo, describeHunyuanImageToVideo, downloadHunyuanVideo, getTenlaiVoiceCatalog, synthesizeTenlaiTts } = require('./tencent-media');
+const { upscaleImageWithTencentTiia, submitHunyuanImageToVideo, describeHunyuanImageToVideo, downloadHunyuanVideo, getTenlaiVoiceCatalog, synthesizeTenlaiTts } = require('./tencent-media');
 
 const allowedOrigins = new Set(
   String(process.env.CORS_ORIGINS || process.env.CORS_ORIGIN || "https://a674341702-sudo.github.io")
@@ -202,9 +202,13 @@ async function authenticatedIdentity(event) {
 
 function providerConfiguration() {
   const tokenHubKey = process.env.SN_DIRECTOR_API_KEY || process.env.SN_AI_API_KEY || process.env.TOKENHUB_API_KEY;
+  const tencentImageReady = Boolean(
+    (process.env.TENCENTCLOUD_SECRET_ID || process.env.TCB_SECRET_ID) &&
+    (process.env.TENCENTCLOUD_SECRET_KEY || process.env.TCB_SECRET_KEY)
+  );
   return {
     director: Boolean(tokenHubKey),
-    upscale: Boolean(tokenHubKey),
+    upscale: tencentImageReady,
     imageToVideo: Boolean(tokenHubKey),
     tts: Boolean(tokenHubKey)
   };
@@ -247,7 +251,7 @@ exports.main = async (event = {}) => {
       success: true,
       providers: {
         director_llm: { configured: ready.director, enabled: ready.director, provider: '腾讯云 TokenHub', model: process.env.SN_DIRECTOR_MODEL || process.env.SN_AI_MODEL || 'hy4-flash' },
-        upscale: { configured: ready.upscale, enabled: ready.upscale, provider: '腾讯云 TokenHub', model: 'WAND-Enhance+' },
+        upscale: { configured: ready.upscale, enabled: ready.upscale, provider: '腾讯云图像处理', model: 'EnhanceImage' },
         image_to_video: { configured: ready.imageToVideo, enabled: ready.imageToVideo, provider: '腾讯云 TokenHub', model: 'hy-video-v1.5' },
         tts: { configured: ready.tts, enabled: ready.tts, provider: '腾讯云 TokenHub', model: 'tenlai-tts-v1.0' }
       }
@@ -291,11 +295,9 @@ exports.main = async (event = {}) => {
     const ip = headerValue(headers, 'x-forwarded-for') || headerValue(headers, 'x-real-ip') || 'unknown';
     if (!allowRequest('ip:' + ip) || !allowRequest('user:' + identity.uid)) return json(429, { error: 'rate_limited' }, origin);
     try {
-      const apiKey = process.env.SN_DIRECTOR_API_KEY || process.env.SN_AI_API_KEY || process.env.TOKENHUB_API_KEY;
-      const result = await upscaleImageWithTokenHub({
+      const result = await upscaleImageWithTencentTiia({
         dataUrl: body.image_data_url || body.data_url,
-        apiKey,
-        scale: body.scale || 2
+        env: process.env
       });
       return json(200, { success: true, data_url: result.dataUrl, task_id: result.task_id }, origin);
     } catch (error) {

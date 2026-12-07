@@ -78,6 +78,34 @@ assert.equal(recoveredProviderStatus.configured, true, 'provider status GET shou
 assert.equal(providerStatusCalls, 2, 'provider status GET retries only once');
 assert.equal(safeStatusPostCalls, 1, 'a recovered provider status must send exactly one director request');
 
+// Android Photo Picker may report a generic MIME type even for a real JPG.
+const genericMimeFiles = Array.from({ length: 5 }, (_, index) => ({
+  name: 'android-photo-' + index + '.jpg',
+  type: 'application/octet-stream',
+  size: 4096
+}));
+let genericMimeBody;
+const genericMimeResult = await requestMerchantDirectorPlan({
+  files: genericMimeFiles,
+  brief: '安卓照片兼容',
+  config: { directorEndpoint: 'https://example.invalid/sn-agent-ai', cloudBasePublishableKey: 'publishable-test-key' },
+  getAccessToken: async () => 'cloudbase-user-jwt',
+  fetchImpl: async (_url, options) => {
+    genericMimeBody = JSON.parse(options.body);
+    return { ok: true, status: 200, json: async () => ({
+      success: true, script: '欢迎到店。',
+      storyboard: fallback.map((shot, index) => ({
+        asset_index: index, role: shot.role, caption: shot.caption,
+        narration: '欢迎到店。', duration_seconds: shot.duration_seconds
+      }))
+    }) };
+  }
+});
+assert.equal(genericMimeResult.configured, true, 'JPG extension must remain eligible when Android returns a generic MIME type');
+assert.ok(genericMimeBody.assets.every(asset => asset.media_type === 'image'),
+  'generic Android image MIME must not be misclassified as video');
+assert.ok(genericMimeBody.media.every(media => media.dataUrl.startsWith('data:image/jpeg;base64,')));
+
 let sentBody;
 const response = await requestMerchantDirectorPlan({
   files,

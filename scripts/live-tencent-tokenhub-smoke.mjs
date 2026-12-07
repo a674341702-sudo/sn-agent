@@ -128,49 +128,61 @@ if (TIIA_ENABLED && TENCENT_SECRET_ID && TENCENT_SECRET_KEY) {
   console.log('SKIP Tencent TIIA EnhanceImage: service is not activated; original image remains the safe fallback');
 }
 
+const liveFailures = [];
 // 3. Tencent Hunyuan VCLM image-to-video.
-const tencentEnv = {
-  SN_TENCENT_SECRET_ID: TENCENT_SECRET_ID,
-  SN_TENCENT_SECRET_KEY: TENCENT_SECRET_KEY,
-  SN_TENCENT_REGION: 'ap-guangzhou'
-};
-const videoTask = await submitHunyuanImageToVideo({
-  dataUrl: imageDataUrl,
-  prompt: '镜头平稳缓慢推进，突出店铺门头和招牌，保持画面真实自然。',
-  env: tencentEnv
-});
-assert.ok(videoTask.task_id, 'Tencent Hunyuan Video did not return JobId');
-let videoUrl = '';
-for (let attempt = 0; attempt < 75; attempt++) {
-  await delay(4000);
-  const status = await describeHunyuanImageToVideo({ jobId: videoTask.task_id, env: tencentEnv });
-  if (status.status === 'failed') throw new Error('Tencent Hunyuan Video task failed: ' + JSON.stringify(status.error || {}));
-  if (status.status === 'succeeded') { videoUrl = status.videos?.[0]?.url || ''; break; }
+try {
+  const tencentEnv = {
+    SN_TENCENT_SECRET_ID: TENCENT_SECRET_ID,
+    SN_TENCENT_SECRET_KEY: TENCENT_SECRET_KEY,
+    SN_TENCENT_REGION: 'ap-guangzhou'
+  };
+  const videoTask = await submitHunyuanImageToVideo({
+    dataUrl: imageDataUrl,
+    prompt: '镜头平稳缓慢推进，突出店铺门头和招牌，保持画面真实自然。',
+    env: tencentEnv
+  });
+  assert.ok(videoTask.task_id, 'Tencent Hunyuan Video did not return JobId');
+  let videoUrl = '';
+  for (let attempt = 0; attempt < 75; attempt++) {
+    await delay(4000);
+    const status = await describeHunyuanImageToVideo({ jobId: videoTask.task_id, env: tencentEnv });
+    if (status.status === 'failed') throw new Error('Tencent Hunyuan Video task failed: ' + JSON.stringify(status.error || {}));
+    if (status.status === 'succeeded') { videoUrl = status.videos?.[0]?.url || ''; break; }
+  }
+  assert.ok(videoUrl, 'Tencent Hunyuan Video task did not complete within five minutes');
+  const videoResult = await downloadHunyuanVideo({ url: videoUrl });
+  const videoBuffer = Buffer.from(videoResult.video_data_url.split(',')[1], 'base64');
+  assert.ok(videoBuffer.length > 1024, 'Tencent Hunyuan Video MP4 is unexpectedly small');
+  console.log('PASS Tencent Hunyuan Video (' + videoBuffer.length + ' bytes)');
+} catch (error) {
+  liveFailures.push('Hunyuan Video: ' + String(error.message || error));
+  console.log('FAIL Tencent Hunyuan Video: ' + String(error.message || error));
 }
-assert.ok(videoUrl, 'Tencent Hunyuan Video task did not complete within five minutes');
-const videoResult = await downloadHunyuanVideo({ url: videoUrl });
-const videoBuffer = Buffer.from(videoResult.video_data_url.split(',')[1], 'base64');
-assert.ok(videoBuffer.length > 1024, 'Tencent Hunyuan Video MP4 is unexpectedly small');
-console.log('PASS Tencent Hunyuan Video (' + videoBuffer.length + ' bytes)');
 
 // 4. Tenlai Mandarin TTS.
-const tts = await tokenHubJson('/tenlai/ttsproxy/text_to_voice', {
-  method: 'POST',
-  timeoutMs: 60000,
-  body: {
-    model: 'tenlai-tts-v1.0',
-    text: '欢迎来到我们的门店，期待为您提供优质体验。',
-    voice_setting: { voice_id: 502001, speed: 1, volume: 0 },
-    audio_setting: { sample_rate: 24000 },
-    output_format: 'mp3'
-  }
-});
-const audioValue = tts.data?.audio_url || tts.data?.audio;
-assert.ok(typeof audioValue === 'string' && audioValue.length > 0, 'Tenlai returned no audio data');
-let audioBuffer;
-if (audioValue.startsWith('https://')) audioBuffer = (await download(audioValue, 'audio/', 8 * 1024 * 1024)).buffer;
-else audioBuffer = Buffer.from(audioValue.replace(/^data:audio\/[^;]+;base64,/, ''), 'base64');
-assert.ok(audioBuffer.length > 1024, 'Tenlai MP3 is unexpectedly small');
-console.log('PASS Tenlai Mandarin TTS (' + audioBuffer.length + ' bytes)');
+try {
+  const tts = await tokenHubJson('/tenlai/ttsproxy/text_to_voice', {
+    method: 'POST',
+    timeoutMs: 60000,
+    body: {
+      model: 'tenlai-tts-v1.0',
+      text: '欢迎来到我们的门店，期待为您提供优质体验。',
+      voice_setting: { voice_id: 502001, speed: 1, volume: 0 },
+      audio_setting: { sample_rate: 24000 },
+      output_format: 'mp3'
+    }
+  });
+  const audioValue = tts.data?.audio_url || tts.data?.audio;
+  assert.ok(typeof audioValue === 'string' && audioValue.length > 0, 'Tenlai returned no audio data');
+  let audioBuffer;
+  if (audioValue.startsWith('https://')) audioBuffer = (await download(audioValue, 'audio/', 8 * 1024 * 1024)).buffer;
+  else audioBuffer = Buffer.from(audioValue.replace(/^data:audio\\/[^;]+;base64,/, ''), 'base64');
+  assert.ok(audioBuffer.length > 1024, 'Tenlai MP3 is unexpectedly small');
+  console.log('PASS Tenlai Mandarin TTS (' + audioBuffer.length + ' bytes)');
+} catch (error) {
+  liveFailures.push('Tenlai TTS: ' + String(error.message || error));
+  console.log('FAIL Tenlai Mandarin TTS: ' + String(error.message || error));
+}
+if (liveFailures.length) throw new Error('Live Tencent model smoke failures: ' + liveFailures.join(' | '));
 
 console.log('ALL LIVE TENCENT TOKENHUB MODEL SMOKE TESTS PASSED');

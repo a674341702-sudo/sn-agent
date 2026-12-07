@@ -176,7 +176,7 @@ try {
   assert.ok(typeof audioValue === 'string' && audioValue.length > 0, 'Tenlai returned no audio data');
   let audioBuffer;
   if (audioValue.startsWith('https://')) audioBuffer = (await download(audioValue, 'audio/', 8 * 1024 * 1024)).buffer;
-  else audioBuffer = Buffer.from(audioValue.replace(/^data:audio\\/[^;]+;base64,/, ''), 'base64');
+  else audioBuffer = Buffer.from(audioValue.startsWith('data:') ? audioValue.slice(audioValue.indexOf(',') + 1) : audioValue, 'base64');
   assert.ok(audioBuffer.length > 1024, 'Tenlai MP3 is unexpectedly small');
   console.log('PASS Tenlai Mandarin TTS (' + audioBuffer.length + ' bytes)');
 } catch (error) {

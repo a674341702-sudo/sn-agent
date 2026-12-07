@@ -162,17 +162,14 @@ function sha256(value) {
   return crypto.createHash('sha256').update(value, 'utf8').digest('hex');
 }
 
-async function callTencentTiia(action, payload, env = process.env, fetchImpl = globalThis.fetch) {
+async function callTencentCloudApi({ service, host, version, action, payload, env = process.env, fetchImpl = globalThis.fetch } = {}) {
   const secretId = String(env.SN_TENCENT_SECRET_ID || env.TCB_SECRET_ID || '').trim();
   const secretKey = String(env.SN_TENCENT_SECRET_KEY || env.TCB_SECRET_KEY || '').trim();
   const region = String(env.SN_TENCENT_REGION || 'ap-shanghai').trim();
-  if (!secretId || !secretKey) throw new Error('腾讯云图像处理 API 凭证尚未配置');
-  const host = 'tiia.tencentcloudapi.com';
-  const service = 'tiia';
-  const version = '2019-05-29';
+  if (!secretId || !secretKey) throw new Error('腾讯云 API 凭证尚未配置');
   const timestamp = Math.floor(Date.now() / 1000);
   const date = new Date(timestamp * 1000).toISOString().slice(0, 10);
-  const body = JSON.stringify(payload);
+  const body = JSON.stringify(payload || {});
   const canonicalHeaders = 'content-type:application/json; charset=utf-8\nhost:' + host + '\n';
   const signedHeaders = 'content-type;host';
   const canonicalRequest = 'POST\n/\n\n' + canonicalHeaders + '\n' + signedHeaders + '\n' + sha256(body);
@@ -195,14 +192,26 @@ async function callTencentTiia(action, payload, env = process.env, fetchImpl = g
       'X-TC-Region': region
     },
     body,
-    signal: AbortSignal.timeout(45000)
+    signal: AbortSignal.timeout(60000)
   });
   const data = await response.json().catch(() => ({}));
   if (!response.ok || data?.Response?.Error) {
     const error = data?.Response?.Error || {};
-    throw new Error('腾讯云图像处理失败：' + String(error.Message || error.Code || response.status).slice(0, 200));
+    throw new Error('腾讯云 ' + service + ' API ' + action + ' 失败：' + String(error.Message || error.Code || response.status).slice(0, 200));
   }
   return data.Response || {};
+}
+
+async function callTencentTiia(action, payload, env = process.env, fetchImpl = globalThis.fetch) {
+  return callTencentCloudApi({
+    service: 'tiia',
+    host: 'tiia.tencentcloudapi.com',
+    version: '2019-05-29',
+    action,
+    payload,
+    env,
+    fetchImpl
+  });
 }
 
 async function upscaleImageWithTencentTiia({ dataUrl, env = process.env, fetchImpl = globalThis.fetch } = {}) {
@@ -223,52 +232,48 @@ async function upscaleImageWithTencentTiia({ dataUrl, env = process.env, fetchIm
   return { dataUrl: 'data:' + mime + ';base64,' + output.toString('base64'), request_id: result.RequestId || '' };
 }
 
-async function submitHunyuanImageToVideo({ dataUrl, prompt, apiKey, fetchImpl = globalThis.fetch } = {}) {
-  const image = imageDataUrl(dataUrl, 10 * 1024 * 1024);
-  if (!['image/jpeg', 'image/png'].includes(image.mime)) {
-    throw new Error('腾讯混元 hy-video-v1.5 图生视频目前仅接受 JPG 或 PNG 图片');
-  }
-  const cleanPrompt = String(prompt || '').trim();
-  if (cleanPrompt.length > 200) throw new Error('动态镜头描述不能超过200个字符');
-  const result = await tokenHubJson('/wand/hunyuan-video/generation', {
-    apiKey,
-    method: 'POST',
+async function submitHunyuanImageToVideo({ dataUrl, prompt, env = process.env, fetchImpl = globalThis.fetch } = {}) {
+  const image = imageDataUrl(dataUrl, 8 * 1024 * 1024);
+  const text = String(prompt || '').trim().slice(0, 200);
+  if (!text) throw new Error('图生视频提示词不能为空');
+  const result = await callTencentCloudApi({
+    service: 'vclm',
+    host: 'vclm.tencentcloudapi.com',
+    version: '2024-05-23',
+    action: 'SubmitImageToVideoGeneralJob',
+    env,
     fetchImpl,
-    timeoutMs: 35000,
-    body: {
-      model: 'hy-video-v1.5',
-      prompt: cleanPrompt,
-      image: 'data:' + image.mime + ';base64,' + image.buffer.toString('base64')
+    payload: {
+      Image: { Base64: image.buffer.toString('base64') },
+      Prompt: text,
+      Resolution: '720p',
+      Fps: 24,
+      LogoAdd: 1
     }
   });
-  if (result.status === 'failed' || result.error) {
-    throw new Error('腾讯混元图生视频提交失败：' + String(result.error?.message || result.error || '上游拒绝任务').slice(0, 200));
-  }
-  const taskId = String(result.task_id || '').trim();
-  if (!taskId || taskId.length > 256 || !/^[A-Za-z0-9_.-]+$/.test(taskId)) {
-    throw new Error('腾讯混元没有返回有效视频任务编号');
-  }
-  return { success: true, job_id: taskId, status: 'pending', engine: '腾讯云 TokenHub hy-video-v1.5', request_id: result.request_id || '' };
+  if (!result.JobId) throw new Error('腾讯混元生视频没有返回任务编号');
+  return { success: true, task_id: String(result.JobId), request_id: String(result.RequestId || '') };
 }
 
-async function describeHunyuanImageToVideo({ jobId, apiKey, fetchImpl = globalThis.fetch } = {}) {
+async function describeHunyuanImageToVideo({ jobId, env = process.env, fetchImpl = globalThis.fetch } = {}) {
   const id = String(jobId || '').trim();
-  if (!id || id.length > 256 || !/^[A-Za-z0-9_.-]+$/.test(id)) throw new Error('视频任务编号格式不正确');
-  const result = await tokenHubJson('/wand/hunyuan-video/tasks/' + encodeURIComponent(id), {
-    apiKey, fetchImpl, timeoutMs: 15000
+  if (!/^[A-Za-z0-9_-]{6,100}$/.test(id)) throw new Error('图生视频任务编号无效');
+  const result = await callTencentCloudApi({
+    service: 'vclm',
+    host: 'vclm.tencentcloudapi.com',
+    version: '2024-05-23',
+    action: 'DescribeImageToVideoGeneralJob',
+    env,
+    fetchImpl,
+    payload: { JobId: id }
   });
-  const status = String(result.status || '').toLowerCase();
-  if (status === 'failed') {
-    return { success: false, status: 'failed', error: String(result.error?.message || result.error?.code || '腾讯混元视频任务失败').slice(0, 200) };
+  if (result.Status === 'FAIL') {
+    return { status: 'failed', error: { message: String(result.ErrorMessage || result.ErrorCode || '腾讯混元生视频任务失败') } };
   }
-  if (status === 'succeeded') {
-    const videoUrl = safeTencentAssetUrl(result.videos?.[0]?.url);
-    return { success: true, status: 'completed', video_url: videoUrl };
+  if (result.Status === 'DONE') {
+    return { status: 'succeeded', videos: result.ResultVideoUrl ? [{ url: result.ResultVideoUrl }] : [] };
   }
-  if (status === 'queued' || status === 'running') {
-    return { success: true, status: status === 'queued' ? 'pending' : 'running' };
-  }
-  return { success: true, status: 'unknown' };
+  return { status: result.Status === 'WAIT' ? 'queued' : 'running' };
 }
 
 async function downloadHunyuanVideo({ jobId, apiKey, fetchImpl = globalThis.fetch } = {}) {
@@ -291,6 +296,7 @@ module.exports = {
   downloadHunyuanVideo,
   tokenHubKey,
   callTencentTiia,
+  callTencentCloudApi,
   getTenlaiVoiceCatalog,
   synthesizeTenlaiTts
 };

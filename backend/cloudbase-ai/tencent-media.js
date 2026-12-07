@@ -1,5 +1,6 @@
 'use strict';
 
+const crypto = require('node:crypto');
 const TOKENHUB_BASE = 'https://tokenhub.tencentmaas.com/v1';
 const MAX_IMAGE_BYTES = 8 * 1024 * 1024;
 const MAX_VIDEO_BYTES = 12 * 1024 * 1024;
@@ -153,48 +154,76 @@ async function synthesizeTenlaiTts({ text, voice = 'xiaozhi_zh_f_warm', apiKey, 
   return { success: true, audio_data_urls: audioDataUrls, voice: selected.id };
 }
 
-async function upscaleImageWithTokenHub({ dataUrl, apiKey, scale = 2, fetchImpl = globalThis.fetch } = {}) {
-  const image = imageDataUrl(dataUrl);
-  const factor = Math.max(1, Math.min(4, Number(scale) || 2));
-  const submitted = await tokenHubJson('/wand/tool/image-super-resolution', {
-    apiKey,
-    method: 'POST',
-    fetchImpl,
-    timeoutMs: 25000,
-    body: {
-      image_url: 'data:' + image.mime + ';base64,' + image.buffer.toString('base64'),
-      mode: 'percent',
-      percent: factor
-    }
-  });
-  const taskId = String(submitted.task_id || '').trim();
-  if (!taskId || taskId.length > 256 || !/^[A-Za-z0-9_.-]+$/.test(taskId)) {
-    throw new Error('腾讯云图片增强没有返回有效任务编号');
-  }
-
-  const deadline = Date.now() + 45000;
-  let result = null;
-  while (Date.now() < deadline) {
-    await wait(2500);
-    result = await tokenHubJson('/wand/tool/image-super-resolution/tasks/' + encodeURIComponent(taskId), {
-      apiKey, fetchImpl, timeoutMs: 12000
-    });
-    if (result.status === 'failed') throw new Error('腾讯云图片增强失败：' + String(result?.error?.message || '上游任务失败').slice(0, 180));
-    if (result.status === 'completed') break;
-  }
-  if (result?.status !== 'completed' || !result?.output?.file_url) {
-    throw new Error('腾讯云图片增强任务仍在处理中，请稍后重试');
-  }
-  const fileUrl = safeTencentAssetUrl(result.output.file_url);
-  const fileResponse = await fetchImpl(fileUrl, { method: 'GET', redirect: 'follow', signal: AbortSignal.timeout(20000) });
-  if (!fileResponse.ok) throw new Error('下载腾讯云增强图片失败（HTTP ' + fileResponse.status + '）');
-  const mime = String(fileResponse.headers.get('content-type') || 'image/jpeg').split(';')[0].toLowerCase();
-  if (!['image/jpeg', 'image/png', 'image/webp'].includes(mime)) throw new Error('腾讯云图片增强返回了不支持的图片格式');
-  const output = await readLimited(fileResponse, 12 * 1024 * 1024, '增强图片');
-  return { dataUrl: 'data:' + mime + ';base64,' + output.toString('base64'), task_id: taskId };
+function hmac(key, value, encoding) {
+  return crypto.createHmac('sha256', key).update(value, 'utf8').digest(encoding);
 }
 
-// hy-video-v1.5 has a fixed 5-second, 720p output; the request must not send a resolution field.
+function sha256(value) {
+  return crypto.createHash('sha256').update(value, 'utf8').digest('hex');
+}
+
+async function callTencentTiia(action, payload, env = process.env, fetchImpl = globalThis.fetch) {
+  const secretId = String(env.TENCENTCLOUD_SECRET_ID || env.TCB_SECRET_ID || '').trim();
+  const secretKey = String(env.TENCENTCLOUD_SECRET_KEY || env.TCB_SECRET_KEY || '').trim();
+  const region = String(env.TENCENTCLOUD_REGION || 'ap-shanghai').trim();
+  if (!secretId || !secretKey) throw new Error('腾讯云图像处理 API 凭证尚未配置');
+  const host = 'tiia.tencentcloudapi.com';
+  const service = 'tiia';
+  const version = '2019-05-29';
+  const timestamp = Math.floor(Date.now() / 1000);
+  const date = new Date(timestamp * 1000).toISOString().slice(0, 10);
+  const body = JSON.stringify(payload);
+  const canonicalHeaders = 'content-type:application/json; charset=utf-8\nhost:' + host + '\n';
+  const signedHeaders = 'content-type;host';
+  const canonicalRequest = 'POST\n/\n\n' + canonicalHeaders + '\n' + signedHeaders + '\n' + sha256(body);
+  const credentialScope = date + '/' + service + '/tc3_request';
+  const stringToSign = 'TC3-HMAC-SHA256\n' + timestamp + '\n' + credentialScope + '\n' + sha256(canonicalRequest);
+  const secretDate = hmac('TC3' + secretKey, date);
+  const secretService = hmac(secretDate, service);
+  const secretSigning = hmac(secretService, 'tc3_request');
+  const signature = hmac(secretSigning, stringToSign, 'hex');
+  const authorization = 'TC3-HMAC-SHA256 Credential=' + secretId + '/' + credentialScope +
+    ', SignedHeaders=' + signedHeaders + ', Signature=' + signature;
+  const response = await fetchImpl('https://' + host + '/', {
+    method: 'POST',
+    headers: {
+      Authorization: authorization,
+      'Content-Type': 'application/json; charset=utf-8',
+      Host: host,
+      'X-TC-Action': action,
+      'X-TC-Version': version,
+      'X-TC-Timestamp': String(timestamp),
+      'X-TC-Region': region
+    },
+    body,
+    signal: AbortSignal.timeout(45000)
+  });
+  const data = await response.json().catch(() => ({}));
+  if (!response.ok || data?.Response?.Error) {
+    const error = data?.Response?.Error || {};
+    throw new Error('腾讯云图像处理失败：' + String(error.Message || error.Code || response.status).slice(0, 200));
+  }
+  return data.Response || {};
+}
+
+async function upscaleImageWithTencentTiia({ dataUrl, env = process.env, fetchImpl = globalThis.fetch } = {}) {
+  const image = imageDataUrl(dataUrl, 3 * 1024 * 1024);
+  if (!['image/jpeg', 'image/png'].includes(image.mime)) {
+    throw new Error('腾讯云 EnhanceImage 目前只支持 JPG 或 PNG 图片');
+  }
+  const result = await callTencentTiia('EnhanceImage', {
+    ImageBase64: image.buffer.toString('base64')
+  }, env, fetchImpl);
+  const encoded = String(result.EnhancedImage || '').trim();
+  if (!encoded || !/^[A-Za-z0-9+/=]+$/.test(encoded)) throw new Error('腾讯云 EnhanceImage 没有返回有效图片');
+  const output = Buffer.from(encoded, 'base64');
+  if (!output.length || output.length > 12 * 1024 * 1024) throw new Error('腾讯云增强图片大小异常');
+  let mime = 'image/jpeg';
+  if (output[0] === 0x89 && output[1] === 0x50 && output[2] === 0x4e && output[3] === 0x47) mime = 'image/png';
+  else if (output[0] === 0x42 && output[1] === 0x4d) mime = 'image/bmp';
+  return { dataUrl: 'data:' + mime + ';base64,' + output.toString('base64'), request_id: result.RequestId || '' };
+}
+
 async function submitHunyuanImageToVideo({ dataUrl, prompt, apiKey, fetchImpl = globalThis.fetch } = {}) {
   const image = imageDataUrl(dataUrl, 10 * 1024 * 1024);
   if (!['image/jpeg', 'image/png'].includes(image.mime)) {
@@ -257,11 +286,12 @@ async function downloadHunyuanVideo({ jobId, apiKey, fetchImpl = globalThis.fetc
 
 module.exports = {
   imageDataUrl,
-  upscaleImageWithTokenHub,
+  upscaleImageWithTencentTiia,
   submitHunyuanImageToVideo,
   describeHunyuanImageToVideo,
   downloadHunyuanVideo,
   tokenHubKey,
+  callTencentTiia,
   getTenlaiVoiceCatalog,
   synthesizeTenlaiTts
 };

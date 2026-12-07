@@ -111,9 +111,9 @@ assert.ok(TENCENT_SECRET_ID && TENCENT_SECRET_KEY, 'Live TIIA smoke test require
 const enhanced = await upscaleImageWithTencentTiia({
   dataUrl: imageDataUrl,
   env: {
-    TENCENTCLOUD_SECRET_ID: TENCENT_SECRET_ID,
-    TENCENTCLOUD_SECRET_KEY: TENCENT_SECRET_KEY,
-    TENCENTCLOUD_REGION: 'ap-shanghai'
+    SN_TENCENT_SECRET_ID: TENCENT_SECRET_ID,
+    SN_TENCENT_SECRET_KEY: TENCENT_SECRET_KEY,
+    SN_TENCENT_REGION: 'ap-shanghai'
   }
 });
 const enhancedBuffer = Buffer.from(enhanced.dataUrl.split(',')[1], 'base64');

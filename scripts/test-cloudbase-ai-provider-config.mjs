@@ -18,5 +18,5 @@ console.log('CloudBase director shared provider configuration tests passed.');
 assert.ok(workflow.includes("SN_DIRECTOR_API_KEY: ${{ secrets.SN_DIRECTOR_API_KEY }}"));
 assert.ok(workflow.includes("process.env.SN_DIRECTOR_API_KEY || process.env.SN_AI_API_KEY"));
 assert.ok(workflow.includes('test -n "$SN_DIRECTOR_API_KEY" || test -n "$SN_AI_API_KEY"'));
-assert.ok(workflow.includes('TENCENTCLOUD_SECRET_ID: process.env.TCB_SECRET_ID'));
-assert.ok(workflow.includes('TENCENTCLOUD_SECRET_KEY: process.env.TCB_SECRET_KEY'));
+assert.ok(workflow.includes('SN_TENCENT_SECRET_ID: process.env.TCB_SECRET_ID'));
+assert.ok(workflow.includes('SN_TENCENT_SECRET_KEY: process.env.TCB_SECRET_KEY'));

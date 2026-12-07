@@ -141,14 +141,18 @@ export async function generateImageToVideoClip({
     credentials: 'omit'
   });
   const result = await resultResponse.json().catch(() => null);
-  if (!resultResponse.ok || typeof result?.video_data_url !== 'string' ||
-      !result.video_data_url.startsWith('data:video/mp4;base64,')) {
+  if (!resultResponse.ok || typeof result?.video_url !== 'string' ||
+      !result.video_url.startsWith('https://')) {
     throw new Error(result?.message || result?.error || ('下载腾讯混元视频结果失败（HTTP ' + resultResponse.status + '）'));
   }
-  const decoded = await fetchImpl(result.video_data_url, { method: 'GET', credentials: 'omit' });
-  if (!decoded.ok) throw new Error('腾讯混元视频数据解码失败');
+  const decoded = await fetchImpl(result.video_url, { method: 'GET', credentials: 'omit', signal, cache: 'no-store' });
+  if (!decoded.ok) throw new Error('下载腾讯混元视频失败（HTTP ' + decoded.status + '），请稍后重试');
+  const contentType = String(decoded.headers?.get?.('content-type') || '').toLowerCase();
+  if (contentType && !contentType.includes('video/mp4') && !contentType.includes('application/octet-stream')) {
+    throw new Error('腾讯混元返回的文件不是 MP4 视频');
+  }
   const blob = await decoded.blob();
-  if (!blob || blob.size < 1024 || blob.size > 12 * 1024 * 1024) {
+  if (!blob || blob.size < 1024 || blob.size > 80 * 1024 * 1024) {
     throw new Error('腾讯混元视频文件大小异常，已停止导入');
   }
   return new File([blob], 'sn-ai-hero-shot.mp4', { type: 'video/mp4', lastModified: Date.now() });

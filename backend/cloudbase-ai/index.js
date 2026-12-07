@@ -248,7 +248,8 @@ exports.main = async (event = {}) => {
       providers: {
         director_llm: { configured: ready.director, enabled: ready.director, provider: '腾讯云 TokenHub', model: process.env.SN_DIRECTOR_MODEL || process.env.SN_AI_MODEL || 'hy4-flash' },
         upscale: { configured: ready.upscale, enabled: ready.upscale, provider: '腾讯云 TokenHub', model: 'WAND-Enhance+' },
-        image_to_video: { configured: ready.imageToVideo, enabled: ready.imageToVideo, provider: '腾讯云混元生视频', model: 'SubmitImageToVideoGeneralJob' }
+        image_to_video: { configured: ready.imageToVideo, enabled: ready.imageToVideo, provider: '腾讯云 TokenHub', model: 'hy-video-v1.5' },
+        tts: { configured: ready.tts, enabled: ready.tts, provider: '腾讯云 TokenHub', model: 'tenlai-tts-v1.0' }
       }
     }, origin);
   }
@@ -258,15 +259,15 @@ exports.main = async (event = {}) => {
     return json(200, {
       success: true,
       image_to_video: ready.imageToVideo,
-      image_to_video_engine: ready.imageToVideo ? '腾讯混元生视频' : null,
-      image_to_video_reason: ready.imageToVideo ? '' : '腾讯云混元 API 凭证尚未注入云函数',
+      image_to_video_engine: ready.imageToVideo ? '腾讯云 TokenHub hy-video-v1.5' : null,
+      image_to_video_reason: ready.imageToVideo ? '' : '腾讯云 TokenHub API Key 尚未注入云函数',
       provider_slots: {
         image_to_video: {
           configured: ready.imageToVideo,
           enabled: ready.imageToVideo,
           status: ready.imageToVideo ? 'ready' : 'not_configured',
-          provider: '腾讯云混元生视频',
-          model: 'SubmitImageToVideoGeneralJob'
+          provider: '腾讯云 TokenHub',
+          model: 'hy-video-v1.5'
         }
       }
     }, origin);

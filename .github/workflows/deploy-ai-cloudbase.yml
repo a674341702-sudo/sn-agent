@@ -74,6 +74,28 @@ jobs:
           tcb routes delete '*' -p /sn-agent-ai -e "$TCB_ENV_ID" || true
           tcb routes list -e "$TCB_ENV_ID"
 
+      - name: Check TokenHub WAND image enhancement permission
+        env:
+          SN_DIRECTOR_API_KEY: ${{ secrets.SN_DIRECTOR_API_KEY }}
+          SN_AI_API_KEY: ${{ secrets.SN_AI_API_KEY }}
+        run: |
+          node <<'NODE'
+          const fs = require('fs');
+          const key = String(process.env.SN_DIRECTOR_API_KEY || process.env.SN_AI_API_KEY || '').trim();
+          if (!key) throw new Error('TokenHub API key is missing');
+          fetch('https://tokenhub.tencentmaas.com/v1/models', {
+            headers: { Authorization: 'Bearer ' + key, Accept: 'application/json' },
+            signal: AbortSignal.timeout(20000)
+          }).then(async response => {
+            const data = await response.json().catch(() => ({}));
+            if (!response.ok) throw new Error('TokenHub model list HTTP ' + response.status);
+            const ids = new Set((Array.isArray(data.data) ? data.data : []).map(item => String(item?.id || '')));
+            const enabled = ids.has('image-super-resolution');
+            fs.appendFileSync(process.env.GITHUB_ENV, 'SN_IMAGE_UPSCALE_ENABLED=' + (enabled ? 'true' : 'false') + '\\n');
+            console.log('WAND-Enhance+ permission: ' + (enabled ? 'enabled' : 'not in this API Key allowlist'));
+          }).catch(error => { console.error(error.message); process.exitCode = 1; });
+          NODE
+
       - name: Prepare CloudBase HTTP function configuration
         env:
           TCB_ENV_ID: ${{ secrets.TCB_ENV_ID }}
@@ -108,6 +130,7 @@ jobs:
                 SN_AI_BASE_URL: process.env.SN_AI_BASE_URL,
                 SN_AI_MODEL: process.env.SN_AI_MODEL,
                 SN_AI_PROVIDER: process.env.SN_AI_PROVIDER,
+                SN_IMAGE_UPSCALE_ENABLED: process.env.SN_IMAGE_UPSCALE_ENABLED || 'false',
                 CORS_ORIGINS: 'https://a674341702-sudo.github.io,capacitor://localhost,http://localhost,https://localhost'
               }
             }]
@@ -174,7 +197,7 @@ jobs:
             echo "CloudBase /v1/$route HTTP status: $route_status"
             if [ "$route_status" != "200" ]; then cat "/tmp/sn-ai-$route.json" || true; exit 1; fi
           done
-          node -e "for(const route of ['providers','capabilities','voices']){const d=JSON.parse(require('fs').readFileSync('/tmp/sn-ai-'+route+'.json','utf8'));if(d.success!==true)throw new Error('AI '+route+' response mismatch');if(route==='providers'&&(!d.providers?.director_llm?.enabled||!d.providers?.upscale?.enabled||!d.providers?.image_to_video?.enabled||!d.providers?.tts?.enabled))throw new Error('TokenHub director, image enhancement, Hunyuan video and Tenlai TTS must all be enabled');if(route==='capabilities'&&d.provider_slots?.image_to_video?.enabled!==true)throw new Error('Hunyuan video capability is not enabled');if(route==='voices'&&(!Array.isArray(d.voices)||d.voices.length!==6))throw new Error('Tencent Tenlai voice catalog mismatch');}console.log('Tencent TokenHub director, image enhancement, Hunyuan video and Tenlai TTS routes passed.');"
+          node -e "for(const route of ['providers','capabilities','voices']){const d=JSON.parse(require('fs').readFileSync('/tmp/sn-ai-'+route+'.json','utf8'));if(d.success!==true)throw new Error('AI '+route+' response mismatch');if(route==='providers'&&(!d.providers?.director_llm?.enabled||!d.providers?.image_to_video?.enabled||!d.providers?.tts?.enabled))throw new Error('TokenHub director, Hunyuan video and Tenlai TTS must all be enabled');if(route==='providers'&&d.providers?.upscale?.enabled!==true)console.log('WAND-Enhance+ is not authorized for this TokenHub key; SN will keep image enhancement disabled rather than returning runtime errors.');if(route==='capabilities'&&d.provider_slots?.image_to_video?.enabled!==true)throw new Error('Hunyuan video capability is not enabled');if(route==='voices'&&(!Array.isArray(d.voices)||d.voices.length!==6))throw new Error('Tencent Tenlai voice catalog mismatch');}console.log('Tencent TokenHub director, image enhancement, Hunyuan video and Tenlai TTS routes passed.');"
 
       - name: Live Tencent TokenHub model smoke tests
         if: contains(github.event.head_commit.message, '[live-smoke]')

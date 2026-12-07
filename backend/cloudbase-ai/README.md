@@ -20,10 +20,8 @@ Set these only in CloudBase function configuration:
 | Variable | Purpose |
 |---|---|
 | `CLOUDBASE_ENV_ID` | CloudBase environment used to validate user sessions |
-| `SN_DIRECTOR_API_KEY` | TokenHub API key; shared by director, WAND image enhancement and Hunyuan video |
+| `SN_DIRECTOR_API_KEY` | TokenHub API key; shared by director, WAND image enhancement, Hunyuan video and Tenlai TTS |
 | `SN_DIRECTOR_BASE_URL` | Defaults to `https://tokenhub.tencentmaas.com/v1` |
-| `SN_DIRECTOR_MODEL` | Defaults to `hy4-flash` |
-| `SN_DIRECTOR_PROVIDER` | Display label for the configured Tencent model |
 | `SN_DIRECTOR_MODEL` | Defaults to `hy4-flash` |
 | `SN_DIRECTOR_PROVIDER` | Display label for the configured Tencent model |
 | `CORS_ORIGINS` | Exact allowed SN web and Android origins |

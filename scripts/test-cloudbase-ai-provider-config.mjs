@@ -11,9 +11,12 @@ assert.match(source, /creativeDirection \? creativeDirection \+ "\\n"/);
 assert.match(source, /modelConfigured: Boolean\(process\.env\.SN_DIRECTOR_API_KEY/);
 assert.match(source, /synthesizeTenlaiTts/);
 assert.match(source, /getTenlaiVoiceCatalog/);
+assert.match(source, /upscaleImageWithTencentTiia/);
 assert.match(source, /path\.endsWith\('\/v1\/tts'\)/);
 console.log('CloudBase director shared provider configuration tests passed.');
 
 assert.ok(workflow.includes("SN_DIRECTOR_API_KEY: ${{ secrets.SN_DIRECTOR_API_KEY }}"));
 assert.ok(workflow.includes("process.env.SN_DIRECTOR_API_KEY || process.env.SN_AI_API_KEY"));
 assert.ok(workflow.includes('test -n "$SN_DIRECTOR_API_KEY" || test -n "$SN_AI_API_KEY"'));
+assert.ok(workflow.includes('TENCENTCLOUD_SECRET_ID: process.env.TCB_SECRET_ID'));
+assert.ok(workflow.includes('TENCENTCLOUD_SECRET_KEY: process.env.TCB_SECRET_KEY'));

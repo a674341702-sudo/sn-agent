@@ -79,7 +79,7 @@ const downloaded = await downloadHunyuanVideo({
   jobId: submitted.job_id,
   env: videoEnv,
   fetchImpl: async (url, options) => {
-    if (options.headers['X-TC-Action'] === 'DescribeImageToVideoGeneralJob') {
+    if (options.headers?.['X-TC-Action'] === 'DescribeImageToVideoGeneralJob') {
       return new Response(JSON.stringify({
         Response: { Status: 'DONE', ResultVideoUrl: 'https://bucket.cos.ap-shanghai.myqcloud.com/result.mp4' }
       }), { status: 200 });

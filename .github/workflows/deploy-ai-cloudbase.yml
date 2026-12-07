@@ -184,5 +184,7 @@ jobs:
         env:
           SN_DIRECTOR_API_KEY: ${{ secrets.SN_DIRECTOR_API_KEY }}
           SN_AI_API_KEY: ${{ secrets.SN_AI_API_KEY }}
+          TCB_SECRET_ID: ${{ secrets.TCB_SECRET_ID }}
+          TCB_SECRET_KEY: ${{ secrets.TCB_SECRET_KEY }}
           SN_DIRECTOR_MODEL: ${{ secrets.SN_DIRECTOR_MODEL }}
         run: node scripts/live-tencent-tokenhub-smoke.mjs

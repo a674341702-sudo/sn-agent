@@ -29,6 +29,37 @@ assert.equal(statusOnlyCalls[0].url, 'https://sn.example.test/v1/providers');
 assert.equal(statusOnlyCalls[0].method, 'GET');
 assert.equal(statusOnlyCalls[0].body, undefined);
 
+let providerStatusCalls = 0;
+let safeStatusPostCalls = 0;
+const recoveredProviderStatus = await requestMerchantDirectorPlan({
+  files: Array.from({ length: 5 }, (_, index) => ({ name: 'status-' + index + '.jpg', type: 'image/jpeg' })),
+  brief: '供应商状态503恢复',
+  config: { aiEndpoint: 'https://sn.example.test' },
+  fetchImpl: async (url, options) => {
+    if (options.method === 'GET') {
+      providerStatusCalls++;
+      if (providerStatusCalls === 1) {
+        return { ok: false, status: 503, json: async () => ({ message: 'gateway waking' }) };
+      }
+      return { ok: true, status: 200, json: async () => ({ providers: { director_llm: { enabled: true } } }) };
+    }
+    safeStatusPostCalls++;
+    return {
+      ok: true, status: 200,
+      json: async () => ({
+        success: true, script: '欢迎到店。',
+        storyboard: fallback.map((shot, index) => ({
+          asset_index: index, role: shot.role, caption: shot.caption,
+          narration: '欢迎到店。', duration_seconds: shot.duration_seconds
+        }))
+      })
+    };
+  }
+});
+assert.equal(recoveredProviderStatus.configured, true, 'provider status GET should recover from one transient 503');
+assert.equal(providerStatusCalls, 2, 'provider status GET retries only once');
+assert.equal(safeStatusPostCalls, 1, 'a recovered provider status must send exactly one director request');
+
 const files = Array.from({ length: 5 }, (_, index) => ({
   name: 'merchant-' + index + '.jpg',
   type: 'image/jpeg'
@@ -109,6 +140,22 @@ const retriedDirector = await requestMerchantDirectorPlan({
 });
 assert.equal(retriedDirector.configured, true, 'one transient CloudBase 503 should be retried');
 assert.equal(directorAttempts, 2, 'retry at most once for a gateway 503');
+
+let providerFailureAttempts = 0;
+await assert.rejects(
+  () => requestMerchantDirectorPlan({
+    files,
+    brief: '不要重试模型错误',
+    config: { directorEndpoint: 'https://example.invalid/sn-agent-ai' },
+    getAccessToken: async () => 'cloudbase-user-jwt',
+    fetchImpl: async () => {
+      providerFailureAttempts++;
+      return { ok: false, status: 502, json: async () => ({ error: 'model_request_failed' }) };
+    }
+  }),
+  /model_request_failed/
+);
+assert.equal(providerFailureAttempts, 1, 'provider 502 must not be retried because model execution may already have occurred');
 
 assert.equal(sentBody.brief.industry, '餐饮探店');
 assert.equal(sentBody.media.length, 5);

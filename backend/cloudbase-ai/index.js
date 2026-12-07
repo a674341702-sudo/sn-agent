@@ -206,9 +206,11 @@ function providerConfiguration() {
     (process.env.TENCENTCLOUD_SECRET_ID || process.env.TCB_SECRET_ID) &&
     (process.env.TENCENTCLOUD_SECRET_KEY || process.env.TCB_SECRET_KEY)
   );
+  const upscaleEnabled = tencentImageReady && process.env.SN_IMAGE_UPSCALE_ENABLED === 'true';
   return {
     director: Boolean(tokenHubKey),
     upscale: tencentImageReady,
+    upscaleEnabled,
     imageToVideo: Boolean(tokenHubKey),
     tts: Boolean(tokenHubKey)
   };
@@ -251,7 +253,7 @@ exports.main = async (event = {}) => {
       success: true,
       providers: {
         director_llm: { configured: ready.director, enabled: ready.director, provider: '腾讯云 TokenHub', model: process.env.SN_DIRECTOR_MODEL || process.env.SN_AI_MODEL || 'hy4-flash' },
-        upscale: { configured: ready.upscale, enabled: ready.upscale, provider: '腾讯云图像处理', model: 'EnhanceImage' },
+        upscale: { configured: ready.upscale, enabled: ready.upscaleEnabled, provider: '腾讯云图像处理', model: 'EnhanceImage', reason: ready.upscaleEnabled ? '' : '腾讯云 TIIA 图像增强服务尚未通过开通状态检查，已保留原图继续制作' },
         image_to_video: { configured: ready.imageToVideo, enabled: ready.imageToVideo, provider: '腾讯云 TokenHub', model: 'hy-video-v1.5' },
         tts: { configured: ready.tts, enabled: ready.tts, provider: '腾讯云 TokenHub', model: 'tenlai-tts-v1.0' }
       }
@@ -287,6 +289,10 @@ exports.main = async (event = {}) => {
   }, origin);
 
   if (method === 'POST' && path.endsWith('/v1/images/upscale')) {
+    const readiness = providerConfiguration();
+    if (!readiness.upscaleEnabled) {
+      return json(503, { error: 'image_upscale_not_enabled', message: '腾讯云图像增强服务尚未通过开通状态检查，已保留原图继续制作' }, origin);
+    }
     if (!origin || !allowedOrigins.has(origin)) return json(403, { error: 'origin_required' }, origin);
     const body = readBody(event);
     if (!body) return json(400, { error: 'invalid_json' }, origin);

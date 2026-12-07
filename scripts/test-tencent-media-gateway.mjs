@@ -133,6 +133,17 @@ assert.ok(ttsCalls >= 2, 'long narration should be split under the Tenlai 100-ch
 assert.ok(getTenlaiVoiceCatalog().some(voice => voice.id === 'xiaozhi_zh_f_warm'));
 
 const origin = 'https://a674341702-sudo.github.io';
+process.env.SN_IMAGE_UPSCALE_ENABLED = 'false';
+const restrictedProviders = await main({
+  httpMethod: 'GET',
+  path: '/sn-agent-ai/v1/providers',
+  headers: { origin }
+});
+const restrictedBody = JSON.parse(restrictedProviders.body);
+assert.equal(restrictedBody.providers.upscale.configured, true);
+assert.equal(restrictedBody.providers.upscale.enabled, false);
+assert.match(restrictedBody.providers.upscale.reason, /未授权/);
+process.env.SN_IMAGE_UPSCALE_ENABLED = 'true';
 const providers = await main({
   httpMethod: 'GET',
   path: '/sn-agent-ai/v1/providers',

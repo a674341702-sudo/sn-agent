@@ -1,5 +1,6 @@
 import { getAiServiceUrl } from './ai-service-client.js';
 import { getCloudBaseAccessToken } from './cloudbase-storage-client.js';
+import { imageBlobToDataUrl } from './image-data-url.js';
 
 async function parseError(response, fallback) {
   try { const data = await response.json(); return data?.detail || data?.message || data?.error || fallback; }
@@ -74,31 +75,12 @@ export async function transcribeMerchantAudio(file, options = {}) {
   return { ...payload, text: text.trim() };
 }
 
-async function readFileAsDataUrl(file) {
-  if (typeof FileReader === 'function') {
-    return new Promise((resolve, reject) => {
-      const reader = new FileReader();
-      reader.onerror = () => reject(new Error('读取待增强图片失败'));
-      reader.onload = () => typeof reader.result === 'string'
-        ? resolve(reader.result)
-        : reject(new Error('图片数据格式不正确'));
-      reader.readAsDataURL(file);
-    });
-  }
-  const bytes = new Uint8Array(await file.arrayBuffer());
-  let binary = '';
-  for (let offset = 0; offset < bytes.length; offset += 0x8000) {
-    binary += String.fromCharCode(...bytes.subarray(offset, offset + 0x8000));
-  }
-  if (typeof btoa !== 'function') throw new Error('当前设备不支持图片 Base64 编码');
-  return 'data:' + file.type + ';base64,' + btoa(binary);
-}
 
 export async function upscaleMerchantImage(file, options = {}) {
-  if (!(file instanceof Blob) || !file.size || file.size > 8 * 1024 * 1024) {
-    throw new Error('图片增强仅支持小于8MB的有效图片');
+  if (!(file instanceof Blob) || !file.size || file.size > 20 * 1024 * 1024) {
+    throw new Error('图片增强仅支持小于20MB的有效图片');
   }
-  const dataUrl = await readFileAsDataUrl(file);
+  const dataUrl = await imageBlobToDataUrl(file);
   const result = await jsonPost('imageUpscale', {
     image_data_url: dataUrl,
     scale: options.scale || 2
@@ -111,6 +93,11 @@ export async function upscaleMerchantImage(file, options = {}) {
   const blob = await response.blob();
   if (!blob.type.startsWith('image/') || !blob.size) throw new Error('腾讯云图片增强返回的图片文件无效');
   return blob;
+}
+
+async function fetchImplDataUrl(dataUrl, fetchImpl) {
+  if (typeof fetchImpl !== 'function') throw new Error('当前环境不支持读取增强图片');
+  return fetchImpl(dataUrl);
 }
 
 async function fetchImplDataUrl(dataUrl, fetchImpl) {

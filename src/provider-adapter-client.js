@@ -12,10 +12,11 @@ function endpoint(service, config) {
   return url;
 }
 
-async function jsonPost(service, payload, { signal, fetchImpl = globalThis.fetch, config } = {}) {
-  const accessToken = await getCloudBaseAccessToken();
+async function jsonPost(service, payload, { signal, fetchImpl = globalThis.fetch, config, auth = false } = {}) {
+  const headers = { Accept: 'application/json', 'Content-Type': 'application/json' };
+  if (auth) headers.Authorization = 'Bearer ' + await getCloudBaseAccessToken();
   const response = await fetchImpl(endpoint(service, config), {
-    method: 'POST', headers: { Accept: 'application/json', 'Content-Type': 'application/json', Authorization: 'Bearer ' + accessToken },
+    method: 'POST', headers,
     body: JSON.stringify(payload || {}), signal, cache: 'no-store', credentials: 'omit'
   });
   if (!response.ok) throw new Error(await parseError(response, 'AI供应商请求失败（HTTP ' + response.status + '）'));
@@ -96,7 +97,7 @@ export async function upscaleMerchantImage(file, options = {}) {
   const result = await jsonPost('imageUpscale', {
     image_data_url: dataUrl,
     scale: options.scale || 2
-  }, options);
+  }, { ...options, auth: true });
   if (result?.success !== true || typeof result.data_url !== 'string' || !result.data_url.startsWith('data:image/')) {
     throw new Error('腾讯云图片增强没有返回有效图片');
   }

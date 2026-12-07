@@ -104,6 +104,25 @@ const event = (body, extra = {}) => {
   assert.ok(result.shots.every(shot => Number.isInteger(shot.seconds) && shot.seconds >= 1), "all shot durations must be positive integers");
   assert.ok(result.shots.every(shot => Number.isInteger(shot.assetIndex)), "all shots must map to an uploaded asset");
 
+  // TokenHub-compatible content blocks and fenced JSON must be normalized before parsing.
+  global.fetch = async url => String(url).endsWith('/auth/v1/user/me')
+    ? ({ ok: true, status: 200, json: async () => ({ sub: 'cloudbase-json-block-user' }) })
+    : ({
+      ok: true, status: 200,
+      json: async () => ({ choices: [{ message: { content: [{
+        type: "text",
+        text: "导演方案如下：\\n```json\\n" + JSON.stringify({
+          script: "欢迎到店体验。",
+          shots: Array.from({ length: 5 }, (_, index) => ({
+            title: "镜头" + index, visual: "真实素材", caption: "到店",
+            narration: "欢迎到店体验。", seconds: 6, assetIndex: index
+          }))
+        }) + "\\n```"
+      }] } }] })
+    });
+  response = await main(event(validBody));
+  assert.equal(response.statusCode, 200, "text-block and fenced JSON model responses must be parsed successfully");
+
   // Capacitor/native APK requests may omit an Origin header. They must
   // still authenticate with a real CloudBase user token before model inference.
   const nativeRequest = event(validBody, {

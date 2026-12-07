@@ -138,7 +138,7 @@ jobs:
             cat /tmp/sn-ai-health.json || true
             exit 1
           fi
-          node -e "const fs=require('fs');const data=JSON.parse(fs.readFileSync('/tmp/sn-ai-health.json','utf8'));const headers=fs.readFileSync('/tmp/sn-ai-headers','utf8').toLowerCase();if(data.status!=='ready'||data.service!=='sn-agent-cloudbase-ai')throw new Error('AI function health response mismatch');if(!headers.includes('access-control-allow-origin: https://a674341702-sudo.github.io'))throw new Error('AI function CORS header missing');console.log('CloudBase AI director health and GitHub Pages CORS passed.');"
+          node -e "const fs=require('fs');const data=JSON.parse(fs.readFileSync('/tmp/sn-ai-health.json','utf8'));const headers=fs.readFileSync('/tmp/sn-ai-headers','utf8').toLowerCase();if(data.status!=='ready'||data.service!=='sn-agent-cloudbase-ai'||data.modelConfigured!==true)throw new Error('AI function health or TokenHub key configuration mismatch');if(!headers.includes('access-control-allow-origin: https://a674341702-sudo.github.io'))throw new Error('AI function CORS header missing');console.log('CloudBase AI director health and GitHub Pages CORS passed.');"
           preflight_status="$(curl --silent --show-error -X OPTIONS \
             -H "Origin: https://a674341702-sudo.github.io" \
             -H "Access-Control-Request-Method: POST" \
@@ -173,4 +173,4 @@ jobs:
             echo "CloudBase /v1/$route HTTP status: $route_status"
             if [ "$route_status" != "200" ]; then cat "/tmp/sn-ai-$route.json" || true; exit 1; fi
           done
-          node -e "for(const route of ['providers','capabilities']){const d=JSON.parse(require('fs').readFileSync('/tmp/sn-ai-'+route+'.json','utf8'));if(d.success!==true)throw new Error('AI '+route+' response mismatch');}console.log('Tencent media capability and provider routes passed.');"
+          node -e "for(const route of ['providers','capabilities']){const d=JSON.parse(require('fs').readFileSync('/tmp/sn-ai-'+route+'.json','utf8'));if(d.success!==true)throw new Error('AI '+route+' response mismatch');if(route==='providers'&&(!d.providers?.director_llm?.enabled||!d.providers?.upscale?.enabled||!d.providers?.image_to_video?.enabled))throw new Error('TokenHub director, image enhancement and Hunyuan video must all be enabled');if(route==='capabilities'&&d.provider_slots?.image_to_video?.enabled!==true)throw new Error('Hunyuan video capability is not enabled');}console.log('Tencent TokenHub director, image enhancement and Hunyuan video routes passed.');"

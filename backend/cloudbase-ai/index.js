@@ -323,7 +323,8 @@ exports.main = async (event = {}) => {
       const result = await submitHunyuanImageToVideo({
         dataUrl: body.image_data_url || body.data_url,
         prompt: body.prompt,
-        env: process.env
+        env: process.env,
+        apiKey: process.env.SN_DIRECTOR_API_KEY || process.env.SN_AI_API_KEY || process.env.TOKENHUB_API_KEY
       });
       return json(202, result, origin);
     } catch (error) {
@@ -336,13 +337,13 @@ exports.main = async (event = {}) => {
   const jobTail = jobPosition >= 0 ? path.slice(jobPosition + jobPrefix.length) : '';
   const resultRequested = jobTail.endsWith('/result');
   const jobId = resultRequested ? jobTail.slice(0, -7) : jobTail;
-  const validJobPath = /^[A-Za-z0-9_-]{6,100}$/.test(jobId);
+  const validJobPath = /^[A-Za-z0-9_.-]{6,256}$/.test(jobId);
   if (method === 'GET' && jobPosition >= 0 && validJobPath) {
     const identity = await authenticatedIdentity(event);
     if (!identity) return json(401, { error: 'unauthorized', message: 'CloudBase 登录态无效或已过期' }, origin);
     try {
       if (resultRequested) {
-        const status = await describeHunyuanImageToVideo({ jobId, env: process.env });
+        const status = await describeHunyuanImageToVideo({ jobId, env: process.env, apiKey: process.env.SN_DIRECTOR_API_KEY || process.env.SN_AI_API_KEY || process.env.TOKENHUB_API_KEY });
         if (status.status !== 'succeeded') {
           return json(status.status === 'failed' ? 502 : 409, {
             error: status.status === 'failed' ? 'video_generation_failed' : 'video_not_ready',

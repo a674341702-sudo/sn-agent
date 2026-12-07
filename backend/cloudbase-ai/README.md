@@ -25,6 +25,7 @@ Set these only in CloudBase function configuration:
 | `SN_DIRECTOR_MODEL` | Defaults to `hy4-flash` |
 | `SN_DIRECTOR_PROVIDER` | Display label for the configured Tencent model |
 | `CORS_ORIGINS` | Exact allowed SN web and Android origins |
+| `SN_IMAGE_UPSCALE_ENABLED` | Set by deployment after checking `GET /v1/models`; WAND-Enhance+ is disabled when `image-super-resolution` is not in the API Key allowlist |
 
 The deploy workflow uses `TCB_SECRET_ID` and `TCB_SECRET_KEY` only to deploy the CloudBase function. The TokenHub data-plane API key is injected separately as `SN_DIRECTOR_API_KEY`. No credential is included in frontend configuration.
 

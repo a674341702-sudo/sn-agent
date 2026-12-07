@@ -36,7 +36,7 @@ try {
     return { ok: true, json: async () => ({ service: 'xiaozhi-tts', status: 'ready' }) };
   };
   assert.deepEqual(await checkRemoteTtsHealth(), {
-    configured: true, ready: true, engine: 'ModelScope xiaozhi-tts', error: ''
+    configured: true, ready: true, engine: '腾讯云 TokenHub Tenlai TTS', error: ''
   });
 
   globalThis.fetch = async url => {
@@ -72,28 +72,29 @@ try {
   const mp3Bytes = new Uint8Array(1100);
   mp3Bytes.set([0x49, 0x44, 0x33], 0);
   const mp3 = new Blob([mp3Bytes], { type: 'audio/mpeg' });
-  globalThis.fetch = async (url, options) => {
-    assert.equal(url, 'https://tts.example.test/v1/tts');
-    assert.equal(options.method, 'POST');
-    assert.equal(options.headers.Accept, 'audio/wav, audio/mpeg');
-    assert.ok(options.signal instanceof AbortSignal, 'TTS requests must be abortable by the timeout guard');
-    const request = JSON.parse(options.body);
-    assert.ok(['欢迎来到小智视频。', '静音测试。'].includes(request.text));
-    assert.equal(request.voice, 'xiaozhi_zh_f_warm');
-    assert.equal(request.rate, '+0%');
-    assert.equal(request.pitch, '+0Hz');
-    return {
-      ok: true,
-      headers: { get: name => name === 'content-type' ? 'audio/mpeg' : null },
-      blob: async () => mp3
-    };
+  const mp3DataUrl = 'data:audio/mpeg;base64,' + Buffer.from(mp3Bytes).toString('base64');
+  globalThis.fetch = async (url, options = {}) => {
+    if (url === 'https://tts.example.test/v1/tts') {
+      assert.equal(options.method, 'POST');
+      assert.match(options.headers.Accept, /application\/json/);
+      assert.equal(options.headers.Authorization, 'Bearer test-session');
+      assert.ok(options.signal instanceof AbortSignal, 'TTS requests must be abortable by the timeout guard');
+      const request = JSON.parse(options.body);
+      assert.ok(['欢迎来到小智视频。', '静音测试。'].includes(request.text));
+      assert.equal(request.voice, 'xiaozhi_zh_f_warm');
+      assert.equal(request.rate, '+0%');
+      assert.equal(request.pitch, '+0Hz');
+      return { ok: true, headers: { get: name => name === 'content-type' ? 'application/json' : null }, json: async () => ({ success: true, audio_data_urls: [mp3DataUrl] }) };
+    }
+    if (url === mp3DataUrl) return { ok: true, blob: async () => mp3 };
+    throw new Error('unexpected TTS request: ' + url);
   };
   globalThis.AudioContext = FakeAudioContext;
-  const generated = await synthesizeMerchantVoice({ text: '欢迎来到小智视频。' });
+  const generated = await synthesizeMerchantVoice({ text: '欢迎来到小智视频。', getAccessToken: async () => 'test-session' });
   assert.equal(generated.type, 'audio/mpeg');
   assert.equal(generated.size, 1100);
   fakeAudioIsSilent = true;
-  await assert.rejects(() => synthesizeMerchantVoice({ text: '静音测试。' }), /接近静音/);
+  await assert.rejects(() => synthesizeMerchantVoice({ text: '静音测试。', getAccessToken: async () => 'test-session' }), /接近静音/);
   fakeAudioIsSilent = false;
 
   // A response may deliver headers quickly and then stall while its audio body
@@ -114,7 +115,7 @@ try {
     })
   });
   await assert.rejects(
-    () => synthesizeMerchantVoice({ text: '下载超时测试。' }),
+    () => synthesizeMerchantVoice({ text: '下载超时测试。', getAccessToken: async () => 'test-session' }),
     /超过240秒/
   );
   globalThis.setTimeout = originalSetTimeout;
@@ -135,7 +136,7 @@ try {
     headers: { get: name => name === 'content-type' ? 'audio/wav' : null },
     blob: async () => wav
   });
-  assert.equal((await synthesizeMerchantVoice({ text: '兼容 WAV。' })).type, 'audio/wav');
+  assert.equal((await synthesizeMerchantVoice({ text: '兼容 WAV。', getAccessToken: async () => 'test-session' })).type, 'audio/wav');
 
   await assert.rejects(() => synthesizeMerchantVoice({ text: '' }), /不能为空/);
   await assert.rejects(() => synthesizeMerchantVoice({ text: '甲'.repeat(601) }), /超过600字/);

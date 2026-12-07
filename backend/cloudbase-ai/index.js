@@ -340,8 +340,17 @@ exports.main = async (event = {}) => {
     if (!identity) return json(401, { error: 'unauthorized', message: 'CloudBase 登录态无效或已过期' }, origin);
     try {
       if (resultRequested) {
-        const apiKey = process.env.SN_DIRECTOR_API_KEY || process.env.SN_AI_API_KEY || process.env.TOKENHUB_API_KEY;
-        const result = await downloadHunyuanVideo({ jobId, apiKey });
+        const status = await describeHunyuanImageToVideo({ jobId, env: process.env });
+        if (status.status !== 'succeeded') {
+          return json(status.status === 'failed' ? 502 : 409, {
+            error: status.status === 'failed' ? 'video_generation_failed' : 'video_not_ready',
+            status: status.status,
+            message: status.error?.message || '视频仍在生成中'
+          }, origin);
+        }
+        const videoUrl = status.videos?.[0]?.url;
+        if (!videoUrl) return json(502, { error: 'video_result_missing' }, origin);
+        const result = await downloadHunyuanVideo({ url: videoUrl });
         return json(200, { success: true, video_data_url: result.video_data_url, size: result.size }, origin);
       }
       const result = await describeHunyuanImageToVideo({ jobId, env: process.env });

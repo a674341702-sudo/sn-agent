@@ -42,50 +42,52 @@ assert.equal(tiiaAction, 'EnhanceImage');
 assert.ok(enhanced.dataUrl.startsWith('data:image/png;base64,'));
 
 let videoSubmitted = false;
-const videoEnv = { SN_DIRECTOR_API_KEY: 'test-tokenhub-key' };
-const videoTaskId = '251435731-WandVideo-05c42d57d3a74c1fa39d56ff59b31e20';
+const videoEnv = {
+  SN_TENCENT_SECRET_ID: 'test-tencent-secret-id',
+  SN_TENCENT_SECRET_KEY: 'test-tencent-secret-key',
+  SN_TENCENT_REGION: 'ap-shanghai'
+};
+const videoTaskId = '1355169569101660160';
 const submitted = await submitHunyuanImageToVideo({
   dataUrl: image,
   prompt: '镜头缓慢推进，门头灯光自然亮起',
   env: videoEnv,
-  apiKey: 'test-tokenhub-key',
   fetchImpl: async (url, options) => {
-    assert.ok(url.endsWith('/wand/hunyuan-video/generation'));
+    assert.equal(url, 'https://vclm.tencentcloudapi.com/');
     assert.equal(options.method, 'POST');
-    assert.equal(options.headers.Authorization, 'Bearer test-tokenhub-key');
+    assert.equal(options.headers['X-TC-Action'], 'SubmitImageToVideoGeneralJob');
+    assert.equal(options.headers['X-TC-Version'], '2024-05-23');
+    assert.ok(options.headers.Authorization.startsWith('TC3-HMAC-SHA256 Credential=test-tencent-secret-id/'));
     const body = JSON.parse(options.body);
-    assert.equal(body.model, 'hy-video-v1.5');
-    assert.equal(body.prompt, '镜头缓慢推进，门头灯光自然亮起');
-    assert.match(body.image, /^data:image\/jpeg;base64,/);
+    assert.equal(body.Prompt, '镜头缓慢推进，门头灯光自然亮起');
+    assert.equal(body.Resolution, '720p');
+    assert.equal(body.Fps, 24);
+    assert.equal(body.LogoAdd, 1);
+    assert.equal(body.Image.Base64, Buffer.from('fake-jpeg').toString('base64'));
     videoSubmitted = true;
-    return new Response(JSON.stringify({ task_id: videoTaskId, request_id: 'request-1' }), { status: 200 });
+    return new Response(JSON.stringify({ Response: { JobId: videoTaskId, RequestId: 'request-1' } }), { status: 200 });
   }
 });
 assert.equal(videoSubmitted, true);
-assert.equal(submitted.job_id, videoTaskId);
+assert.equal(submitted.task_id, videoTaskId);
 
 const status = await describeHunyuanImageToVideo({
-  jobId: submitted.job_id,
-  apiKey: 'test-tokenhub-key',
+  jobId: submitted.task_id,
+  env: videoEnv,
   fetchImpl: async (url, options) => {
-    assert.ok(url.endsWith('/wand/hunyuan-video/tasks/' + videoTaskId));
-    assert.equal(options.headers.Authorization, 'Bearer test-tokenhub-key');
-    return new Response(JSON.stringify({ task_id: videoTaskId, status: 'running' }), { status: 200 });
+    assert.equal(url, 'https://vclm.tencentcloudapi.com/');
+    assert.equal(options.headers['X-TC-Action'], 'DescribeImageToVideoGeneralJob');
+    assert.equal(options.headers['X-TC-Version'], '2024-05-23');
+    assert.equal(JSON.parse(options.body).JobId, videoTaskId);
+    return new Response(JSON.stringify({ Response: { Status: 'RUN', ResultVideoUrl: '' } }), { status: 200 });
   }
 });
 assert.equal(status.status, 'running');
 
 const downloaded = await downloadHunyuanVideo({
-  jobId: submitted.job_id,
-  apiKey: 'test-tokenhub-key',
+  url: 'https://bucket.cos.ap-shanghai.myqcloud.com/result.mp4',
   fetchImpl: async (url, options = {}) => {
-    if (url.endsWith('/wand/hunyuan-video/tasks/' + videoTaskId)) {
-      return new Response(JSON.stringify({
-        task_id: videoTaskId,
-        status: 'succeeded',
-        videos: [{ url: 'https://bucket.cos.ap-shanghai.myqcloud.com/result.mp4' }]
-      }), { status: 200 });
-    }
+    assert.equal(url, 'https://bucket.cos.ap-shanghai.myqcloud.com/result.mp4');
     return new Response(Buffer.alloc(2048, 1), {
       status: 200,
       headers: { 'content-type': 'video/mp4' }
@@ -93,7 +95,7 @@ const downloaded = await downloadHunyuanVideo({
   }
 });
 assert.equal(downloaded.size, 2048);
-assert.match(downloaded.video_data_url, /^data:video\/mp4;base64,/);
+assert.ok(downloaded.video_data_url.startsWith('data:video/mp4;base64,'));
 process.env.SN_DIRECTOR_API_KEY = 'test-tokenhub-key';
 process.env.SN_TENCENT_SECRET_ID = 'test-tencent-secret-id';
 process.env.SN_TENCENT_SECRET_KEY = 'test-tencent-secret-key';

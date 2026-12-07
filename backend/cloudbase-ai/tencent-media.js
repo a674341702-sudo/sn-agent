@@ -276,10 +276,9 @@ async function describeHunyuanImageToVideo({ jobId, env = process.env, fetchImpl
   return { status: result.Status === 'WAIT' ? 'queued' : 'running' };
 }
 
-async function downloadHunyuanVideo({ jobId, apiKey, fetchImpl = globalThis.fetch } = {}) {
-  const status = await describeHunyuanImageToVideo({ jobId, apiKey, fetchImpl });
-  if (status.status !== 'completed' || !status.video_url) throw new Error(status.error || '腾讯混元视频尚未生成完成');
-  const response = await fetchImpl(status.video_url, { method: 'GET', redirect: 'follow', signal: AbortSignal.timeout(30000) });
+async function downloadHunyuanVideo({ url, fetchImpl = globalThis.fetch } = {}) {
+  const videoUrl = safeTencentAssetUrl(url);
+  const response = await fetchImpl(videoUrl, { method: 'GET', redirect: 'follow', signal: AbortSignal.timeout(30000) });
   if (!response.ok) throw new Error('下载腾讯混元视频失败（HTTP ' + response.status + '）');
   const mime = String(response.headers.get('content-type') || '').toLowerCase();
   if (!mime.includes('video/mp4')) throw new Error('腾讯混元结果不是 MP4 视频');

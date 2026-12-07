@@ -103,23 +103,36 @@ assert.ok((typeof directorText === 'string' && directorText.length > 20) ||
 'Hy4-Flash returned no useful multimodal director content');
 console.log('PASS Hy4-Flash multimodal director');
 
-// 2. WAND-Enhance+ image super-resolution.
-const upscale = await tokenHubJson('/wand/tool/image-super-resolution', {
-  method: 'POST',
-  timeoutMs: 30000,
-  body: { image_url: imageDataUrl, mode: 'percent', percent: 2 }
-});
-assert.ok(upscale.task_id, 'WAND-Enhance+ did not return task_id');
-let enhancedUrl = '';
-for (let attempt = 0; attempt < 30; attempt++) {
-  await delay(2500);
-  const status = await tokenHubJson('/wand/tool/image-super-resolution/tasks/' + encodeURIComponent(upscale.task_id), { timeoutMs: 20000 });
-  if (status.status === 'failed') throw new Error('WAND-Enhance+ task failed: ' + JSON.stringify(status.error || {}));
-  if (status.status === 'completed') { enhancedUrl = status.output?.file_url || ''; break; }
+// TokenHub exposes the models enabled for this API key through GET /v1/models.
+// WAND's image-super-resolution tool is gated separately from ordinary LLMs.
+const modelCatalog = await tokenHubJson('/models', { timeoutMs: 20000 });
+const allowedModelIds = new Set((Array.isArray(modelCatalog.data) ? modelCatalog.data : []).map(item => String(item?.id || '')));
+const wandEnhanceAllowed = allowedModelIds.has('image-super-resolution');
+console.log('TokenHub model allowlist checked (' + allowedModelIds.size + ' model IDs)');
+
+if (wandEnhanceAllowed) {
+  // 2. WAND-Enhance+ image super-resolution.
+  const upscale = await tokenHubJson('/wand/tool/image-super-resolution', {
+    method: 'POST',
+    timeoutMs: 30000,
+    body: { image_url: imageDataUrl, mode: 'percent', percent: 2 }
+  });
+  assert.ok(upscale.task_id, 'WAND-Enhance+ did not return task_id');
+  let enhancedUrl = '';
+  for (let attempt = 0; attempt < 30; attempt++) {
+    await delay(2500);
+    const status = await tokenHubJson('/wand/tool/image-super-resolution/tasks/' + encodeURIComponent(upscale.task_id), { timeoutMs: 20000 });
+    if (status.status === 'failed') throw new Error('WAND-Enhance+ task failed: ' + JSON.stringify(status.error || {}));
+    if (status.status === 'completed') { enhancedUrl = status.output?.file_url || ''; break; }
+  }
+  assert.ok(enhancedUrl, 'WAND-Enhance+ task did not complete within 75 seconds');
+  const enhanced = await download(enhancedUrl, 'image/', 12 * 1024 * 1024);
+  console.log('PASS WAND-Enhance+ image result (' + enhanced.buffer.length + ' bytes)');
+  
+  
+} else {
+  console.log('SKIP WAND-Enhance+: API Key allowlist does not include image-super-resolution; backend will report this capability disabled.');
 }
-assert.ok(enhancedUrl, 'WAND-Enhance+ task did not complete within 75 seconds');
-const enhanced = await download(enhancedUrl, 'image/', 12 * 1024 * 1024);
-console.log('PASS WAND-Enhance+ image result (' + enhanced.buffer.length + ' bytes)');
 
 // 3. Hunyuan Video hy-video-v1.5 image-to-video.
 const videoTask = await tokenHubJson('/wand/hunyuan-video/generation', {
@@ -152,7 +165,7 @@ const tts = await tokenHubJson('/tenlai/ttsproxy/text_to_voice', {
     model: 'tenlai-tts-v1.0',
     text: '欢迎来到我们的门店，期待为您提供优质体验。',
     voice_setting: { voice_id: 502001, speed: 1, volume: 0 },
-    audio_setting: { sample_rate: 24000 },
+    audio_setting: { sample_rate: 16000 },
     output_format: 'mp3'
   }
 });

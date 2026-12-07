@@ -84,6 +84,7 @@ jobs:
           SN_DIRECTOR_BASE_URL: ${{ secrets.SN_DIRECTOR_BASE_URL }}
           SN_DIRECTOR_MODEL: ${{ secrets.SN_DIRECTOR_MODEL }}
           SN_DIRECTOR_PROVIDER: ${{ secrets.SN_DIRECTOR_PROVIDER }}
+          SN_TENCENT_TIIA_ENABLED: ${{ secrets.SN_TENCENT_TIIA_ENABLED }}
           SN_AI_API_KEY: ${{ secrets.SN_AI_API_KEY }}
           SN_AI_BASE_URL: ${{ secrets.SN_AI_BASE_URL }}
           SN_AI_MODEL: ${{ secrets.SN_AI_MODEL }}
@@ -106,6 +107,7 @@ jobs:
                 SN_TENCENT_SECRET_ID: process.env.TCB_SECRET_ID,
                 SN_TENCENT_SECRET_KEY: process.env.TCB_SECRET_KEY,
                 SN_TENCENT_REGION: 'ap-shanghai',
+                SN_TENCENT_TIIA_ENABLED: String(process.env.SN_TENCENT_TIIA_ENABLED || 'false'),
                 SN_DIRECTOR_API_KEY: process.env.SN_DIRECTOR_API_KEY || process.env.SN_AI_API_KEY,
                 SN_DIRECTOR_BASE_URL: process.env.SN_DIRECTOR_BASE_URL || process.env.SN_AI_BASE_URL || 'https://tokenhub.tencentmaas.com/v1',
                 SN_DIRECTOR_MODEL: process.env.SN_DIRECTOR_MODEL || process.env.SN_AI_MODEL || 'hy4-flash',
@@ -188,4 +190,5 @@ jobs:
           TCB_SECRET_ID: ${{ secrets.TCB_SECRET_ID }}
           TCB_SECRET_KEY: ${{ secrets.TCB_SECRET_KEY }}
           SN_DIRECTOR_MODEL: ${{ secrets.SN_DIRECTOR_MODEL }}
+          SN_TENCENT_TIIA_ENABLED: ${{ secrets.SN_TENCENT_TIIA_ENABLED }}
         run: node scripts/live-tencent-tokenhub-smoke.mjs

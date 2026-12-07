@@ -2,7 +2,7 @@ name: SN Core CI
 
 on:
   push:
-    branches: [main, sn-core-audit-20261201]
+    branches: [main, sn-core-audit-20261201, 'fix/**']
   pull_request:
     branches: [main]
 

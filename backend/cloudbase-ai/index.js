@@ -214,7 +214,6 @@ function providerConfiguration() {
 exports.main = async (event = {}) => {
   const method = String(event.httpMethod || event.requestContext?.http?.method || event.method || "POST").toUpperCase();
   const path = requestPath(event);
-  const isApiPath = path.includes('/v1/');
 
   const headers = event.headers || {};
   const originKey = Object.keys(headers).find(key => key.toLowerCase() === "origin");
@@ -224,7 +223,6 @@ exports.main = async (event = {}) => {
 
   if (method === "GET" && path.endsWith('/v1/providers')) {
     const ready = providerConfiguration();
-    const key = process.env.SN_DIRECTOR_API_KEY || process.env.SN_AI_API_KEY || process.env.TOKENHUB_API_KEY;
     return json(200, {
       success: true,
       providers: {

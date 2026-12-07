@@ -1,10 +1,12 @@
 'use strict';
 
-const crypto = require('node:crypto');
-
 const TOKENHUB_BASE = 'https://tokenhub.tencentmaas.com/v1';
 const MAX_IMAGE_BYTES = 8 * 1024 * 1024;
 const MAX_VIDEO_BYTES = 12 * 1024 * 1024;
+
+function tokenHubKey(env = process.env) {
+  return String(env.SN_DIRECTOR_API_KEY || env.SN_AI_API_KEY || env.TOKENHUB_API_KEY || '').trim();
+}
 
 function imageDataUrl(value, maxBytes = MAX_IMAGE_BYTES) {
   const match = /^data:image\/(jpeg|png|webp);base64,([A-Za-z0-9+/=]+)$/i.exec(String(value || ''));
@@ -53,23 +55,41 @@ function safeTencentAssetUrl(value) {
   return url.toString();
 }
 
-async function upscaleImageWithTokenHub({ dataUrl, apiKey, scale = 2, fetchImpl = globalThis.fetch } = {}) {
-  const image = imageDataUrl(dataUrl);
+async function tokenHubJson(path, { apiKey, method = 'GET', body, fetchImpl = globalThis.fetch, timeoutMs = 30000 } = {}) {
   const key = String(apiKey || '').trim();
   if (!key) throw new Error('腾讯云 TokenHub API Key 尚未配置');
+  const response = await fetchImpl(TOKENHUB_BASE + path, {
+    method,
+    headers: {
+      Authorization: 'Bearer ' + key,
+      Accept: 'application/json',
+      ...(body === undefined ? {} : { 'Content-Type': 'application/json' })
+    },
+    ...(body === undefined ? {} : { body: JSON.stringify(body) }),
+    signal: AbortSignal.timeout(timeoutMs)
+  });
+  const data = await response.json().catch(() => ({}));
+  if (!response.ok) {
+    const detail = data?.error?.message || data?.message || data?.error || response.status;
+    throw new Error('腾讯云 TokenHub 请求失败：' + String(detail).slice(0, 200));
+  }
+  return data;
+}
+
+async function upscaleImageWithTokenHub({ dataUrl, apiKey, scale = 2, fetchImpl = globalThis.fetch } = {}) {
+  const image = imageDataUrl(dataUrl);
   const factor = Math.max(1, Math.min(4, Number(scale) || 2));
-  const submit = await fetchImpl(TOKENHUB_BASE + '/wand/tool/image-super-resolution', {
+  const submitted = await tokenHubJson('/wand/tool/image-super-resolution', {
+    apiKey,
     method: 'POST',
-    headers: { Authorization: 'Bearer ' + key, 'Content-Type': 'application/json', Accept: 'application/json' },
-    body: JSON.stringify({
+    fetchImpl,
+    timeoutMs: 25000,
+    body: {
       image_url: 'data:' + image.mime + ';base64,' + image.buffer.toString('base64'),
       mode: 'percent',
       percent: factor
-    }),
-    signal: AbortSignal.timeout(25000)
+    }
   });
-  const submitted = await submit.json().catch(() => ({}));
-  if (!submit.ok) throw new Error('腾讯云图片增强提交失败：' + String(submitted?.error?.message || submitted?.message || submit.status).slice(0, 180));
   const taskId = String(submitted.task_id || '').trim();
   if (!taskId || taskId.length > 256 || !/^[A-Za-z0-9_.-]+$/.test(taskId)) {
     throw new Error('腾讯云图片增强没有返回有效任务编号');
@@ -79,12 +99,9 @@ async function upscaleImageWithTokenHub({ dataUrl, apiKey, scale = 2, fetchImpl 
   let result = null;
   while (Date.now() < deadline) {
     await wait(2500);
-    const statusResponse = await fetchImpl(
-      TOKENHUB_BASE + '/wand/tool/image-super-resolution/tasks/' + encodeURIComponent(taskId),
-      { method: 'GET', headers: { Authorization: 'Bearer ' + key, Accept: 'application/json' }, signal: AbortSignal.timeout(12000) }
-    );
-    result = await statusResponse.json().catch(() => ({}));
-    if (!statusResponse.ok) throw new Error('腾讯云图片增强查询失败：' + String(result?.error?.message || result?.message || statusResponse.status).slice(0, 180));
+    result = await tokenHubJson('/wand/tool/image-super-resolution/tasks/' + encodeURIComponent(taskId), {
+      apiKey, fetchImpl, timeoutMs: 12000
+    });
     if (result.status === 'failed') throw new Error('腾讯云图片增强失败：' + String(result?.error?.message || '上游任务失败').slice(0, 180));
     if (result.status === 'completed') break;
   }
@@ -100,91 +117,57 @@ async function upscaleImageWithTokenHub({ dataUrl, apiKey, scale = 2, fetchImpl 
   return { dataUrl: 'data:' + mime + ';base64,' + output.toString('base64'), task_id: taskId };
 }
 
-function hmac(key, value, encoding) {
-  return crypto.createHmac('sha256', key).update(value, 'utf8').digest(encoding);
-}
-
-function sha256(value) {
-  return crypto.createHash('sha256').update(value, 'utf8').digest('hex');
-}
-
-async function callTencentVclm(action, payload, env = process.env, fetchImpl = globalThis.fetch) {
-  const secretId = String(env.TENCENTCLOUD_SECRET_ID || env.TCB_SECRET_ID || '').trim();
-  const secretKey = String(env.TENCENTCLOUD_SECRET_KEY || env.TCB_SECRET_KEY || '').trim();
-  const region = String(env.TENCENTCLOUD_REGION || 'ap-shanghai').trim();
-  if (!secretId || !secretKey) throw new Error('腾讯云混元生视频 API 凭证尚未配置');
-  const host = 'vclm.tencentcloudapi.com';
-  const service = 'vclm';
-  const version = '2024-05-23';
-  const timestamp = Math.floor(Date.now() / 1000);
-  const date = new Date(timestamp * 1000).toISOString().slice(0, 10);
-  const body = JSON.stringify(payload);
-  const canonicalHeaders = 'content-type:application/json; charset=utf-8\nhost:' + host + '\n';
-  const signedHeaders = 'content-type;host';
-  const canonicalRequest = 'POST\n/\n\n' + canonicalHeaders + '\n' + signedHeaders + '\n' + sha256(body);
-  const credentialScope = date + '/' + service + '/tc3_request';
-  const stringToSign = 'TC3-HMAC-SHA256\n' + timestamp + '\n' + credentialScope + '\n' + sha256(canonicalRequest);
-  const secretDate = hmac('TC3' + secretKey, date);
-  const secretService = hmac(secretDate, service);
-  const secretSigning = hmac(secretService, 'tc3_request');
-  const signature = hmac(secretSigning, stringToSign, 'hex');
-  const authorization = 'TC3-HMAC-SHA256 Credential=' + secretId + '/' + credentialScope +
-    ', SignedHeaders=' + signedHeaders + ', Signature=' + signature;
-  const response = await fetchImpl('https://' + host + '/', {
-    method: 'POST',
-    headers: {
-      Authorization: authorization,
-      'Content-Type': 'application/json; charset=utf-8',
-      Host: host,
-      'X-TC-Action': action,
-      'X-TC-Version': version,
-      'X-TC-Timestamp': String(timestamp),
-      'X-TC-Region': region
-    },
-    body,
-    signal: AbortSignal.timeout(35000)
-  });
-  const data = await response.json().catch(() => ({}));
-  if (!response.ok || data?.Response?.Error) {
-    const error = data?.Response?.Error || {};
-    throw new Error('腾讯云混元接口失败：' + String(error.Message || error.Code || response.status).slice(0, 200));
+async function submitHunyuanImageToVideo({ dataUrl, prompt, apiKey, fetchImpl = globalThis.fetch } = {}) {
+  const image = imageDataUrl(dataUrl, 10 * 1024 * 1024);
+  if (!['image/jpeg', 'image/png'].includes(image.mime)) {
+    throw new Error('腾讯混元 hy-video-v1.5 图生视频目前仅接受 JPG 或 PNG 图片');
   }
-  return data.Response || {};
-}
-
-async function submitHunyuanImageToVideo({ dataUrl, prompt, resolution = '480p', fetchImpl = globalThis.fetch, env = process.env } = {}) {
-  const image = imageDataUrl(dataUrl);
   const cleanPrompt = String(prompt || '').trim();
   if (cleanPrompt.length > 200) throw new Error('动态镜头描述不能超过200个字符');
-  if (!['480p', '720p', '1080p'].includes(resolution)) throw new Error('腾讯混元视频分辨率不正确');
-  const response = await callTencentVclm('SubmitImageToVideoGeneralJob', {
-    Image: { Base64: image.buffer.toString('base64') },
-    Prompt: cleanPrompt,
-    Resolution: resolution,
-    Fps: 24,
-    LogoAdd: 1
-  }, env, fetchImpl);
-  const jobId = String(response.JobId || '').trim();
-  if (!jobId || !/^[A-Za-z0-9_-]{6,100}$/.test(jobId)) throw new Error('腾讯混元没有返回有效视频任务编号');
-  return { success: true, job_id: jobId, status: 'pending', engine: '腾讯混元生视频' };
+  const result = await tokenHubJson('/wand/hunyuan-video/generation', {
+    apiKey,
+    method: 'POST',
+    fetchImpl,
+    timeoutMs: 35000,
+    body: {
+      model: 'hy-video-v1.5',
+      prompt: cleanPrompt,
+      image: 'data:' + image.mime + ';base64,' + image.buffer.toString('base64'),
+      resolution: '720p'
+    }
+  });
+  if (result.status === 'failed' || result.error) {
+    throw new Error('腾讯混元图生视频提交失败：' + String(result.error?.message || result.error || '上游拒绝任务').slice(0, 200));
+  }
+  const taskId = String(result.task_id || '').trim();
+  if (!taskId || taskId.length > 256 || !/^[A-Za-z0-9_.-]+$/.test(taskId)) {
+    throw new Error('腾讯混元没有返回有效视频任务编号');
+  }
+  return { success: true, job_id: taskId, status: 'pending', engine: '腾讯云 TokenHub hy-video-v1.5', request_id: result.request_id || '' };
 }
 
-async function describeHunyuanImageToVideo({ jobId, fetchImpl = globalThis.fetch, env = process.env } = {}) {
+async function describeHunyuanImageToVideo({ jobId, apiKey, fetchImpl = globalThis.fetch } = {}) {
   const id = String(jobId || '').trim();
-  if (!/^[A-Za-z0-9_-]{6,100}$/.test(id)) throw new Error('视频任务编号格式不正确');
-  const response = await callTencentVclm('DescribeImageToVideoGeneralJob', { JobId: id }, env, fetchImpl);
-  const status = String(response.Status || '').toUpperCase();
-  if (status === 'FAIL') return { success: false, status: 'failed', error: String(response.ErrorMessage || response.ErrorCode || '腾讯混元视频任务失败').slice(0, 200) };
-  if (status === 'DONE') {
-    const videoUrl = safeTencentAssetUrl(response.ResultVideoUrl);
+  if (!id || id.length > 256 || !/^[A-Za-z0-9_.-]+$/.test(id)) throw new Error('视频任务编号格式不正确');
+  const result = await tokenHubJson('/wand/hunyuan-video/tasks/' + encodeURIComponent(id), {
+    apiKey, fetchImpl, timeoutMs: 15000
+  });
+  const status = String(result.status || '').toLowerCase();
+  if (status === 'failed') {
+    return { success: false, status: 'failed', error: String(result.error?.message || result.error?.code || '腾讯混元视频任务失败').slice(0, 200) };
+  }
+  if (status === 'succeeded') {
+    const videoUrl = safeTencentAssetUrl(result.videos?.[0]?.url);
     return { success: true, status: 'completed', video_url: videoUrl };
   }
-  if (status === 'WAIT' || status === 'RUN') return { success: true, status: status === 'WAIT' ? 'pending' : 'running' };
+  if (status === 'queued' || status === 'running') {
+    return { success: true, status: status === 'queued' ? 'pending' : 'running' };
+  }
   return { success: true, status: 'unknown' };
 }
 
-async function downloadHunyuanVideo({ jobId, fetchImpl = globalThis.fetch, env = process.env } = {}) {
-  const status = await describeHunyuanImageToVideo({ jobId, fetchImpl, env });
+async function downloadHunyuanVideo({ jobId, apiKey, fetchImpl = globalThis.fetch } = {}) {
+  const status = await describeHunyuanImageToVideo({ jobId, apiKey, fetchImpl });
   if (status.status !== 'completed' || !status.video_url) throw new Error(status.error || '腾讯混元视频尚未生成完成');
   const response = await fetchImpl(status.video_url, { method: 'GET', redirect: 'follow', signal: AbortSignal.timeout(30000) });
   if (!response.ok) throw new Error('下载腾讯混元视频失败（HTTP ' + response.status + '）');
@@ -201,5 +184,5 @@ module.exports = {
   submitHunyuanImageToVideo,
   describeHunyuanImageToVideo,
   downloadHunyuanVideo,
-  callTencentVclm
+  tokenHubKey
 };

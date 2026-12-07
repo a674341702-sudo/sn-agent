@@ -92,8 +92,7 @@ const downloaded = await downloadHunyuanVideo({
     });
   }
 });
-assert.equal(downloaded.size, 2048);
-assert.match(downloaded.video_data_url, /^data:video\/mp4;base64,/);
+assert.equal(downloaded.video_url, 'https://bucket.cos.ap-shanghai.myqcloud.com/result.mp4');
 process.env.SN_DIRECTOR_API_KEY = 'test-tokenhub-key';
 process.env.TENCENTCLOUD_SECRET_ID = 'test-tencent-secret-id';
 process.env.TENCENTCLOUD_SECRET_KEY = 'test-tencent-secret-key';

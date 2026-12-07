@@ -177,30 +177,37 @@ function normalizeShots(input, duration, mediaCount) {
   const source = input.filter(shot => shot && typeof shot === "object").slice(0, mediaCount);
   const used = new Set();
   const shots = source.map((shot, index) => {
-    let assetIndex = Number.isInteger(Number(shot.assetIndex)) &&
-      Number(shot.assetIndex) >= 0 && Number(shot.assetIndex) < mediaCount
-      ? Number(shot.assetIndex) : -1;
+    const rawAssetIndex = shot.assetIndex ?? shot.asset_index ?? shot.media_index ?? shot.image_index;
+    const rawSeconds = shot.seconds ?? shot.duration_seconds ?? shot.duration;
+    const rawTitle = shot.title || shot.name;
+    const rawNarration = shot.narration || shot.voiceover || shot.voice_over || shot.voiceover_text;
+    const rawShotSize = shot.shot_size || shot.shotSize;
+    const rawStoryBeat = shot.story_beat || shot.storyBeat;
+    const rawTransition = shot.transition_out || shot.transitionOut;
+    let assetIndex = Number.isInteger(Number(rawAssetIndex)) &&
+      Number(rawAssetIndex) >= 0 && Number(rawAssetIndex) < mediaCount
+      ? Number(rawAssetIndex) : -1;
     if (index === 0) assetIndex = 0; // The first uploaded image is the storefront / opening shot.
     if (assetIndex < 0 || used.has(assetIndex)) {
       assetIndex = Array.from({ length: mediaCount }, (_, i) => i).find(i => !used.has(i));
     }
     used.add(assetIndex);
     return {
-      title: String(shot.title || "镜头 " + (index + 1)).slice(0, 60),
-      role: String(shot.role || shot.title || "商家展示").slice(0, 80),
-      visual: String(shot.visual || "展示商家真实素材").slice(0, 240),
-      caption: String(shot.caption || "").slice(0, 100),
-      narration: String(shot.narration || "").slice(0, 180),
-      seconds: Math.max(1, Math.min(60, Number(shot.seconds) || 1)),
-      duration_seconds: Math.max(1, Math.min(60, Number(shot.seconds) || 1)),
+      title: String(rawTitle || "镜头 " + (index + 1)).slice(0, 60),
+      role: String(shot.role || rawTitle || "商家展示").slice(0, 80),
+      visual: String(shot.visual || shot.description || shot.scene || "展示商家真实素材").slice(0, 240),
+      caption: String(shot.caption || shot.subtitle || "").slice(0, 100),
+      narration: String(rawNarration || "").slice(0, 180),
+      seconds: Math.max(1, Math.min(60, Number(rawSeconds) || 1)),
+      duration_seconds: Math.max(1, Math.min(60, Number(rawSeconds) || 1)),
       assetIndex,
       asset_index: assetIndex,
-      shot_size: ["wide", "medium", "close_up", "detail"].includes(shot.shot_size) ? shot.shot_size : "medium",
-      story_beat: ["hook", "setup", "reveal", "detail", "proof", "experience", "atmosphere", "trust", "cta"].includes(shot.story_beat) ? shot.story_beat : (index === 0 ? "hook" : index === mediaCount - 1 ? "cta" : "detail"),
-      transition_out: ["cut", "crossfade"].includes(shot.transition_out) ? shot.transition_out : "cut",
+      shot_size: ["wide", "medium", "close_up", "detail"].includes(rawShotSize) ? rawShotSize : "medium",
+      story_beat: ["hook", "setup", "reveal", "detail", "proof", "experience", "atmosphere", "trust", "cta"].includes(rawStoryBeat) ? rawStoryBeat : (index === 0 ? "hook" : index === mediaCount - 1 ? "cta" : "detail"),
+      transition_out: ["cut", "crossfade"].includes(rawTransition) ? rawTransition : "cut",
       motion: ["push_in","pull_out","pan_left_to_right","pan_right_to_left","tilt_up","tilt_down","cinematic_push_in","cinematic_pull_out","reveal_left_to_right","reveal_right_to_left","tilt_reveal_up","tilt_reveal_down"].includes(shot.motion) ? shot.motion : "",
-      focus_x: Number.isFinite(Number(shot.focus_x)) ? Math.max(0, Math.min(1, Number(shot.focus_x))) : null,
-      focus_y: Number.isFinite(Number(shot.focus_y)) ? Math.max(0, Math.min(1, Number(shot.focus_y))) : null
+      focus_x: Number.isFinite(Number(shot.focus_x ?? shot.focusX)) ? Math.max(0, Math.min(1, Number(shot.focus_x ?? shot.focusX))) : null,
+      focus_y: Number.isFinite(Number(shot.focus_y ?? shot.focusY)) ? Math.max(0, Math.min(1, Number(shot.focus_y ?? shot.focusY))) : null
     };
   });
   for (let i = 0; i < mediaCount; i++) {
@@ -497,15 +504,23 @@ exports.main = async (event = {}) => {
       return json(502, { error: "model_empty_content", message: "腾讯云模型响应中没有可解析的文本内容", diagnostics: responseShape }, origin);
     }
     const result = parseModelJson(modelText);
-    if (!result || typeof result.script !== "string" || !result.script.trim() || !Array.isArray(result.shots)) {
-      return json(502, { error: "invalid_model_result", message: "模型输出缺少脚本或分镜" }, origin);
+    const modelShots = Array.isArray(result?.shots) ? result.shots
+      : Array.isArray(result?.storyboard) ? result.storyboard
+      : Array.isArray(result?.scenes) ? result.scenes : null;
+    const sourceScript = [result?.script, result?.voiceover, result?.narration]
+      .find(value => typeof value === "string" && value.trim());
+    if (!modelShots) {
+      return json(502, { error: "invalid_model_result", message: "模型输出缺少脚本分镜数组（shots/storyboard/scenes）" }, origin);
     }
-    const shots = normalizeShotNarrations(normalizeShots(result.shots, duration, media.length), duration);
+    const shots = normalizeShotNarrations(normalizeShots(modelShots, duration, media.length), duration);
     if (!shots.length) return json(502, { error: "invalid_model_result", message: "模型没有返回可用镜头" }, origin);
     const hasCompleteShotNarration = shots.every(shot => String(shot.narration || "").trim());
+    if (!sourceScript && !hasCompleteShotNarration) {
+      return json(502, { error: "invalid_model_result", message: "模型输出缺少可用旁白文案" }, origin);
+    }
     const script = hasCompleteShotNarration
       ? shots.map(shot => shot.narration).join("")
-      : normalizeNarration(result.script, duration);
+      : normalizeNarration(sourceScript, duration);
     return json(200, {
       success: true,
       provider,

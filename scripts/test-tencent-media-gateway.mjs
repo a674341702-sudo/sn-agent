@@ -196,6 +196,28 @@ assert.equal(providerBody.success, true);
 assert.ok('upscale' in providerBody.providers);
 assert.equal(providerBody.providers.tts.enabled, true);
 
+// TokenHub API Key alone is sufficient to expose the Hunyuan video route;
+// direct VCLM credentials are optional and must not gate this capability.
+const savedSecretId = process.env.SN_TENCENT_SECRET_ID;
+const savedSecretKey = process.env.SN_TENCENT_SECRET_KEY;
+delete process.env.SN_TENCENT_SECRET_ID;
+delete process.env.SN_TENCENT_SECRET_KEY;
+const tokenHubOnlyProviders = await main({
+  httpMethod: 'GET',
+  path: '/sn-agent-ai/v1/providers',
+  headers: { origin }
+});
+assert.equal(tokenHubOnlyProviders.statusCode, 200);
+assert.equal(JSON.parse(tokenHubOnlyProviders.body).providers.image_to_video.enabled, true);
+const tokenHubOnlyCapabilities = await main({
+  httpMethod: 'GET',
+  path: '/sn-agent-ai/v1/capabilities',
+  headers: { origin }
+});
+assert.equal(JSON.parse(tokenHubOnlyCapabilities.body).provider_slots.image_to_video.enabled, true);
+process.env.SN_TENCENT_SECRET_ID = savedSecretId;
+process.env.SN_TENCENT_SECRET_KEY = savedSecretKey;
+
 const voices = await main({ httpMethod: 'GET', path: '/sn-agent-ai/v1/voices', headers: { origin } });
 assert.equal(voices.statusCode, 200);
 assert.equal(JSON.parse(voices.body).voices.length, 6);

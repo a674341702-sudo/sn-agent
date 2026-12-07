@@ -32,6 +32,8 @@ jobs:
             echo "Running $test_file"
             node "$test_file"
           done
+      - name: Run Tencent CloudBase AI backend contract tests
+        run: node tests/check_ai_backend.js
       - name: Build production bundle
         run: npm run build
       - name: Install GPU AI service test dependencies

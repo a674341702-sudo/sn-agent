@@ -147,7 +147,7 @@ await assert.rejects(
   () => requestMerchantDirectorPlan({
     files,
     brief: '不要重试模型错误',
-    config: { directorEndpoint: 'https://example.invalid/sn-agent-ai' },
+    config: { directorEndpoint: 'https://example.invalid/sn-agent-ai', cloudBasePublishableKey: 'publishable-test-key' },
     getAccessToken: async () => 'cloudbase-user-jwt',
     fetchImpl: async () => {
       providerFailureAttempts++;

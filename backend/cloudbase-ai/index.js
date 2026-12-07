@@ -70,13 +70,50 @@ function readBody(event) {
   return body && typeof body === "object" ? body : null;
 }
 
-function parseModelJson(content) {
-  const raw = String(content || "").trim().replace(/^```(?:json)?\s*/i, "").replace(/\s*```$/, "");
-  const start = raw.indexOf("{"), end = raw.lastIndexOf("}");
-  if (start < 0 || end <= start) throw new Error("模型没有返回有效 JSON");
-  return JSON.parse(raw.slice(start, end + 1));
+function extractModelText(content) {
+  if (typeof content === "string") return content;
+  if (Array.isArray(content)) {
+    return content.map(item => {
+      if (typeof item === "string") return item;
+      if (!item || typeof item !== "object") return "";
+      return typeof item.text === "string" ? item.text :
+        typeof item.content === "string" ? item.content :
+        typeof item.output_text === "string" ? item.output_text : "";
+    }).filter(Boolean).join("\n");
+  }
+  if (content && typeof content === "object") {
+    return typeof content.text === "string" ? content.text :
+      typeof content.content === "string" ? content.content :
+      typeof content.output_text === "string" ? content.output_text : "";
+  }
+  return "";
 }
 
+function parseModelJson(content) {
+  const raw = String(content || "").replace(/^\\uFEFF/, "").trim()
+    .replace(/^\x60\x60\x60(?:json)?\s*/i, "").replace(/\s*\x60\x60\x60$/, "");
+  const start = raw.indexOf("{");
+  if (start < 0) throw new Error("模型没有返回有效 JSON");
+  let depth = 0, inString = false, escaped = false, end = -1;
+  for (let i = start; i < raw.length; i++) {
+    const ch = raw[i];
+    if (inString) {
+      if (escaped) escaped = false;
+      else if (ch === "\\\\") escaped = true;
+      else if (ch === '"') inString = false;
+      continue;
+    }
+    if (ch === '"') inString = true;
+    else if (ch === "{") depth++;
+    else if (ch === "}" && --depth === 0) { end = i; break; }
+  }
+  if (end < 0) throw new Error("模型返回的 JSON 不完整");
+  const parsed = JSON.parse(raw.slice(start, end + 1));
+  if (!parsed || typeof parsed !== "object" || Array.isArray(parsed)) {
+    throw new Error("模型返回的 JSON 结构无效");
+  }
+  return parsed;
+}
 function normalizeNarration(input, duration) {
   const limit = duration === 30 ? 130 : duration === 45 ? 190 : 250;
   const source = String(input || "").replace(/\s+/g, " ").trim();
@@ -433,9 +470,10 @@ exports.main = async (event = {}) => {
       const message = data.error?.message || data.message || "AI 模型服务请求失败";
       return json(response.status === 429 ? 429 : 502, { error: "model_request_failed", message: String(message).slice(0, 240) }, origin);
     }
-    const modelContent = data.choices?.[0]?.message?.content;
-    const result = parseModelJson(typeof modelContent === "string" ? modelContent :
-      Array.isArray(modelContent) ? modelContent.map(item => item.text || "").join("\n") : "");
+    const firstChoice = data.choices?.[0] || {};
+    const modelMessage = firstChoice.message || {};
+    const modelContent = modelMessage.content ?? firstChoice.text ?? "";
+    const result = parseModelJson(extractModelText(modelContent));
     if (!result || typeof result.script !== "string" || !result.script.trim() || !Array.isArray(result.shots)) {
       return json(502, { error: "invalid_model_result", message: "模型输出缺少脚本或分镜" }, origin);
     }

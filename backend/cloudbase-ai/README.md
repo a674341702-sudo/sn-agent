@@ -11,7 +11,7 @@ This CloudBase HTTP function is the server-side gateway for SN's merchant video 
 | Dynamic hero shot | TokenHub Hunyuan Video `hy-video-v1.5` | `GET /v1/capabilities`, `POST /v1/video/generate`, `GET /v1/video/jobs/{job_id}`, `GET /v1/video/jobs/{job_id}/result` |
 | Chinese narration | TokenHub Tenlai TTS `tenlai-tts-v1.0` | `GET /v1/voices`, `POST /v1/tts` |
 
-The image enhancement adapter submits an asynchronous TokenHub task, polls its task status, downloads the resulting Tencent COS image, and returns a data URL to the app. The Hunyuan adapter submits an asynchronous TokenHub image-to-video task, polls until `succeeded`, downloads the MP4 from Tencent COS, and returns it to the app. The Tenlai adapter splits long Mandarin narration into safe segments, generates each segment with a verified Tencent voice ID, downloads the resulting audio, and returns audio data URLs for the app to join without losing spoken content.
+The image enhancement adapter submits an asynchronous TokenHub task, polls its task status, downloads the resulting Tencent COS image, and returns a data URL to the app. The Hunyuan adapter submits an asynchronous TokenHub image-to-video task, polls until `succeeded`, and returns the short-lived signed Tencent COS MP4 URL. The APK downloads the MP4 directly so the CloudBase HTTP response stays below Tencent's 6 MB response limit. Large source images are resized/compressed in the client before Base64 encoding so requests stay below the 6 MB event limit. The Tenlai adapter splits long Mandarin narration into safe segments, generates each segment with a verified Tencent voice ID, downloads the resulting audio, and returns audio data URLs for the app to join without losing spoken content.
 
 ## Environment variables
 

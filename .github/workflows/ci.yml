@@ -22,6 +22,6 @@ jobs:
       - name: Check frontend and JavaScript syntax
         run: python3 tests/check_frontend.py
       - name: Check AI backend
-        run: node tests/check_ai_backend.js
+        run: node tests/check_ai_backend.cjs
       - name: Check AI CloudBase deployment wiring
         run: python3 tests/check_ai_deploy.py

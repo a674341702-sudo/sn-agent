@@ -100,7 +100,4 @@ async function fetchImplDataUrl(dataUrl, fetchImpl) {
   return fetchImpl(dataUrl);
 }
 
-async function fetchImplDataUrl(dataUrl, fetchImpl) {
-  if (typeof fetchImpl !== 'function') throw new Error('当前环境不支持读取增强图片');
-  return fetchImpl(dataUrl);
-}
+

@@ -44,7 +44,9 @@ export function getRemoteTtsEndpoint() {
 }
 
 export function isRemoteTtsConfigured() {
-  if (isAndroidSystemTtsAvailable()) return true;
+  // A native Android installation is only a fallback, not a remote AI provider.
+  // Keep the remote route eligible whenever its endpoint is configured so the
+  // merchant workflow prefers the actual Mandarin AI voice before system TTS.
   try {
     return Boolean(getRemoteTtsEndpoint());
   } catch {
@@ -62,13 +64,13 @@ async function readError(response) {
 }
 
 export async function getRemoteTtsVoiceCatalog({ signal } = {}) {
-  if (isAndroidSystemTtsAvailable()) {
+  const endpoint = getRemoteTtsEndpoint();
+  if (!endpoint) {
+    if (!isAndroidSystemTtsAvailable()) return [];
     const status = await getAndroidSystemTtsStatus();
     if (!status.available) return [];
     return [{ id: 'android_system_zh', name: status.voiceName || '手机中文语音', gender: '', style: status.offline ? '手机本地离线语音' : '手机系统在线语音' }];
   }
-  const endpoint = getRemoteTtsEndpoint();
-  if (!endpoint) return [];
   const payload = await fetchWithTimeout(endpoint + '/v1/voices', { method: 'GET', signal, cache: 'no-store' }, 45000, '中文配音音色目录连接或下载超时（45秒），请检查网络或服务状态', async response => {
     if (!response.ok) throw new Error('配音音色目录读取失败（HTTP ' + response.status + '）');
     return response.json();
@@ -87,12 +89,12 @@ export async function getRemoteTtsVoiceCatalog({ signal } = {}) {
 }
 
 export async function checkRemoteTtsHealth({ signal } = {}) {
-  if (isAndroidSystemTtsAvailable()) {
+  const endpoint = getRemoteTtsEndpoint();
+  if (!endpoint) {
+    if (!isAndroidSystemTtsAvailable()) return { configured: false, ready: false };
     const status = await getAndroidSystemTtsStatus();
     return { configured: true, ready: status.available === true, engine: status.engine || 'Android 系统中文语音', error: status.error || '', offline: status.offline === true, voiceName: status.voiceName || '' };
   }
-  const endpoint = getRemoteTtsEndpoint();
-  if (!endpoint) return { configured: false, ready: false };
   const payload = await fetchWithTimeout(endpoint + '/health', { method: 'GET', signal, cache: 'no-store' }, 60000, '中文配音服务启动、连接或响应超过60秒，请检查网络或服务状态', async response => {
     if (!response.ok) throw new Error('配音服务健康检查失败（HTTP ' + response.status + '）');
     return response.json();
@@ -147,13 +149,13 @@ export async function inspectDecodedTtsAudio(blob, AudioContextClass = globalThi
 }
 
 export async function synthesizeMerchantVoice({ text, voice = 'xiaozhi_zh_f_warm', signal } = {}) {
-  if (isAndroidSystemTtsAvailable()) {
+  const endpoint = getRemoteTtsEndpoint();
+  if (!endpoint) {
+    if (!isAndroidSystemTtsAvailable()) throw new Error('统一中文配音服务尚未配置');
     const localBlob = await synthesizeWithAndroidSystemTts(text);
     await inspectDecodedTtsAudio(localBlob);
     return localBlob;
   }
-  const endpoint = getRemoteTtsEndpoint();
-  if (!endpoint) throw new Error('统一中文配音服务尚未配置');
   const narration = String(text || '').trim();
   if (!narration) throw new Error('配音文案不能为空');
   if (narration.length > 600) throw new Error('配音文案超过600字，请先精简');

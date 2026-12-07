@@ -199,11 +199,32 @@ export function applyMerchantDirectorPlan({
   );
   // Keep vision useful even when the cloud director is not configured: local
   // shot roles, focus points and camera moves can still be grounded in assets.
-  return applyDirectorStoryboard({
+  const count = Math.max(0, Math.floor(Number(assetCount) || 0));
+  const applied = applyDirectorStoryboard({
     storyboard: result?.configured ? result.storyboard : null,
     fallbackShotPlan,
     fallbackAssignments,
     visualAnalysis,
-    assetCount
+    assetCount: count
+  });
+  // Never let a malformed assignment map reach the caller, where it could
+  // reorder selectedFiles with duplicate/out-of-range indexes and lose media.
+  const isPermutation = (key) => {
+    const values = Array.isArray(applied.orderedAssignments)
+      ? applied.orderedAssignments.map(item => Number(item?.[key])) : [];
+    return values.length === count &&
+      values.every(value => Number.isInteger(value) && value >= 0 && value < count) &&
+      new Set(values).size === count;
+  };
+  if (isPermutation('fileIndex') && isPermutation('shotIndex')) return applied;
+
+  // Discard the unsafe remote mapping and rebuild from the local plan plus
+  // per-asset visual analysis. The original uploaded files remain untouched.
+  return applyDirectorStoryboard({
+    storyboard: null,
+    fallbackShotPlan,
+    fallbackAssignments: Array.from({ length: count }, (_, index) => ({ fileIndex: index, shotIndex: index })),
+    visualAnalysis,
+    assetCount: count
   });
 }

@@ -291,6 +291,9 @@ exports.main = async (event = {}) => {
   }, origin);
 
   if (method === 'POST' && path.endsWith('/v1/images/upscale')) {
+    if (!providerConfiguration().upscale) {
+      return json(503, { error: 'image_upscale_not_enabled', message: '腾讯云 TIIA EnhanceImage 尚未在控制台启用，已保留原图继续制作' }, origin);
+    }
     if (!origin || !allowedOrigins.has(origin)) return json(403, { error: 'origin_required' }, origin);
     const body = readBody(event);
     if (!body) return json(400, { error: 'invalid_json' }, origin);
@@ -351,7 +354,7 @@ exports.main = async (event = {}) => {
         const videoUrl = status.videos?.[0]?.url;
         if (!videoUrl) return json(502, { error: 'video_result_missing' }, origin);
         const result = await downloadHunyuanVideo({ url: videoUrl });
-        return json(200, { success: true, video_data_url: result.video_data_url, size: result.size }, origin);
+        return json(200, { success: true, video_url: result.video_url }, origin);
       }
       const result = await describeHunyuanImageToVideo({ jobId, env: process.env });
       return json(200, result, origin);

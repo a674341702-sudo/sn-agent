@@ -76,6 +76,83 @@ async function tokenHubJson(path, { apiKey, method = 'GET', body, fetchImpl = gl
   return data;
 }
 
+
+const TENLAI_VOICES = Object.freeze([
+  { id: 'xiaozhi_zh_f_warm', name: '温柔女声', gender: 'female', voice_id: 502001 },
+  { id: 'xiaozhi_zh_f_clear', name: '清晰女声', gender: 'female', voice_id: 603007 },
+  { id: 'xiaozhi_zh_m_steady', name: '稳重男声', gender: 'male', voice_id: 603006 },
+  { id: 'xiaozhi_zh_m_bright', name: '明亮男声', gender: 'male', voice_id: 403003 },
+  { id: 'xiaozhi_zh_f_soft', name: '柔和女声', gender: 'female', voice_id: 603004 },
+  { id: 'xiaozhi_zh_m_deep', name: '深沉男声', gender: 'male', voice_id: 403004 }
+]);
+
+function splitTenlaiText(value, maxChars = 95) {
+  const remaining = [...String(value || '').trim()];
+  const chunks = [];
+  const punctuation = new Set(['。', '！', '？', '；', '，', '!', '?', ';', ',']);
+  while (remaining.length) {
+    if (remaining.length <= maxChars) {
+      chunks.push(remaining.splice(0).join(''));
+      break;
+    }
+    let cut = maxChars;
+    for (let index = maxChars; index >= Math.floor(maxChars * 0.6); index--) {
+      if (punctuation.has(remaining[index - 1])) { cut = index; break; }
+    }
+    chunks.push(remaining.splice(0, cut).join(''));
+  }
+  return chunks.filter(Boolean);
+}
+
+function getTenlaiVoiceCatalog() {
+  return TENLAI_VOICES.map(({ id, name, gender }) => ({
+    id, name, gender, style: name
+  }));
+}
+
+async function synthesizeTenlaiTts({ text, voice = 'xiaozhi_zh_f_warm', apiKey, fetchImpl = globalThis.fetch } = {}) {
+  const narration = String(text || '').trim();
+  if (!narration) throw new Error('配音文案不能为空');
+  if ([...narration].length > 600) throw new Error('配音文案超过600字，请先精简');
+  const selected = TENLAI_VOICES.find(item => item.id === voice) || TENLAI_VOICES[0];
+  const chunks = splitTenlaiText(narration);
+  const audioDataUrls = [];
+  for (const chunk of chunks) {
+    const result = await tokenHubJson('/tenlai/ttsproxy/text_to_voice', {
+      apiKey,
+      method: 'POST',
+      fetchImpl,
+      timeoutMs: 55000,
+      body: {
+        model: 'tenlai-tts-v1.0',
+        text: chunk,
+        voice_setting: { voice_id: selected.voice_id, speed: 1, volume: 0 },
+        audio_setting: { sample_rate: 24000 },
+        output_format: 'mp3'
+      }
+    });
+    if (result.status === 'failed') throw new Error('腾讯云中文配音生成失败');
+    const audioValue = result?.data?.audio_url || result?.data?.audio;
+    if (typeof audioValue !== 'string' || !audioValue) throw new Error('腾讯云 Tenlai 没有返回音频数据');
+    if (audioValue.startsWith('https://')) {
+      const audioUrl = safeTencentAssetUrl(audioValue);
+      const response = await fetchImpl(audioUrl, { method: 'GET', redirect: 'follow', signal: AbortSignal.timeout(25000) });
+      if (!response.ok) throw new Error('下载腾讯云配音文件失败（HTTP ' + response.status + '）');
+      const audio = await readLimited(response, 8 * 1024 * 1024, '配音');
+      audioDataUrls.push('data:audio/mpeg;base64,' + audio.toString('base64'));
+    } else if (audioValue.startsWith('data:audio/')) {
+      audioDataUrls.push(audioValue);
+    } else {
+      const encoded = audioValue.replace(/\\s+/g, '');
+      if (!/^[A-Za-z0-9+/=]+$/.test(encoded)) throw new Error('腾讯云 Tenlai 返回的音频编码无效');
+      const audio = Buffer.from(encoded, 'base64');
+      if (audio.length < 1024 || audio.length > 8 * 1024 * 1024) throw new Error('腾讯云配音数据大小异常');
+      audioDataUrls.push('data:audio/mpeg;base64,' + encoded);
+    }
+  }
+  return { success: true, audio_data_urls: audioDataUrls, voice: selected.id };
+}
+
 async function upscaleImageWithTokenHub({ dataUrl, apiKey, scale = 2, fetchImpl = globalThis.fetch } = {}) {
   const image = imageDataUrl(dataUrl);
   const factor = Math.max(1, Math.min(4, Number(scale) || 2));
@@ -184,5 +261,7 @@ module.exports = {
   submitHunyuanImageToVideo,
   describeHunyuanImageToVideo,
   downloadHunyuanVideo,
-  tokenHubKey
+  tokenHubKey,
+  getTenlaiVoiceCatalog,
+  synthesizeTenlaiTts
 };

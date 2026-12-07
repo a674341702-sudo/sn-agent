@@ -187,6 +187,24 @@ assert.equal(applied.shotPlan[1].duration_seconds, 6);
 assert.equal(applied.shotPlan[1].narration, '看看招牌产品。');
 assert.equal(applied.shotPlan[1].motion, 'cinematic_push_in');
 
+// A cloud failure must leave every original file in the local plan, in order.
+const cloudFailureFallback = applyMerchantDirectorPlan({
+  result: { configured: false, reason: 'HTTP 503' },
+  fallbackShotPlan: fallback,
+  assetCount: 5
+});
+assert.equal(cloudFailureFallback.applied, false, 'cloud failure must be identified as local fallback');
+assert.equal(cloudFailureFallback.shotPlan.length, 5, 'local fallback must retain every shot');
+assert.deepEqual(cloudFailureFallback.orderedAssignments, [
+  { fileIndex: 0, shotIndex: 0 },
+  { fileIndex: 1, shotIndex: 1 },
+  { fileIndex: 2, shotIndex: 2 },
+  { fileIndex: 3, shotIndex: 3 },
+  { fileIndex: 4, shotIndex: 4 }
+], 'cloud failure must preserve original upload order and every asset');
+assert.deepEqual(cloudFailureFallback.shotPlan.map(shot => shot.role), fallback.map(shot => shot.role),
+  'cloud failure must preserve the local director shot plan');
+
 const visionFallback = applyMerchantDirectorPlan({
   result: { configured: false, reason: 'director provider not configured' },
   fallbackShotPlan: fallback,

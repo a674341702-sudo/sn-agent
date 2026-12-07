@@ -165,7 +165,7 @@ function sha256(value) {
 async function callTencentCloudApi({ service, host, version, action, payload, env = process.env, fetchImpl = globalThis.fetch } = {}) {
   const secretId = String(env.SN_TENCENT_SECRET_ID || env.TCB_SECRET_ID || '').trim();
   const secretKey = String(env.SN_TENCENT_SECRET_KEY || env.TCB_SECRET_KEY || '').trim();
-  const region = String(env.SN_TENCENT_REGION || 'ap-shanghai').trim();
+  const region = String(env.SN_TENCENT_REGION || 'ap-guangzhou').trim();
   if (!secretId || !secretKey) throw new Error('腾讯云 API 凭证尚未配置');
   const timestamp = Math.floor(Date.now() / 1000);
   const date = new Date(timestamp * 1000).toISOString().slice(0, 10);

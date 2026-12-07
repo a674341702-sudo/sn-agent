@@ -295,6 +295,6 @@ module.exports = {
   tokenHubKey,
   callTencentTiia,
   callTencentCloudApi,
-  getTenlaiVoiceCatalog,
-  synthesizeTenlaiTts
+  getTencentVoiceCatalog,
+  synthesizeTencentTts
 };

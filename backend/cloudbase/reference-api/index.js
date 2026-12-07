@@ -169,6 +169,40 @@ function allowVideoGeneration(uid) {
   return true;
 }
 
+
+function taskTokenSecret() {
+  const configured = String(process.env.TASK_TOKEN_SECRET || process.env.DASHSCOPE_API_KEY || '').trim();
+  if (configured.length < 16) throw new Error('TASK_TOKEN_SECRET 尚未安全配置');
+  return require('node:crypto').createHash('sha256').update('sn-video-task-v1:' + configured).digest();
+}
+
+function createOwnedTaskRef(uid, taskId) {
+  const payload = Buffer.from(JSON.stringify({
+    uid,
+    taskId,
+    exp: Date.now() + 24 * 60 * 60 * 1000
+  })).toString('base64url');
+  const signature = require('node:crypto').createHmac('sha256', taskTokenSecret()).update(payload).digest('base64url');
+  return payload + '.' + signature;
+}
+
+function verifyOwnedTaskRef(taskRef, uid) {
+  if (typeof taskRef !== 'string' || taskRef.length > 2048) return null;
+  const parts = taskRef.split('.');
+  if (parts.length !== 2) return null;
+  const crypto = require('node:crypto');
+  const expected = crypto.createHmac('sha256', taskTokenSecret()).update(parts[0]).digest();
+  let supplied;
+  try { supplied = Buffer.from(parts[1], 'base64url'); } catch { return null; }
+  if (supplied.length !== expected.length || !crypto.timingSafeEqual(supplied, expected)) return null;
+  let payload;
+  try { payload = JSON.parse(Buffer.from(parts[0], 'base64url').toString('utf8')); } catch { return null; }
+  if (!payload || payload.uid !== uid || typeof payload.taskId !== 'string' ||
+      !/^[A-Za-z0-9_-]{1,256}$/.test(payload.taskId) ||
+      !Number.isFinite(payload.exp) || payload.exp <= Date.now()) return null;
+  return payload.taskId;
+}
+
 function safeProviderError(error) {
   const message = String(error?.message || '视频服务暂时不可用').slice(0, 400);
   return { success: false, code: 'VIDEO_PROVIDER_ERROR', message };
@@ -193,10 +227,14 @@ exports.main = async function main(event = {}) {
   }
 
   if (method === 'GET' && path.endsWith('/video/status')) {
-    const taskId = queryValue(event, 'task_id');
-    if (!taskId) return json(400, { success: false, code: 'MISSING_TASK_ID', message: '缺少 task_id' }, origin);
+    const taskRef = queryValue(event, 'task_ref');
+    if (!taskRef) return json(400, { success: false, code: 'MISSING_TASK_REF', message: '缺少任务访问凭证' }, origin);
     const identity = await verifyCloudBaseUser(event);
     if (!identity) return json(401, { success: false, code: 'UNAUTHORIZED', message: '请先登录后查询视频任务' }, origin);
+    let taskId;
+    try { taskId = verifyOwnedTaskRef(taskRef, identity.uid); }
+    catch (_) { taskId = null; }
+    if (!taskId) return json(403, { success: false, code: 'TASK_ACCESS_DENIED', message: '任务不存在、已过期或不属于当前账号' }, origin);
     try {
       const result = await getHappyHorseTask({ taskId });
       return json(200, result, origin);
@@ -269,7 +307,8 @@ exports.main = async function main(event = {}) {
         resolution: body.resolution || '480P',
         duration: body.duration === undefined ? 5 : body.duration
       });
-      return json(202, result, origin);
+      const taskRef = createOwnedTaskRef(identity.uid, result.task_id);
+      return json(202, { ...result, task_ref: taskRef }, origin);
     } catch (error) {
       const failure = safeProviderError(error);
       return json(error?.statusCode || 400, failure, origin);

@@ -99,8 +99,7 @@ const downloaded = await downloadHunyuanVideo({
     });
   }
 });
-assert.equal(downloaded.size, 2048);
-assert.match(downloaded.video_data_url, /^data:video\/mp4;base64,/);
+assert.equal(downloaded.video_url, 'https://bucket.cos.ap-shanghai.myqcloud.com/result.mp4');
 process.env.SN_DIRECTOR_API_KEY = 'test-tokenhub-key';
 const narration = '门店环境优雅，招牌菜品新鲜。'.repeat(12);
 let ttsCalls = 0;

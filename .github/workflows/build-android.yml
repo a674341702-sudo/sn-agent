@@ -136,6 +136,12 @@ jobs:
         run: |
           chmod +x gradlew
           ./gradlew assembleDebug
+      - name: Verify APK application package ID
+        run: |
+          set -euo pipefail
+          APK=android/app/build/outputs/apk/debug/app-debug.apk
+          "$ANDROID_HOME/build-tools/35.0.0/aapt" dump badging "$APK" | grep -F "package: name='com.sn.aidirector.v2'"
+          echo "Verified APK application ID: com.sn.aidirector.v2"
       - name: Verify APK uses the cached debug keystore
         run: |
           set -euo pipefail

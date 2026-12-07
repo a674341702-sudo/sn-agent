@@ -183,8 +183,9 @@ function normalizeShots(input, duration, mediaCount) {
 function requestPath(event) {
   const context = event.requestContext || {};
   const http = context.http || {};
-  const raw = event.path || event.rawPath || http.path || context.path || '/';
-  return String(raw).split('?')[0].replace(/\\/+$/, '') || '/';
+  let raw = String(event.path || event.rawPath || http.path || context.path || '/').split('?')[0];
+  while (raw.length > 1 && raw.endsWith('/')) raw = raw.slice(0, -1);
+  return raw || '/';
 }
 
 function headerValue(headers, name) {
@@ -194,8 +195,9 @@ function headerValue(headers, name) {
 }
 
 async function authenticatedIdentity(event) {
-  const match = /^Bearer\\s+(.+)$/i.exec(headerValue(event.headers, 'authorization'));
-  return verifyCloudBaseAccessToken(match?.[1] || '');
+  const parts = headerValue(event.headers, 'authorization').trim().split(' ');
+  const token = parts.length >= 2 && parts[0].toLowerCase() === 'bearer' ? parts.slice(1).join(' ') : '';
+  return verifyCloudBaseAccessToken(token);
 }
 
 function providerConfiguration() {
@@ -301,16 +303,21 @@ exports.main = async (event = {}) => {
     }
   }
 
-  const jobMatch = path.match(/\\/v1\\/video\\/jobs\\/([A-Za-z0-9_-]{6,100})(?:\\/result)?$/);
-  if (method === 'GET' && jobMatch) {
+  const jobPrefix = '/v1/video/jobs/';
+  const jobPosition = path.lastIndexOf(jobPrefix);
+  const jobTail = jobPosition >= 0 ? path.slice(jobPosition + jobPrefix.length) : '';
+  const resultRequested = jobTail.endsWith('/result');
+  const jobId = resultRequested ? jobTail.slice(0, -7) : jobTail;
+  const validJobPath = /^[A-Za-z0-9_-]{6,100}$/.test(jobId);
+  if (method === 'GET' && jobPosition >= 0 && validJobPath) {
     const identity = await authenticatedIdentity(event);
     if (!identity) return json(401, { error: 'unauthorized', message: 'CloudBase 登录态无效或已过期' }, origin);
     try {
-      if (path.endsWith('/result')) {
-        const result = await downloadHunyuanVideo({ jobId: jobMatch[1] });
+      if (resultRequested) {
+        const result = await downloadHunyuanVideo({ jobId });
         return json(200, { success: true, video_data_url: result.video_data_url, size: result.size }, origin);
       }
-      const result = await describeHunyuanImageToVideo({ jobId: jobMatch[1] });
+      const result = await describeHunyuanImageToVideo({ jobId });
       return json(200, result, origin);
     } catch (error) {
       return json(502, { error: 'image_to_video_query_failed', message: String(error.message || error).slice(0, 220) }, origin);

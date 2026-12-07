@@ -36,7 +36,7 @@ const event = (body, extra = {}) => {
   assert.equal(response.headers["Access-Control-Allow-Origin"], undefined, "untrusted origins must never receive CORS permission");
 
   response = await main({ httpMethod: "POST", headers: {}, body: "{}" });
-  assert.equal(response.statusCode, 403, "requests without the trusted SN browser origin must be rejected");
+  assert.equal(response.statusCode, 401, "native requests without Origin must still require a verified CloudBase user session");
 
   response = await main(event({ media: [] }));
   assert.equal(response.statusCode, 400, "empty media must be rejected");
@@ -77,6 +77,25 @@ const event = (body, extra = {}) => {
   };
   response = await main(event(validBody, { headers: { origin: "https://example.github.io", "x-forwarded-for": "198.51.100.80" } }));
   assert.equal(response.statusCode, 200, "valid model response should pass");
+  // Capacitor/native APK requests may omit an Origin header. They must
+  // still authenticate with a real CloudBase user token before model inference.
+  const nativeRequest = event(validBody, {
+    headers: { authorization: "Bearer cloudbase-native-access-token", "x-forwarded-for": "198.51.100.81" }
+  });
+  delete nativeRequest.headers.origin;
+  global.fetch = async (url) => String(url).endsWith('/auth/v1/user/me')
+    ? ({ ok: true, status: 200, json: async () => ({ sub: 'cloudbase-native-user' }) })
+    : ({ ok: true, status: 200, json: async () => ({ choices: [{ message: { content: JSON.stringify({
+      script: "欢迎到店体验。",
+      shots: Array.from({ length: 5 }, (_, index) => ({
+        title: "镜头" + index, visual: "真实素材", caption: "到店",
+        narration: "欢迎到店体验。", seconds: 6, assetIndex: index
+      }))
+    }) } }] }) });
+  response = await main(nativeRequest);
+  assert.equal(response.statusCode, 200, "native APK requests without Origin must pass after CloudBase token verification");
+  assert.equal(response.headers["Access-Control-Allow-Origin"], undefined, "native requests without Origin must not receive a fabricated browser CORS origin");
+
   const result = JSON.parse(response.body);
   assert.equal(result.success, true);
   assert.equal(response.headers["Access-Control-Allow-Origin"], "https://example.github.io", "successful AI responses must retain the allowed browser origin");

@@ -94,14 +94,40 @@ async function readFileAsDataUrl(file) {
   return 'data:' + file.type + ';base64,' + btoa(binary);
 }
 
-export async function upscaleMerchantImage(file, options = {}) {
-  if (!(file instanceof Blob) || !file.size || file.size > 8 * 1024 * 1024) {
-    throw new Error('图片增强仅支持小于8MB的有效图片');
+async function prepareTencentEnhanceImage(file) {
+  if (!(file instanceof Blob) || !file.size || file.size > 20 * 1024 * 1024) {
+    throw new Error('图片增强仅支持小于20MB的有效图片');
   }
-  const dataUrl = await readFileAsDataUrl(file);
+  const mime = String(file.type || '').toLowerCase();
+  if (['image/jpeg', 'image/png'].includes(mime) && file.size <= 3 * 1024 * 1024) return file;
+  if (typeof createImageBitmap !== 'function' || typeof document === 'undefined') {
+    throw new Error('图片超过腾讯云清晰度增强的大小或格式限制，请选择较小的 JPG/PNG 图片');
+  }
+  const bitmap = await createImageBitmap(file);
+  try {
+    const maxEdge = 1600;
+    const scale = Math.min(1, maxEdge / Math.max(bitmap.width, bitmap.height));
+    const canvas = document.createElement('canvas');
+    canvas.width = Math.max(1, Math.round(bitmap.width * scale));
+    canvas.height = Math.max(1, Math.round(bitmap.height * scale));
+    const context = canvas.getContext('2d', { alpha: false });
+    if (!context) throw new Error('无法准备图片增强素材');
+    context.drawImage(bitmap, 0, 0, canvas.width, canvas.height);
+    const output = await new Promise(resolve => canvas.toBlob(resolve, 'image/jpeg', 0.82));
+    if (!output || !output.size || output.size > 3 * 1024 * 1024) {
+      throw new Error('压缩后的图片仍超过腾讯云4MB Base64限制，请换一张较小图片');
+    }
+    return output;
+  } finally {
+    try { bitmap.close?.(); } catch (_) {}
+  }
+}
+
+export async function upscaleMerchantImage(file, options = {}) {
+  const prepared = await prepareTencentEnhanceImage(file);
+  const dataUrl = await readFileAsDataUrl(prepared);
   const result = await jsonPost('imageUpscale', {
-    image_data_url: dataUrl,
-    scale: options.scale || 2
+    image_data_url: dataUrl
   }, { ...options, auth: true });
   if (result?.success !== true || typeof result.data_url !== 'string' || !result.data_url.startsWith('data:image/')) {
     throw new Error('腾讯云图片增强没有返回有效图片');

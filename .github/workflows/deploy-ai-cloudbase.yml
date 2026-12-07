@@ -1,4 +1,5 @@
 name: Deploy SN AI Director to Tencent CloudBase
+# Tencent TIIA uses SN_TENCENT_* runtime keys because CloudBase reserves TENCENTCLOUD_*.
 
 on:
   workflow_dispatch:

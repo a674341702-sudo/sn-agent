@@ -24,12 +24,13 @@ Set these only in CloudBase function configuration:
 | `SN_TENCENT_SECRET_ID` | Tencent Cloud API SecretId used by TIIA image enhancement |
 | `SN_TENCENT_SECRET_KEY` | Tencent Cloud API SecretKey used by TIIA image enhancement |
 | `SN_TENCENT_REGION` | TIIA region; defaults to `ap-shanghai` |
+| `SN_TENCENT_TIIA_ENABLED` | Set to `true` only after TIIA EnhanceImage is activated in Tencent Cloud; defaults to disabled |
 | `SN_DIRECTOR_BASE_URL` | Defaults to `https://tokenhub.tencentmaas.com/v1` |
 | `SN_DIRECTOR_MODEL` | Defaults to `hy4-flash` |
 | `SN_DIRECTOR_PROVIDER` | Display label for the configured Tencent model |
 | `CORS_ORIGINS` | Exact allowed SN web and Android origins |
 
-The deploy workflow maps `TCB_SECRET_ID` and `TCB_SECRET_KEY` into the CloudBase runtime for Tencent TIIA API signing, and separately injects the TokenHub data-plane key as `SN_DIRECTOR_API_KEY`. No credential is included in frontend configuration.
+The deploy workflow maps `TCB_SECRET_ID` and `TCB_SECRET_KEY` into the CloudBase runtime for Tencent TIIA API signing, and separately injects the TokenHub data-plane key as `SN_DIRECTOR_API_KEY`. TIIA remains disabled until `SN_TENCENT_TIIA_ENABLED=true` is explicitly set after the Tencent service is activated. No credential is included in frontend configuration.
 
 ## Authentication and safety
 

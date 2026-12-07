@@ -142,9 +142,34 @@ async function ensureAnonymousSession(app) {
         if (!response.ok || !payload.access_token || !payload.refresh_token) {
           throw new Error(payload.message || payload.code || ('HTTP ' + response.status));
         }
-      } catch (error) {
-        const diagnosis = await diagnoseAnonymousAuth(DEFAULT_CLOUDBASE_ENV_ID);
-        throw new Error('CloudBase 匿名登录代理失败：' + (error?.message || String(error)) + diagnosis);
+      } catch (proxyError) {
+        // The CloudBase proxy may be temporarily unavailable (for example HTTP 503).
+        // Fall back once to CloudBase's official anonymous sign-in endpoint.
+        // Never log or expose either token.
+        try {
+          const directEndpoint = 'https://' + DEFAULT_CLOUDBASE_ENV_ID + '.api.tcloudbasegateway.com/auth/v1/signin/anonymously';
+          const directResponse = await fetch(directEndpoint, {
+            method: 'POST',
+            mode: 'cors',
+            headers: {
+              'content-type': 'application/json',
+              'accept': 'application/json',
+              'x-device-id': deviceId
+            },
+            body: '{}'
+          });
+          const directPayload = await directResponse.json().catch(() => ({}));
+          if (!directResponse.ok || !directPayload.access_token || !directPayload.refresh_token) {
+            throw new Error(directPayload.error_description || directPayload.message || ('HTTP ' + directResponse.status));
+          }
+          payload = directPayload;
+        } catch (directError) {
+          const diagnosis = await diagnoseAnonymousAuth(DEFAULT_CLOUDBASE_ENV_ID);
+          throw new Error(
+            'CloudBase 匿名登录代理失败：' + (proxyError?.message || String(proxyError)) +
+            '；直连接口备用登录失败：' + (directError?.message || String(directError)) + diagnosis
+          );
+        }
       }
       let restored;
       try {

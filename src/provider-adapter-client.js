@@ -74,19 +74,24 @@ export async function transcribeMerchantAudio(file, options = {}) {
   return { ...payload, text: text.trim() };
 }
 
-function readFileAsDataUrl(file) {
-  return new Promise((resolve, reject) => {
-    if (typeof FileReader !== 'function') {
-      reject(new Error('当前设备不支持读取图片数据'));
-      return;
-    }
-    const reader = new FileReader();
-    reader.onerror = () => reject(new Error('读取待增强图片失败'));
-    reader.onload = () => typeof reader.result === 'string'
-      ? resolve(reader.result)
-      : reject(new Error('图片数据格式不正确'));
-    reader.readAsDataURL(file);
-  });
+async function readFileAsDataUrl(file) {
+  if (typeof FileReader === 'function') {
+    return new Promise((resolve, reject) => {
+      const reader = new FileReader();
+      reader.onerror = () => reject(new Error('读取待增强图片失败'));
+      reader.onload = () => typeof reader.result === 'string'
+        ? resolve(reader.result)
+        : reject(new Error('图片数据格式不正确'));
+      reader.readAsDataURL(file);
+    });
+  }
+  const bytes = new Uint8Array(await file.arrayBuffer());
+  let binary = '';
+  for (let offset = 0; offset < bytes.length; offset += 0x8000) {
+    binary += String.fromCharCode(...bytes.subarray(offset, offset + 0x8000));
+  }
+  if (typeof btoa !== 'function') throw new Error('当前设备不支持图片 Base64 编码');
+  return 'data:' + file.type + ';base64,' + btoa(binary);
 }
 
 export async function upscaleMerchantImage(file, options = {}) {

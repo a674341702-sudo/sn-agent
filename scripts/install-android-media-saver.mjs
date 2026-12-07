@@ -1,8 +1,12 @@
 import { mkdir, readFile, writeFile } from 'node:fs/promises';
 
-const javaDir = new URL('../android/app/src/main/java/com/sn/aidirector/', import.meta.url);
+const capacitorConfig = JSON.parse(await readFile(new URL('../capacitor.config.json', import.meta.url), 'utf8'));
+const packageName = capacitorConfig.appId;
+if (!/^[A-Za-z_$][A-Za-z0-9_$]*(\.[A-Za-z_$][A-Za-z0-9_$]*)+$/.test(packageName)) throw new Error('Invalid Android package name in capacitor.config.json: ' + packageName);
+const javaPackagePath = packageName.replaceAll('.', '/');
+const javaDir = new URL(`../android/app/src/main/java/${javaPackagePath}/`, import.meta.url);
 await mkdir(javaDir, { recursive: true });
-const source = `package com.sn.aidirector;
+const source = `package ${packageName};
 
 import android.content.ContentValues;
 import android.net.Uri;
@@ -119,7 +123,7 @@ public class MediaSaverPlugin extends Plugin {
 }
 `;
 await writeFile(new URL('MediaSaverPlugin.java', javaDir), source);
-const activityPath = new URL('../android/app/src/main/java/com/sn/aidirector/MainActivity.java', import.meta.url);
+const activityPath = new URL(`../android/app/src/main/java/${javaPackagePath}/MainActivity.java`, import.meta.url);
 let activity = await readFile(activityPath, 'utf8');
 if (!activity.includes('registerPlugin(MediaSaverPlugin.class)')) {
   const marker = 'registerPlugin(SystemTtsPlugin.class);';

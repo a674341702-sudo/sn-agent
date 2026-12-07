@@ -110,7 +110,7 @@ export async function generateImageToVideoClip({
     },
     body: JSON.stringify({
       image_data_url: dataUrl,
-      prompt: [...cleanPrompt].slice(0, 200).join(' '),
+      prompt: [...cleanPrompt].slice(0, 200).join(''),
       orientation,
       resolution: '480p'
     }),

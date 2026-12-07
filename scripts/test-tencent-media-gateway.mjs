@@ -113,6 +113,7 @@ const tts = await synthesizeTenlaiTts({
       const body = JSON.parse(options.body);
       assert.equal(body.model, 'tenlai-tts-v1.0');
       assert.equal(body.voice_setting.voice_id, 502001);
+      assert.equal(body.audio_setting.sample_rate, 16000);
       assert.ok([...body.text].length <= 95);
       return new Response(JSON.stringify({
         status: 'completed',

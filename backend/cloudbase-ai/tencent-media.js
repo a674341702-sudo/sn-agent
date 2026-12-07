@@ -143,7 +143,7 @@ async function synthesizeTenlaiTts({ text, voice = 'xiaozhi_zh_f_warm', apiKey, 
     } else if (audioValue.startsWith('data:audio/')) {
       audioDataUrls.push(audioValue);
     } else {
-      const encoded = audioValue.replace(/\\s+/g, '');
+      const encoded = audioValue.split('').filter(char => char !== ' ' && char !== '\n' && char !== '\r' && char !== '\t').join('');
       if (!/^[A-Za-z0-9+/=]+$/.test(encoded)) throw new Error('腾讯云 Tenlai 返回的音频编码无效');
       const audio = Buffer.from(encoded, 'base64');
       if (audio.length < 1024 || audio.length > 8 * 1024 * 1024) throw new Error('腾讯云配音数据大小异常');

@@ -100,13 +100,14 @@ export async function upscaleMerchantImage(file, options = {}) {
   if (result?.success !== true || typeof result.data_url !== 'string' || !result.data_url.startsWith('data:image/')) {
     throw new Error('腾讯云图片增强没有返回有效图片');
   }
-  const response = await fetchImplDataUrl(result.data_url);
+  const response = await fetchImplDataUrl(result.data_url, options.fetchImpl || globalThis.fetch);
   if (!response.ok) throw new Error('读取腾讯云增强图片失败');
   const blob = await response.blob();
   if (!blob.type.startsWith('image/') || !blob.size) throw new Error('腾讯云图片增强返回的图片文件无效');
   return blob;
 }
 
-async function fetchImplDataUrl(dataUrl) {
-  return fetch(dataUrl);
+async function fetchImplDataUrl(dataUrl, fetchImpl) {
+  if (typeof fetchImpl !== 'function') throw new Error('当前环境不支持读取增强图片');
+  return fetchImpl(dataUrl);
 }

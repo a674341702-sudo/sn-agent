@@ -1,4 +1,4 @@
-const { upscaleImageWithTencentTiia, submitHunyuanImageToVideo, describeHunyuanImageToVideo, downloadHunyuanVideo, getTenlaiVoiceCatalog, synthesizeTenlaiTts } = require('./tencent-media');
+const { upscaleImageWithTencentTiia, submitHunyuanImageToVideo, describeHunyuanImageToVideo, downloadHunyuanVideo, getTencentVoiceCatalog, synthesizeTencentTts } = require('./tencent-media');
 
 const allowedOrigins = new Set(
   String(process.env.CORS_ORIGINS || process.env.CORS_ORIGIN || "https://a674341702-sudo.github.io")
@@ -214,7 +214,7 @@ function providerConfiguration() {
     upscale: tencentImageEnabled,
     upscaleConfigured: tencentImageConfigured,
     imageToVideo: Boolean((process.env.SN_TENCENT_SECRET_ID || process.env.TCB_SECRET_ID) && (process.env.SN_TENCENT_SECRET_KEY || process.env.TCB_SECRET_KEY)),
-    tts: Boolean(tokenHubKey)
+    tts: tencentImageConfigured
   };
 }
 
@@ -229,7 +229,7 @@ exports.main = async (event = {}) => {
   if (method === "OPTIONS") return json(204, {}, origin);
 
   if (method === 'GET' && path.endsWith('/v1/voices')) {
-    return json(200, { success: true, voices: getTenlaiVoiceCatalog() }, origin);
+    return json(200, { success: true, voices: getTencentVoiceCatalog() }, origin);
   }
 
   if (method === 'POST' && path.endsWith('/v1/tts')) {
@@ -241,8 +241,7 @@ exports.main = async (event = {}) => {
     const ip = headerValue(headers, 'x-forwarded-for') || headerValue(headers, 'x-real-ip') || 'unknown';
     if (!allowRequest('ip:' + ip) || !allowRequest('user:' + identity.uid)) return json(429, { error: 'rate_limited' }, origin);
     try {
-      const apiKey = process.env.SN_DIRECTOR_API_KEY || process.env.SN_AI_API_KEY || process.env.TOKENHUB_API_KEY;
-      const result = await synthesizeTenlaiTts({ text: body.text, voice: body.voice, apiKey });
+      const result = await synthesizeTencentTts({ text: body.text, voice: body.voice, env: process.env });
       return json(200, result, origin);
     } catch (error) {
       return json(502, { error: 'tts_generation_failed', message: String(error.message || error).slice(0, 220) }, origin);
@@ -257,7 +256,7 @@ exports.main = async (event = {}) => {
         director_llm: { configured: ready.director, enabled: ready.director, provider: '腾讯云 TokenHub', model: process.env.SN_DIRECTOR_MODEL || process.env.SN_AI_MODEL || 'hy4-flash' },
         upscale: { configured: ready.upscaleConfigured, enabled: ready.upscale, provider: '腾讯云图像处理', model: 'EnhanceImage', reason: ready.upscale ? '' : '腾讯云 TIIA EnhanceImage 尚未在控制台启用' },
         image_to_video: { configured: ready.imageToVideo, enabled: ready.imageToVideo, provider: '腾讯云混元生视频', model: 'SubmitImageToVideoGeneralJob' },
-        tts: { configured: ready.tts, enabled: ready.tts, provider: '腾讯云 TokenHub', model: 'tenlai-tts-v1.0' }
+        tts: { configured: ready.tts, enabled: ready.tts, provider: '腾讯云语音合成', model: 'TextToVoice' }
       }
     }, origin);
   }
@@ -285,7 +284,7 @@ exports.main = async (event = {}) => {
     success: true,
     service: "sn-agent-cloudbase-ai",
     status: "ready",
-    engine: '腾讯云 TokenHub Tenlai TTS',
+    engine: '腾讯云 TTS TextToVoice',
     authentication: "cloudbase-user-session",
     modelConfigured: Boolean(process.env.SN_DIRECTOR_API_KEY || process.env.SN_AI_API_KEY || process.env.TOKENHUB_API_KEY)
   }, origin);

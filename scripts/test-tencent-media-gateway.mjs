@@ -92,8 +92,7 @@ const downloaded = await downloadHunyuanVideo({
     });
   }
 });
-assert.equal(downloaded.size, 2048);
-assert.match(downloaded.video_data_url, /^data:video\/mp4;base64,/);
+assert.equal(downloaded.video_url, 'https://bucket.cos.ap-shanghai.myqcloud.com/result.mp4');
 process.env.SN_DIRECTOR_API_KEY = 'test-tokenhub-key';
 process.env.SN_TENCENT_SECRET_ID = 'test-tencent-secret-id';
 process.env.SN_TENCENT_SECRET_KEY = 'test-tencent-secret-key';
@@ -111,6 +110,7 @@ const tts = await synthesizeTenlaiTts({
       const body = JSON.parse(options.body);
       assert.equal(body.model, 'tenlai-tts-v1.0');
       assert.equal(body.voice_setting.voice_id, 502001);
+      assert.equal(body.audio_setting.sample_rate, 16000);
       assert.ok([...body.text].length <= 95);
       return new Response(JSON.stringify({
         status: 'completed',

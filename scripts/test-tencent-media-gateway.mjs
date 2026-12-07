@@ -84,38 +84,25 @@ const status = await describeHunyuanImageToVideo({
 });
 assert.equal(status.status, 'running');
 
-// When VCLM reports resource exhaustion, verify the TokenHub Hunyuan fallback.
-const fallback = await submitHunyuanImageToVideo({
-  dataUrl: image,
-  prompt: '镜头自然推进，保持招牌文字不变',
-  env: {
-    SN_TENCENT_SECRET_ID: 'test-tencent-secret-id',
-    SN_TENCENT_SECRET_KEY: 'test-tencent-secret-key',
-    SN_AI_API_KEY: 'test-tokenhub-key'
-  },
-  apiKey: 'test-tokenhub-key',
-  fetchImpl: async (url, options) => {
-    if (url === 'https://vclm.tencentcloudapi.com/') {
+// VCLM resource exhaustion must surface a safe local-motion fallback; never call an unapproved TokenHub video model.
+await assert.rejects(
+  () => submitHunyuanImageToVideo({
+    dataUrl: image,
+    prompt: '镜头自然推进，保持招牌文字不变',
+    env: {
+      SN_TENCENT_SECRET_ID: 'test-tencent-secret-id',
+      SN_TENCENT_SECRET_KEY: 'test-tencent-secret-key'
+    },
+    fetchImpl: async (url, options) => {
+      assert.equal(url, 'https://vclm.tencentcloudapi.com/');
+      assert.equal(options.headers['X-TC-Action'], 'SubmitImageToVideoGeneralJob');
       return new Response(JSON.stringify({
         Response: { Error: { Code: 'FailedOperation.ResourceInsufficient', Message: '资源不足' } }
       }), { status: 200 });
     }
-    assert.ok(url.endsWith('/wand/hunyuan-video/generation'));
-    assert.equal(options.headers.Authorization, 'Bearer test-tokenhub-key');
-    assert.equal(JSON.parse(options.body).model, 'hy-video-v1.5');
-    return new Response(JSON.stringify({ task_id: 'fallback-task-123456' }), { status: 200 });
-  }
-});
-assert.equal(fallback.task_id, 'th_fallback-task-123456');
-const fallbackStatus = await describeHunyuanImageToVideo({
-  jobId: fallback.task_id,
-  apiKey: 'test-tokenhub-key',
-  fetchImpl: async (url, options) => {
-    assert.ok(url.endsWith('/wand/hunyuan-video/tasks/fallback-task-123456'));
-    return new Response(JSON.stringify({ status: 'running' }), { status: 200 });
-  }
-});
-assert.equal(fallbackStatus.status, 'running');
+  }),
+  /当前资源不足，已保留本地运镜方案/
+);
 
 const downloaded = await downloadHunyuanVideo({
   url: 'https://bucket.cos.ap-shanghai.myqcloud.com/result.mp4',

@@ -228,11 +228,10 @@ async function upscaleImageWithTencentTiia({ dataUrl, env = process.env, fetchIm
   return { dataUrl: 'data:' + mime + ';base64,' + output.toString('base64'), request_id: result.RequestId || '' };
 }
 
-async function submitHunyuanImageToVideo({ dataUrl, prompt, env = process.env, apiKey, fetchImpl = globalThis.fetch } = {}) {
+async function submitHunyuanImageToVideo({ dataUrl, prompt, env = process.env, fetchImpl = globalThis.fetch } = {}) {
   const image = imageDataUrl(dataUrl, 4 * 1024 * 1024);
   const text = String(prompt || '').trim().slice(0, 200);
   if (!text) throw new Error('图生视频提示词不能为空');
-
   try {
     const result = await callTencentCloudApi({
       service: 'vclm',
@@ -252,53 +251,18 @@ async function submitHunyuanImageToVideo({ dataUrl, prompt, env = process.env, a
     });
     if (!result.JobId) throw new Error('腾讯混元生视频没有返回任务编号');
     return { success: true, task_id: String(result.JobId), provider: '腾讯云 VCLM', request_id: String(result.RequestId || '') };
-  } catch (vclmError) {
-    const message = String(vclmError?.message || vclmError);
-    if (!/资源不足|resource.?insufficient|capacity|quota|temporarily unavailable/i.test(message)) throw vclmError;
-    const key = String(apiKey || tokenHubKey(env)).trim();
-    if (!key) throw new Error('腾讯 VCLM 当前资源不足，且 TokenHub Hunyuan Video API Key 未配置');
-    const fallback = await tokenHubJson('/wand/hunyuan-video/generation', {
-      apiKey: key,
-      method: 'POST',
-      fetchImpl,
-      timeoutMs: 35000,
-      body: {
-        model: 'hy-video-v1.5',
-        prompt: text,
-        image: 'data:' + image.mime + ';base64,' + image.buffer.toString('base64'),
-        resolution: '720p'
-      }
-    });
-    if (fallback.status === 'failed' || fallback.error) {
-      throw new Error('腾讯 VCLM 资源不足，TokenHub Hunyuan Video 回退失败：' + String(fallback.error?.message || fallback.error || '上游拒绝任务').slice(0, 180));
+  } catch (error) {
+    const message = String(error?.message || error);
+    if (/资源不足|resource.?insufficient|capacity|quota|temporarily unavailable/i.test(message)) {
+      throw new Error('腾讯混元图生视频当前资源不足，已保留本地运镜方案：' + message.slice(0, 180));
     }
-    const fallbackId = String(fallback.task_id || '').trim();
-    if (!fallbackId || fallbackId.length > 240 || !/^[A-Za-z0-9_.-]+$/.test(fallbackId)) {
-      throw new Error('腾讯 TokenHub Hunyuan Video 没有返回有效任务编号');
-    }
-    return { success: true, task_id: 'th_' + fallbackId, provider: '腾讯云 TokenHub hy-video-v1.5', request_id: fallback.request_id || '' };
+    throw error;
   }
 }
 
-async function describeHunyuanImageToVideo({ jobId, env = process.env, apiKey, fetchImpl = globalThis.fetch } = {}) {
+async function describeHunyuanImageToVideo({ jobId, env = process.env, fetchImpl = globalThis.fetch } = {}) {
   const id = String(jobId || '').trim();
   if (!/^[A-Za-z0-9_.-]{6,256}$/.test(id)) throw new Error('图生视频任务编号无效');
-  if (id.startsWith('th_')) {
-    const key = String(apiKey || tokenHubKey(env)).trim();
-    const taskId = id.slice(3);
-    const result = await tokenHubJson('/wand/hunyuan-video/tasks/' + encodeURIComponent(taskId), {
-      apiKey: key, fetchImpl, timeoutMs: 15000
-    });
-    const status = String(result.status || '').toLowerCase();
-    if (status === 'failed') {
-      return { status: 'failed', error: { message: String(result.error?.message || result.error?.code || 'TokenHub Hunyuan Video 任务失败') } };
-    }
-    if (status === 'succeeded') {
-      const url = safeTencentAssetUrl(result.videos?.[0]?.url);
-      return { status: 'succeeded', videos: [{ url }] };
-    }
-    return { status: status === 'queued' ? 'queued' : 'running' };
-  }
   const result = await callTencentCloudApi({
     service: 'vclm',
     host: 'vclm.tencentcloudapi.com',

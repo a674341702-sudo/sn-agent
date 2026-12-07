@@ -21,9 +21,9 @@ Set these only in CloudBase function configuration:
 |---|---|
 | `CLOUDBASE_ENV_ID` | CloudBase environment used to validate user sessions |
 | `SN_DIRECTOR_API_KEY` | TokenHub API key; shared by director, Hunyuan video and Tenlai TTS |
-| `TENCENTCLOUD_SECRET_ID` | Tencent Cloud API SecretId used by TIIA image enhancement |
-| `TENCENTCLOUD_SECRET_KEY` | Tencent Cloud API SecretKey used by TIIA image enhancement |
-| `TENCENTCLOUD_REGION` | TIIA region; defaults to `ap-shanghai` |
+| `SN_TENCENT_SECRET_ID` | Tencent Cloud API SecretId used by TIIA image enhancement |
+| `SN_TENCENT_SECRET_KEY` | Tencent Cloud API SecretKey used by TIIA image enhancement |
+| `SN_TENCENT_REGION` | TIIA region; defaults to `ap-shanghai` |
 | `SN_DIRECTOR_BASE_URL` | Defaults to `https://tokenhub.tencentmaas.com/v1` |
 | `SN_DIRECTOR_MODEL` | Defaults to `hy4-flash` |
 | `SN_DIRECTOR_PROVIDER` | Display label for the configured Tencent model |

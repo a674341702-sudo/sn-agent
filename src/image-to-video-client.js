@@ -103,10 +103,10 @@ export async function generateImageToVideoClip({
     credentials: 'omit'
   });
   const payload = await response.json().catch(() => null);
-  if (!response.ok || !payload?.job_id) {
+  if (!response.ok || !(payload?.job_id || payload?.task_id)) {
     throw new Error(payload?.message || payload?.error || ('腾讯混元图生视频提交失败（HTTP ' + response.status + '）'));
   }
-  const jobId = String(payload.job_id).trim();
+  const jobId = String(payload.job_id || payload.task_id).trim();
   if (!/^[a-zA-Z0-9_-]{6,100}$/.test(jobId)) throw new Error('腾讯混元没有返回有效任务编号');
 
   const statusUrl = getAiServiceUrl('videoJob', config).replace('{job_id}', encodeURIComponent(jobId));
@@ -126,7 +126,7 @@ export async function generateImageToVideoClip({
     const status = await statusResponse.json().catch(() => null);
     if (!statusResponse.ok) throw new Error(status?.message || ('查询腾讯混元视频任务失败（HTTP ' + statusResponse.status + '）'));
     if (status?.status === 'failed') throw new Error(status.error || '腾讯混元视频生成失败');
-    if (status?.status === 'completed') {
+    if (status?.status === 'completed' || status?.status === 'succeeded' || status?.status === 'DONE') {
       completed = true;
       break;
     }

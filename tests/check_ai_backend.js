@@ -142,6 +142,28 @@ const event = (body, extra = {}) => {
   response = await main(event(validBody));
   assert.equal(response.statusCode, 200, "Responses-style output content must be extracted and parsed");
 
+  // Normalize alternate but common director schemas: storyboard + snake_case fields.
+  global.fetch = async url => String(url).endsWith('/auth/v1/user/me')
+    ? ({ ok: true, status: 200, json: async () => ({ sub: 'cloudbase-storyboard-alias-user' }) })
+    : ({
+      ok: true, status: 200,
+      json: async () => ({ choices: [{ message: { content: JSON.stringify({
+        storyboard: Array.from({ length: 5 }, (_, index) => ({
+          title: "镜头" + index, description: "真实素材", subtitle: "到店",
+          voiceover: "欢迎到店体验。", duration_seconds: 6, asset_index: index,
+          shotSize: "medium", storyBeat: index === 0 ? "hook" : "detail"
+        }))
+      }) } }] })
+    });
+  response = await main(event(validBody));
+  assert.equal(response.statusCode, 200, "storyboard and snake_case director fields must be normalized");
+  const aliasResult = JSON.parse(response.body);
+  assert.equal(aliasResult.script, aliasResult.shots.map(shot => shot.narration).join(""), "script may be assembled from complete per-shot voiceover when top-level script is omitted");
+  assert.deepEqual(aliasResult.shots.map(shot => shot.assetIndex), [0, 1, 2, 3, 4], "asset_index aliases must map every uploaded photo");
+  assert.equal(aliasResult.shots.reduce((sum, shot) => sum + shot.seconds, 0), 30, "duration_seconds aliases must preserve total duration");
+  assert.equal(aliasResult.shots[1].visual, "真实素材", "description aliases must map to shot visuals");
+  assert.equal(aliasResult.shots[1].caption, "到店", "subtitle aliases must map to captions");
+
   // Capacitor/native APK requests may omit an Origin header. They must
   // still authenticate with a real CloudBase user token before model inference.
   const nativeRequest = event(validBody, {

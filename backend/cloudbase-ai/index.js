@@ -205,7 +205,8 @@ function providerConfiguration() {
   return {
     director: Boolean(tokenHubKey),
     upscale: Boolean(tokenHubKey),
-    imageToVideo: Boolean(tokenHubKey)
+    imageToVideo: Boolean(tokenHubKey),
+    tts: Boolean(tokenHubKey)
   };
 }
 

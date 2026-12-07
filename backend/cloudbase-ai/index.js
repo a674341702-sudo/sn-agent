@@ -202,11 +202,14 @@ async function authenticatedIdentity(event) {
 
 function providerConfiguration() {
   const tokenHubKey = process.env.SN_DIRECTOR_API_KEY || process.env.SN_AI_API_KEY || process.env.TOKENHUB_API_KEY;
+  const keyConfigured = Boolean(tokenHubKey);
+  const upscaleEnabled = keyConfigured && process.env.SN_IMAGE_UPSCALE_ENABLED !== 'false';
   return {
-    director: Boolean(tokenHubKey),
-    upscale: Boolean(tokenHubKey),
-    imageToVideo: Boolean(tokenHubKey),
-    tts: Boolean(tokenHubKey)
+    director: keyConfigured,
+    upscale: keyConfigured,
+    upscaleEnabled,
+    imageToVideo: keyConfigured,
+    tts: keyConfigured
   };
 }
 
@@ -247,7 +250,7 @@ exports.main = async (event = {}) => {
       success: true,
       providers: {
         director_llm: { configured: ready.director, enabled: ready.director, provider: '腾讯云 TokenHub', model: process.env.SN_DIRECTOR_MODEL || process.env.SN_AI_MODEL || 'hy4-flash' },
-        upscale: { configured: ready.upscale, enabled: ready.upscale, provider: '腾讯云 TokenHub', model: 'WAND-Enhance+' },
+        upscale: { configured: ready.upscale, enabled: ready.upscaleEnabled, provider: '腾讯云 TokenHub', model: 'WAND-Enhance+', reason: ready.upscaleEnabled ? '' : '当前 TokenHub API Key 未授权 WAND-Enhance+（image-super-resolution），图片增强已暂时关闭' },
         image_to_video: { configured: ready.imageToVideo, enabled: ready.imageToVideo, provider: '腾讯云 TokenHub', model: 'hy-video-v1.5' },
         tts: { configured: ready.tts, enabled: ready.tts, provider: '腾讯云 TokenHub', model: 'tenlai-tts-v1.0' }
       }

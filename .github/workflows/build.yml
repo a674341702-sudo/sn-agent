@@ -33,7 +33,7 @@ jobs:
             node "$test_file"
           done
       - name: Run Tencent CloudBase AI backend contract tests
-        run: node tests/check_ai_backend.js
+        run: node tests/check_ai_backend.cjs
       - name: Build production bundle
         run: npm run build
       - name: Install GPU AI service test dependencies

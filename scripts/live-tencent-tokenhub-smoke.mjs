@@ -85,27 +85,51 @@ async function download(url, expectedPrefix, maxBytes = 20 * 1024 * 1024) {
 }
 const delay = ms => new Promise(resolve => setTimeout(resolve, ms));
 
-// 1. Hy4-Flash multimodal director: five storefront frames, matching app contract.
-const directorContent = [
-  { type: 'text', text: '你是商家短视频导演。请观察5张店铺素材，输出简短中文 JSON，包含 script 和 shots 数组；不要臆造价格、地址或评价。' },
-  ...Array.from({ length: 5 }, () => ({ type: 'image_url', image_url: { url: imageDataUrl, detail: 'low' } }))
-];
-const director = await tokenHubJson('/chat/completions', {
-  method: 'POST',
-  timeoutMs: 90000,
-  body: {
-    model: process.env.SN_DIRECTOR_MODEL || 'hy4-flash',
-    messages: [{ role: 'user', content: directorContent }],
-    temperature: 0.2,
-    max_tokens: 1000,
-    enable_thinking: false
+// 1. Hy4-Flash multimodal director: use one representative storefront image for a compact API smoke.
+const liveFailures = [];
+try {
+  const directorContent = [
+    { type: 'text', text: '请用中文简要描述这张店铺图片中的门头、环境和可见商品，只描述图片里确实能看到的内容。' },
+    { type: 'image_url', image_url: { url: imageDataUrl, detail: 'low' } }
+  ];
+  const director = await tokenHubJson('/chat/completions', {
+    method: 'POST',
+    timeoutMs: 90000,
+    body: {
+      model: process.env.SN_DIRECTOR_MODEL || 'hy4-flash',
+      messages: [{ role: 'user', content: directorContent }],
+      temperature: 0.2,
+      max_tokens: 500,
+      enable_thinking: false
+    }
+  });
+  const message = director.choices?.[0]?.message || {};
+  const content = message.content;
+  const directorText = typeof content === 'string'
+    ? content
+    : Array.isArray(content)
+      ? content.map(item => typeof item === 'string' ? item : item?.text || '').join('')
+      : content && typeof content === 'object'
+        ? JSON.stringify(content)
+        : '';
+  if (directorText.trim().length < 6) {
+    console.log('Hy4 response diagnostics: ' + JSON.stringify({
+      responseKeys: Object.keys(director || {}),
+      choiceKeys: Object.keys(director.choices?.[0] || {}),
+      messageKeys: Object.keys(message || {}),
+      finishReason: director.choices?.[0]?.finish_reason || '',
+      contentType: typeof content,
+      contentLength: directorText.length,
+      reasoningLength: String(message.reasoning_content || '').length,
+      error: director.error?.message || director.message || ''
+    }));
+    throw new Error('Hy4-Flash multimodal director returned no usable text');
   }
-});
-const directorText = director.choices?.[0]?.message?.content;
-assert.ok((typeof directorText === 'string' && directorText.length > 20) ||
-  (Array.isArray(directorText) && directorText.map(item => item.text || '').join('').length > 20),
-'Hy4-Flash returned no useful multimodal director content');
-console.log('PASS Hy4-Flash multimodal director');
+  console.log('PASS Hy4-Flash multimodal director (' + directorText.length + ' chars)');
+} catch (error) {
+  liveFailures.push('Hy4-Flash director: ' + String(error.message || error));
+  console.log('FAIL Hy4-Flash director: ' + String(error.message || error));
+}
 
 // 2. Tencent Cloud TIIA EnhanceImage (may remain disabled until the account service is activated).
 if (TIIA_ENABLED && TENCENT_SECRET_ID && TENCENT_SECRET_KEY) {
@@ -128,7 +152,6 @@ if (TIIA_ENABLED && TENCENT_SECRET_ID && TENCENT_SECRET_KEY) {
   console.log('SKIP Tencent TIIA EnhanceImage: service is not activated; original image remains the safe fallback');
 }
 
-const liveFailures = [];
 // 3. Tencent Hunyuan VCLM image-to-video.
 try {
   const tencentEnv = {

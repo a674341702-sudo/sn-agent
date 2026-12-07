@@ -20,7 +20,7 @@ async function fetchWithTimeout(url, options, timeoutMs, timeoutMessage, consume
     const response = await fetch(url, { ...options, signal: controller.signal });
     // Keep the timeout active while JSON/audio bodies are consumed. Some mobile
     // networks deliver headers promptly but stall while downloading the payload.
-    return await consumeResponse(response);
+    return await consumeResponse(response, controller.signal);
   } catch (error) {
     if (timedOut) throw new Error(timeoutMessage);
     throw error;
@@ -149,7 +149,7 @@ export async function inspectDecodedTtsAudio(blob, AudioContextClass = globalThi
   }
 }
 
-async function mergeTenlaiAudioChunks(audioDataUrls) {
+async function mergeTenlaiAudioChunks(audioDataUrls, signal) {
   if (!Array.isArray(audioDataUrls) || !audioDataUrls.length || audioDataUrls.length > 8) {
     throw new Error('腾讯云配音没有返回有效音频片段');
   }
@@ -158,7 +158,7 @@ async function mergeTenlaiAudioChunks(audioDataUrls) {
     if (typeof url !== 'string' || !url.startsWith('data:audio/')) {
       throw new Error('腾讯云配音音频片段地址无效');
     }
-    const response = await fetch(url, { method: 'GET', credentials: 'omit' });
+    const response = await fetch(url, { method: 'GET', credentials: 'omit', signal });
     if (!response.ok) throw new Error('读取腾讯云配音片段失败');
     const blob = await response.blob();
     if (!blob.size || blob.size > 8 * 1024 * 1024) throw new Error('腾讯云配音片段大小异常');
@@ -230,7 +230,7 @@ export async function synthesizeMerchantVoice({ text, voice = 'xiaozhi_zh_f_warm
     signal,
     cache: 'no-store',
     credentials: 'omit'
-  }, 240000, '中文人声生成或音频下载超过240秒，已停止本次请求；请稍后重试', async response => {
+  }, 240000, '中文人声生成或音频下载超过240秒，已停止本次请求；请稍后重试', async (response, requestSignal) => {
     if (!response.ok) {
       const detail = await readError(response);
       throw new Error(detail || ('AI 配音服务返回错误（HTTP ' + response.status + '）'));
@@ -239,7 +239,7 @@ export async function synthesizeMerchantVoice({ text, voice = 'xiaozhi_zh_f_warm
     if (contentType.includes('application/json')) {
       const payload = await response.json();
       const audioDataUrls = payload.audio_data_urls || (payload.audio_data_url ? [payload.audio_data_url] : []);
-      const merged = await mergeTenlaiAudioChunks(audioDataUrls);
+      const merged = await mergeTenlaiAudioChunks(audioDataUrls, requestSignal);
       return { blob: merged, isWav: merged.type.includes('wav') };
     }
     const isMp3 = contentType.includes('audio/mpeg') || contentType.includes('audio/mp3');

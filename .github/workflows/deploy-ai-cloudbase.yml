@@ -165,7 +165,7 @@ jobs:
             exit 1
           fi
           node -e "const d=JSON.parse(require('fs').readFileSync('/tmp/sn-ai-auth-body','utf8'));if(d.error!=='unauthorized')throw new Error('Invalid token was not rejected by the AI director');console.log('CloudBase AI director rejected an invalid user token before model inference.');"
-          for route in providers capabilities; do
+          for route in providers capabilities voices; do
             route_status="$(curl --silent --show-error --retry 2 --retry-delay 1 \
               -H "Origin: https://a674341702-sudo.github.io" \
               -o "/tmp/sn-ai-$route.json" -w '%{http_code}' \
@@ -173,4 +173,4 @@ jobs:
             echo "CloudBase /v1/$route HTTP status: $route_status"
             if [ "$route_status" != "200" ]; then cat "/tmp/sn-ai-$route.json" || true; exit 1; fi
           done
-          node -e "for(const route of ['providers','capabilities']){const d=JSON.parse(require('fs').readFileSync('/tmp/sn-ai-'+route+'.json','utf8'));if(d.success!==true)throw new Error('AI '+route+' response mismatch');if(route==='providers'&&(!d.providers?.director_llm?.enabled||!d.providers?.upscale?.enabled||!d.providers?.image_to_video?.enabled))throw new Error('TokenHub director, image enhancement and Hunyuan video must all be enabled');if(route==='capabilities'&&d.provider_slots?.image_to_video?.enabled!==true)throw new Error('Hunyuan video capability is not enabled');}console.log('Tencent TokenHub director, image enhancement and Hunyuan video routes passed.');"
+          node -e "for(const route of ['providers','capabilities']){const d=JSON.parse(require('fs').readFileSync('/tmp/sn-ai-'+route+'.json','utf8'));if(d.success!==true)throw new Error('AI '+route+' response mismatch');if(route==='providers'&&(!d.providers?.director_llm?.enabled||!d.providers?.upscale?.enabled||!d.providers?.image_to_video?.enabled||!d.providers?.tts?.enabled))throw new Error('TokenHub director, image enhancement, Hunyuan video and Tenlai TTS must all be enabled');if(route==='capabilities'&&d.provider_slots?.image_to_video?.enabled!==true)throw new Error('Hunyuan video capability is not enabled');}console.log('Tencent TokenHub director, image enhancement, Hunyuan video and Tenlai TTS routes passed.');"

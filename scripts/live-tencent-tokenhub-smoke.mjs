@@ -106,19 +106,25 @@ assert.ok((typeof directorText === 'string' && directorText.length > 20) ||
 'Hy4-Flash returned no useful multimodal director content');
 console.log('PASS Hy4-Flash multimodal director');
 
-// 2. Tencent Cloud TIIA EnhanceImage.
-assert.ok(TENCENT_SECRET_ID && TENCENT_SECRET_KEY, 'Live TIIA smoke test requires Tencent Cloud SecretId and SecretKey');
-const enhanced = await upscaleImageWithTencentTiia({
-  dataUrl: imageDataUrl,
-  env: {
-    TENCENTCLOUD_SECRET_ID: TENCENT_SECRET_ID,
-    TENCENTCLOUD_SECRET_KEY: TENCENT_SECRET_KEY,
-    TENCENTCLOUD_REGION: 'ap-shanghai'
-  }
-});
-const enhancedBuffer = Buffer.from(enhanced.dataUrl.split(',')[1], 'base64');
-assert.ok(enhancedBuffer.length > 1024, 'TIIA EnhanceImage result is unexpectedly small');
-console.log('PASS Tencent TIIA EnhanceImage (' + enhancedBuffer.length + ' bytes)');
+if (process.env.SN_IMAGE_UPSCALE_ENABLED === 'true') {
+  // 2. Tencent Cloud TIIA EnhanceImage.
+  assert.ok(TENCENT_SECRET_ID && TENCENT_SECRET_KEY, 'Live TIIA smoke test requires Tencent Cloud SecretId and SecretKey');
+  const enhanced = await upscaleImageWithTencentTiia({
+    dataUrl: imageDataUrl,
+    env: {
+      TENCENTCLOUD_SECRET_ID: TENCENT_SECRET_ID,
+      TENCENTCLOUD_SECRET_KEY: TENCENT_SECRET_KEY,
+      TENCENTCLOUD_REGION: 'ap-shanghai'
+    }
+  });
+  const enhancedBuffer = Buffer.from(enhanced.dataUrl.split(',')[1], 'base64');
+  assert.ok(enhancedBuffer.length > 1024, 'TIIA EnhanceImage result is unexpectedly small');
+  console.log('PASS Tencent TIIA EnhanceImage (' + enhancedBuffer.length + ' bytes)');
+  
+  
+} else {
+  console.log('SKIP Tencent TIIA EnhanceImage: service activation check is not enabled; original image remains in use.');
+}
 
 // 3. Hunyuan Video hy-video-v1.5 image-to-video.
 const videoTask = await tokenHubJson('/wand/hunyuan-video/generation', {

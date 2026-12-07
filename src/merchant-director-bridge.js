@@ -115,19 +115,27 @@ export async function requestMerchantDirectorPlan({
   let lastError = null;
   for (const endpoint of endpoints) {
     try {
-      response = await fetchImpl(endpoint, {
-        method: 'POST',
-        headers: {
-          Accept: 'application/json',
-          'Content-Type': 'application/json',
-          ...(accessToken ? { Authorization: 'Bearer ' + accessToken } : {})
-        },
-        body: requestBody,
-        signal,
-        cache: 'no-store',
-        credentials: 'omit'
-      });
-      payload = await response.json().catch(() => null);
+      // CloudBase's HTTP gateway can briefly return 503 while an instance
+      // is waking or being rotated. Retry that gateway-level response once;
+      // the director function maps provider failures to 502, so this does not
+      // repeat a model request that has already reached TokenHub.
+      for (let attempt = 0; attempt < 2; attempt++) {
+        response = await fetchImpl(endpoint, {
+          method: 'POST',
+          headers: {
+            Accept: 'application/json',
+            'Content-Type': 'application/json',
+            ...(accessToken ? { Authorization: 'Bearer ' + accessToken } : {})
+          },
+          body: requestBody,
+          signal,
+          cache: 'no-store',
+          credentials: 'omit'
+        });
+        payload = await response.json().catch(() => null);
+        if (response.status !== 503 || attempt === 1) break;
+        await new Promise(resolve => setTimeout(resolve, 350));
+      }
       if (response.status === 404) continue;
       break;
     } catch (error) {

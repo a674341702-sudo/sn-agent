@@ -189,7 +189,6 @@ async function callTencentTiia(action, payload, env = process.env, fetchImpl = g
     headers: {
       Authorization: authorization,
       'Content-Type': 'application/json; charset=utf-8',
-      Host: host,
       'X-TC-Action': action,
       'X-TC-Version': version,
       'X-TC-Timestamp': String(timestamp),

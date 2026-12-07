@@ -8,6 +8,7 @@ on:
     paths:
       - 'src/**'
       - 'scripts/**'
+      - 'backend/**'
       - 'public/**'
       - 'index.html'
       - 'package.json'

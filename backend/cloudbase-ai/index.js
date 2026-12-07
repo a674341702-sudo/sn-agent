@@ -200,6 +200,7 @@ async function authenticatedIdentity(event) {
   return verifyCloudBaseAccessToken(token);
 }
 
+// TIIA remains configured but disabled until its separate Tencent service activation is confirmed.
 function providerConfiguration() {
   const tokenHubKey = process.env.SN_DIRECTOR_API_KEY || process.env.SN_AI_API_KEY || process.env.TOKENHUB_API_KEY;
   const tencentImageConfigured = Boolean(

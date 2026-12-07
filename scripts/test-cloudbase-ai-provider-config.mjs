@@ -9,8 +9,8 @@ assert.match(source, /SN_DIRECTOR_MODEL \|\| process\.env\.SN_AI_MODEL \|\| proc
 assert.match(source, /SN_DIRECTOR_PROVIDER \|\| process\.env\.SN_AI_PROVIDER/);
 assert.match(source, /creativeDirection \? creativeDirection \+ "\\n"/);
 assert.match(source, /modelConfigured: Boolean\(process\.env\.SN_DIRECTOR_API_KEY/);
-assert.match(source, /synthesizeTenlaiTts/);
-assert.match(source, /getTenlaiVoiceCatalog/);
+assert.match(source, /synthesizeTencentTts/);
+assert.match(source, /getTencentVoiceCatalog/);
 assert.match(source, /upscaleImageWithTencentTiia/);
 assert.match(source, /path\.endsWith\('\/v1\/tts'\)/);
 console.log('CloudBase director shared provider configuration tests passed.');

@@ -9,9 +9,9 @@ This CloudBase HTTP function is the server-side gateway for SN's merchant video 
 | AI director and storyboard | TokenHub OpenAI-compatible vision model (Hy4-Flash) | `POST /sn-agent-ai` or `POST /v1/director/generate` |
 | Image enhancement | Tencent Cloud TIIA `EnhanceImage` | `GET /v1/providers`, `POST /v1/images/upscale` |
 | Dynamic hero shot | Tencent Cloud Hunyuan Video VCLM API `SubmitImageToVideoGeneralJob` | `GET /v1/capabilities`, `POST /v1/video/generate`, `GET /v1/video/jobs/{job_id}`, `GET /v1/video/jobs/{job_id}/result` |
-| Chinese narration | TokenHub Tenlai TTS `tenlai-tts-v1.0` | `GET /v1/voices`, `POST /v1/tts` |
+| Chinese narration | Tencent Cloud TTS `TextToVoice` | `GET /v1/voices`, `POST /v1/tts` |
 
-The image enhancement adapter calls Tencent Cloud TIIA `EnhanceImage` with TC3-HMAC-SHA256 signing and returns the enhanced image's Base64 data URL. The Hunyuan adapter submits an asynchronous Tencent VCLM `SubmitImageToVideoGeneralJob`, polls `DescribeImageToVideoGeneralJob` until `DONE`, downloads the MP4 result, and returns it to the app. The Tenlai adapter splits long Mandarin narration into safe segments, generates each segment with a verified Tencent voice ID, downloads the resulting audio, and returns audio data URLs for the app to join without losing spoken content.
+The image enhancement adapter calls Tencent Cloud TIIA `EnhanceImage` with TC3-HMAC-SHA256 signing and returns the enhanced image's Base64 data URL. The Hunyuan adapter submits an asynchronous Tencent VCLM image-to-video job, falls back to TokenHub `hy-video-v1.5` only when VCLM reports resource exhaustion, and returns the short-lived signed Tencent COS MP4 URL. The Android APK downloads the MP4 directly through Capacitor's native HTTP layer, avoiding WebView CORS and keeping CloudBase's 6 MB HTTP response limit clear. Source images are compressed in the APK before Base64 encoding so CloudBase request events remain below 6 MB. Mandarin narration uses Tencent Cloud `TextToVoice`, splits long copy into safe segments, and returns audio data URLs for the app to join.
 
 ## Environment variables
 
@@ -20,10 +20,12 @@ Set these only in CloudBase function configuration:
 | Variable | Purpose |
 |---|---|
 | `CLOUDBASE_ENV_ID` | CloudBase environment used to validate user sessions |
-| `SN_DIRECTOR_API_KEY` | TokenHub API key; shared by director, Hunyuan video and Tenlai TTS |
-| `SN_TENCENT_SECRET_ID` | Tencent Cloud API SecretId used by TIIA image enhancement |
-| `SN_TENCENT_SECRET_KEY` | Tencent Cloud API SecretKey used by TIIA image enhancement |
-| `SN_TENCENT_REGION` | TIIA region; defaults to `ap-guangzhou` |
+| `SN_DIRECTOR_API_KEY` | TokenHub API key; shared by Hy4-Flash director and the Hunyuan `hy-video-v1.5` fallback |
+| `SN_TENCENT_SECRET_ID` | Tencent Cloud API SecretId used by TIIA, VCLM and TextToVoice |
+| `SN_TENCENT_SECRET_KEY` | Tencent Cloud API SecretKey used by TIIA, VCLM and TextToVoice |
+| `SN_TENCENT_REGION` | Tencent VCLM region; defaults to `ap-guangzhou` |
+| `SN_TENCENT_TIIA_REGION` | TIIA image enhancement region; defaults to `ap-shanghai` |
+| `SN_TENCENT_TTS_REGION` | Tencent TextToVoice region; defaults to `ap-shanghai` |
 | `SN_TENCENT_TIIA_ENABLED` | Set to `true` only after TIIA EnhanceImage is activated in Tencent Cloud; defaults to disabled |
 | `SN_DIRECTOR_BASE_URL` | Defaults to `https://tokenhub.tencentmaas.com/v1` |
 | `SN_DIRECTOR_MODEL` | Defaults to `hy4-flash` |
@@ -40,7 +42,7 @@ The deploy workflow maps `TCB_SECRET_ID` and `TCB_SECRET_KEY` into the CloudBase
 - Request rate limits are applied before media tasks are submitted.
 - Image enhancement and video generation only run when the corresponding UI feature is explicitly enabled.
 - Tencent COS result URLs are validated before the server downloads them.
-- All providers in this gateway are Tencent Cloud: TokenHub for Hy4-Flash and Tenlai TTS, Tencent VCLM for Hunyuan Video, plus TIIA for image clarity enhancement. No external provider fallback is configured.
+- All providers in this gateway are Tencent Cloud: TokenHub for Hy4-Flash and Hunyuan fallback, Tencent VCLM for primary Hunyuan Video, Tencent Cloud TTS for narration, plus TIIA for image clarity enhancement. No external provider fallback is configured.
 
 ## Local contract tests
 

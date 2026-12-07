@@ -5,8 +5,8 @@ import {
   submitHunyuanImageToVideo,
   describeHunyuanImageToVideo,
   downloadHunyuanVideo,
-  getTenlaiVoiceCatalog,
-  synthesizeTenlaiTts
+  getTencentVoiceCatalog,
+  synthesizeTencentTts
 } from '../backend/cloudbase-ai/tencent-media.js';
 import { main } from '../backend/cloudbase-ai/index.js';
 
@@ -29,7 +29,7 @@ const enhanced = await upscaleImageWithTencentTiia({
     tiiaAction = options.headers['X-TC-Action'];
     assert.equal(tiiaAction, 'EnhanceImage');
     assert.equal(options.headers['X-TC-Version'], '2019-05-29');
-    assert.equal(options.headers['X-TC-Region'], 'ap-guangzhou');
+    assert.equal(options.headers['X-TC-Region'], 'ap-shanghai');
     assert.ok(options.headers.Authorization.startsWith('TC3-HMAC-SHA256 Credential=test-tencent-secret-id/'));
     const body = JSON.parse(options.body);
     assert.equal(body.ImageBase64, Buffer.from('fake-jpeg').toString('base64'));
@@ -84,51 +84,76 @@ const status = await describeHunyuanImageToVideo({
 });
 assert.equal(status.status, 'running');
 
-const downloaded = await downloadHunyuanVideo({
-  url: 'https://bucket.cos.ap-shanghai.myqcloud.com/result.mp4',
-  fetchImpl: async (url, options = {}) => {
-    assert.equal(url, 'https://bucket.cos.ap-shanghai.myqcloud.com/result.mp4');
-    return new Response(Buffer.alloc(2048, 1), {
-      status: 200,
-      headers: { 'content-type': 'video/mp4' }
-    });
+// When VCLM reports resource exhaustion, verify the TokenHub Hunyuan fallback.
+const fallback = await submitHunyuanImageToVideo({
+  dataUrl: image,
+  prompt: '镜头自然推进，保持招牌文字不变',
+  env: {
+    SN_TENCENT_SECRET_ID: 'test-tencent-secret-id',
+    SN_TENCENT_SECRET_KEY: 'test-tencent-secret-key',
+    SN_AI_API_KEY: 'test-tokenhub-key'
+  },
+  apiKey: 'test-tokenhub-key',
+  fetchImpl: async (url, options) => {
+    if (url === 'https://vclm.tencentcloudapi.com/') {
+      return new Response(JSON.stringify({
+        Response: { Error: { Code: 'FailedOperation.ResourceInsufficient', Message: '资源不足' } }
+      }), { status: 200 });
+    }
+    assert.ok(url.endsWith('/wand/hunyuan-video/generation'));
+    assert.equal(options.headers.Authorization, 'Bearer test-tokenhub-key');
+    assert.equal(JSON.parse(options.body).model, 'hy-video-v1.5');
+    return new Response(JSON.stringify({ task_id: 'fallback-task-123456' }), { status: 200 });
   }
 });
-assert.equal(downloaded.size, 2048);
-assert.ok(downloaded.video_data_url.startsWith('data:video/mp4;base64,'));
+assert.equal(fallback.task_id, 'th_fallback-task-123456');
+const fallbackStatus = await describeHunyuanImageToVideo({
+  jobId: fallback.task_id,
+  apiKey: 'test-tokenhub-key',
+  fetchImpl: async (url, options) => {
+    assert.ok(url.endsWith('/wand/hunyuan-video/tasks/fallback-task-123456'));
+    return new Response(JSON.stringify({ status: 'running' }), { status: 200 });
+  }
+});
+assert.equal(fallbackStatus.status, 'running');
+
+const downloaded = await downloadHunyuanVideo({
+  url: 'https://bucket.cos.ap-shanghai.myqcloud.com/result.mp4',
+  fetchImpl: async () => { throw new Error('CloudBase must return the signed COS URL without buffering MP4'); }
+});
+assert.equal(downloaded.video_url, 'https://bucket.cos.ap-shanghai.myqcloud.com/result.mp4');
 process.env.SN_DIRECTOR_API_KEY = 'test-tokenhub-key';
 process.env.SN_TENCENT_SECRET_ID = 'test-tencent-secret-id';
 process.env.SN_TENCENT_SECRET_KEY = 'test-tencent-secret-key';
 const narration = '门店环境优雅，招牌菜品新鲜。'.repeat(12);
 let ttsCalls = 0;
-const tts = await synthesizeTenlaiTts({
+const tts = await synthesizeTencentTts({
   text: narration,
   voice: 'xiaozhi_zh_f_warm',
-  apiKey: 'test-tokenhub-key',
+  env: {
+    SN_TENCENT_SECRET_ID: 'test-tencent-secret-id',
+    SN_TENCENT_SECRET_KEY: 'test-tencent-secret-key',
+    SN_TENCENT_TTS_REGION: 'ap-shanghai'
+  },
   fetchImpl: async (url, options = {}) => {
-    if (url.endsWith('/tenlai/ttsproxy/text_to_voice')) {
-      ttsCalls++;
-      assert.equal(options.method, 'POST');
-      assert.equal(options.headers.Authorization, 'Bearer test-tokenhub-key');
-      const body = JSON.parse(options.body);
-      assert.equal(body.model, 'tenlai-tts-v1.0');
-      assert.equal(body.voice_setting.voice_id, 502001);
-      assert.ok([...body.text].length <= 95);
-      return new Response(JSON.stringify({
-        status: 'completed',
-        data: { audio_url: 'https://bucket.cos.ap-shanghai.myqcloud.com/voice.mp3' }
-      }), { status: 200 });
-    }
-    return new Response(Buffer.alloc(2048, 2), {
-      status: 200,
-      headers: { 'content-type': 'audio/mpeg' }
-    });
+    ttsCalls++;
+    assert.equal(url, 'https://tts.tencentcloudapi.com/');
+    assert.equal(options.method, 'POST');
+    assert.equal(options.headers['X-TC-Action'], 'TextToVoice');
+    assert.equal(options.headers['X-TC-Version'], '2019-08-23');
+    const body = JSON.parse(options.body);
+    assert.ok(body.Text.length <= 140);
+    assert.equal(body.SampleRate, 16000);
+    assert.equal(body.Codec, 'mp3');
+    return new Response(JSON.stringify({
+      Response: { Audio: Buffer.alloc(2048, 2).toString('base64'), RequestId: 'tts-request-' + ttsCalls }
+    }), { status: 200 });
   }
 });
 assert.equal(tts.success, true);
 assert.equal(tts.audio_data_urls.length, ttsCalls);
-assert.ok(ttsCalls >= 2, 'long narration should be split under the Tenlai 100-character limit');
-assert.ok(getTenlaiVoiceCatalog().some(voice => voice.id === 'xiaozhi_zh_f_warm'));
+assert.ok(ttsCalls >= 2, 'long narration should be split into Tencent TTS chunks');
+assert.ok(getTencentVoiceCatalog().some(voice => voice.id === 'xiaozhi_zh_f_warm'));
 
 const origin = 'https://a674341702-sudo.github.io';
 const providers = await main({

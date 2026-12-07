@@ -51,20 +51,20 @@ await assert.rejects(() => generateImageToVideoClip({
 
 let request;
 let resultRequest;
-const testVideoDataUrl = 'data:video/mp4;base64,' + Buffer.from(new Uint8Array(2048)).toString('base64');
+const testVideoUrl = 'https://bucket.cos.ap-shanghai.myqcloud.com/result.mp4';
 const getAccessToken = async () => 'test-cloudbase-session-token';
 const fetchVideoResult = async (url) => {
-  if (url === testVideoDataUrl) return { ok: true, blob: async () => new Blob([new Uint8Array(2048)], { type: 'video/mp4' }) };
-  throw new Error('unexpected data URL');
+  if (url === testVideoUrl) return { ok: true, headers: { get: () => 'video/mp4' }, blob: async () => new Blob([new Uint8Array(2048)], { type: 'video/mp4' }) };
+  throw new Error('unexpected video URL: ' + url);
 };
 const video = await generateImageToVideoClip({
   image: source, prompt: '镜头缓慢推进，保持门店主体稳定', config,
   capabilities: capability, enabled: true, getAccessToken,
   fetchImpl: async (url, options) => {
     request = { url, options };
-    if (options.method === 'POST') return { ok: true, status: 202, json: async () => ({ success: true, job_id: 'job-123', status: 'pending' }) };
-    if (url.endsWith('/v1/video/jobs/job-123')) return { ok: true, status: 200, json: async () => ({ success: true, status: 'completed' }) };
-    if (url.endsWith('/v1/video/jobs/job-123/result')) { resultRequest = { url, options }; return { ok: true, status: 200, json: async () => ({ success: true, video_data_url: testVideoDataUrl }) }; }
+    if (options.method === 'POST') return { ok: true, status: 202, json: async () => ({ success: true, task_id: 'job-123', status: 'pending' }) };
+    if (url.endsWith('/v1/video/jobs/job-123')) return { ok: true, status: 200, json: async () => ({ success: true, status: 'succeeded' }) };
+    if (url.endsWith('/v1/video/jobs/job-123/result')) { resultRequest = { url, options }; return { ok: true, status: 200, json: async () => ({ success: true, video_url: testVideoUrl }) }; }
     return fetchVideoResult(url);
   }
 });
@@ -83,7 +83,7 @@ const asyncVideo = await generateImageToVideoClip({
     asyncCalls.push({ url, method: options.method });
     if (options.method === 'POST') return { ok: true, status: 202, json: async () => ({ job_id: 'job-456', status: 'pending' }) };
     if (url.endsWith('/v1/video/jobs/job-456')) return { ok: true, status: 200, json: async () => ({ status: 'completed' }) };
-    if (url.endsWith('/v1/video/jobs/job-456/result')) return { ok: true, status: 200, json: async () => ({ video_data_url: testVideoDataUrl }) };
+    if (url.endsWith('/v1/video/jobs/job-456/result')) return { ok: true, status: 200, json: async () => ({ video_url: testVideoUrl }) };
     return fetchVideoResult(url);
   }
 });

@@ -94,7 +94,7 @@ jobs:
             functions: [{
               name: 'sn-agent-cloudbase-ai',
               type: 'HTTP',
-              timeout: 60,
+              timeout: 120,
               runtime: 'Nodejs20.19',
               public: true,
               gatewayPath: '/sn-agent-ai',

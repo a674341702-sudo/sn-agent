@@ -35,7 +35,7 @@ import { requestMerchantDirectorPlan, applyMerchantDirectorPlan } from './mercha
 import { createDefaultMusicFile } from './default-music.js';
 import { getImageToVideoCapabilities, generateImageToVideoClip } from './image-to-video-client.js';
 import { uploadImageToCloudBase } from './cloudbase-storage-client.js';
-import { selectImageToVideoHeroShot, buildImageToVideoPrompt } from './image-to-video-director.js';
+import { selectImageToVideoHeroShot, buildImageToVideoPrompt, isStillImageFile } from './image-to-video-director.js';
 import { isRemoteTtsConfigured, checkRemoteTtsHealth, getRemoteTtsVoiceCatalog, synthesizeMerchantVoice } from './tts/remote-tts-client.js';
 import { analyzeMerchantMedia } from './vision/merchant-media-client.js';
 import { generateMerchantMusic } from './music/remote-music-client.js';
@@ -539,7 +539,7 @@ function bindHomeDashboard() {
         console.warn('[SN视觉] 云端素材识别暂不可用，保留原素材并继续本地导演：', visionError);
         showToast('素材视觉识别暂不可用：' + (visionError?.message || '接口暂时不可用') + '。不会丢弃素材，将继续制作。', 'warning', 6500);
       }
-      const directorImages = selectedFiles.filter(file => String(file?.type || '').startsWith('image/'));
+      const directorImages = selectedFiles.filter(isStillImageFile);
       if (directorImages.length >= 5 && directorImages.length === selectedFiles.length) {
         try {
           button.textContent = '正在读取素材并请求云端 AI 导演…';

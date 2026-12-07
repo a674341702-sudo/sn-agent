@@ -86,16 +86,9 @@ assert.equal(status.status, 'running');
 
 const downloaded = await downloadHunyuanVideo({
   url: 'https://bucket.cos.ap-shanghai.myqcloud.com/result.mp4',
-  fetchImpl: async (url, options = {}) => {
-    assert.equal(url, 'https://bucket.cos.ap-shanghai.myqcloud.com/result.mp4');
-    return new Response(Buffer.alloc(2048, 1), {
-      status: 200,
-      headers: { 'content-type': 'video/mp4' }
-    });
-  }
+  fetchImpl: async () => { throw new Error('CloudBase must return the signed COS URL without buffering MP4'); }
 });
-assert.equal(downloaded.size, 2048);
-assert.ok(downloaded.video_data_url.startsWith('data:video/mp4;base64,'));
+assert.equal(downloaded.video_url, 'https://bucket.cos.ap-shanghai.myqcloud.com/result.mp4');
 process.env.SN_DIRECTOR_API_KEY = 'test-tokenhub-key';
 process.env.SN_TENCENT_SECRET_ID = 'test-tencent-secret-id';
 process.env.SN_TENCENT_SECRET_KEY = 'test-tencent-secret-key';

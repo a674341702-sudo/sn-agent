@@ -5,8 +5,8 @@ import {
   submitHunyuanImageToVideo,
   describeHunyuanImageToVideo,
   downloadHunyuanVideo,
-  getTenlaiVoiceCatalog,
-  synthesizeTenlaiTts
+  getTencentVoiceCatalog,
+  synthesizeTencentTts
 } from '../backend/cloudbase-ai/tencent-media.js';
 import { main } from '../backend/cloudbase-ai/index.js';
 
@@ -94,34 +94,33 @@ process.env.SN_TENCENT_SECRET_ID = 'test-tencent-secret-id';
 process.env.SN_TENCENT_SECRET_KEY = 'test-tencent-secret-key';
 const narration = '门店环境优雅，招牌菜品新鲜。'.repeat(12);
 let ttsCalls = 0;
-const tts = await synthesizeTenlaiTts({
+const tts = await synthesizeTencentTts({
   text: narration,
   voice: 'xiaozhi_zh_f_warm',
-  apiKey: 'test-tokenhub-key',
+  env: {
+    SN_TENCENT_SECRET_ID: 'test-tencent-secret-id',
+    SN_TENCENT_SECRET_KEY: 'test-tencent-secret-key',
+    SN_TENCENT_TTS_REGION: 'ap-shanghai'
+  },
   fetchImpl: async (url, options = {}) => {
-    if (url.endsWith('/tenlai/ttsproxy/text_to_voice')) {
-      ttsCalls++;
-      assert.equal(options.method, 'POST');
-      assert.equal(options.headers.Authorization, 'Bearer test-tokenhub-key');
-      const body = JSON.parse(options.body);
-      assert.equal(body.model, 'tenlai-tts-v1.0');
-      assert.equal(body.voice_setting.voice_id, 502001);
-      assert.ok([...body.text].length <= 95);
-      return new Response(JSON.stringify({
-        status: 'completed',
-        data: { audio_url: 'https://bucket.cos.ap-shanghai.myqcloud.com/voice.mp3' }
-      }), { status: 200 });
-    }
-    return new Response(Buffer.alloc(2048, 2), {
-      status: 200,
-      headers: { 'content-type': 'audio/mpeg' }
-    });
+    ttsCalls++;
+    assert.equal(url, 'https://tts.tencentcloudapi.com/');
+    assert.equal(options.method, 'POST');
+    assert.equal(options.headers['X-TC-Action'], 'TextToVoice');
+    assert.equal(options.headers['X-TC-Version'], '2019-08-23');
+    const body = JSON.parse(options.body);
+    assert.ok(body.Text.length <= 140);
+    assert.equal(body.SampleRate, 16000);
+    assert.equal(body.Codec, 'mp3');
+    return new Response(JSON.stringify({
+      Response: { Audio: Buffer.alloc(2048, 2).toString('base64'), RequestId: 'tts-request-' + ttsCalls }
+    }), { status: 200 });
   }
 });
 assert.equal(tts.success, true);
 assert.equal(tts.audio_data_urls.length, ttsCalls);
-assert.ok(ttsCalls >= 2, 'long narration should be split under the Tenlai 100-character limit');
-assert.ok(getTenlaiVoiceCatalog().some(voice => voice.id === 'xiaozhi_zh_f_warm'));
+assert.ok(ttsCalls >= 2, 'long narration should be split into Tencent TTS chunks');
+assert.ok(getTencentVoiceCatalog().some(voice => voice.id === 'xiaozhi_zh_f_warm'));
 
 const origin = 'https://a674341702-sudo.github.io';
 const providers = await main({

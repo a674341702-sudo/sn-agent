@@ -202,14 +202,10 @@ async function authenticatedIdentity(event) {
 
 function providerConfiguration() {
   const tokenHubKey = process.env.SN_DIRECTOR_API_KEY || process.env.SN_AI_API_KEY || process.env.TOKENHUB_API_KEY;
-  const videoReady = Boolean(
-    (process.env.TENCENTCLOUD_SECRET_ID || process.env.TCB_SECRET_ID) &&
-    (process.env.TENCENTCLOUD_SECRET_KEY || process.env.TCB_SECRET_KEY)
-  );
   return {
     director: Boolean(tokenHubKey),
     upscale: Boolean(tokenHubKey),
-    imageToVideo: videoReady
+    imageToVideo: Boolean(tokenHubKey)
   };
 }
 
@@ -292,10 +288,11 @@ exports.main = async (event = {}) => {
     const ip = headerValue(headers, 'x-forwarded-for') || headerValue(headers, 'x-real-ip') || 'unknown';
     if (!allowRequest('ip:' + ip) || !allowRequest('user:' + identity.uid)) return json(429, { error: 'rate_limited' }, origin);
     try {
+      const apiKey = process.env.SN_DIRECTOR_API_KEY || process.env.SN_AI_API_KEY || process.env.TOKENHUB_API_KEY;
       const result = await submitHunyuanImageToVideo({
         dataUrl: body.image_data_url || body.data_url,
         prompt: body.prompt,
-        resolution: body.resolution || '480p'
+        apiKey
       });
       return json(202, result, origin);
     } catch (error) {
@@ -314,10 +311,12 @@ exports.main = async (event = {}) => {
     if (!identity) return json(401, { error: 'unauthorized', message: 'CloudBase 登录态无效或已过期' }, origin);
     try {
       if (resultRequested) {
-        const result = await downloadHunyuanVideo({ jobId });
+        const apiKey = process.env.SN_DIRECTOR_API_KEY || process.env.SN_AI_API_KEY || process.env.TOKENHUB_API_KEY;
+        const result = await downloadHunyuanVideo({ jobId, apiKey });
         return json(200, { success: true, video_data_url: result.video_data_url, size: result.size }, origin);
       }
-      const result = await describeHunyuanImageToVideo({ jobId });
+      const apiKey = process.env.SN_DIRECTOR_API_KEY || process.env.SN_AI_API_KEY || process.env.TOKENHUB_API_KEY;
+      const result = await describeHunyuanImageToVideo({ jobId, apiKey });
       return json(200, result, origin);
     } catch (error) {
       return json(502, { error: 'image_to_video_query_failed', message: String(error.message || error).slice(0, 220) }, origin);

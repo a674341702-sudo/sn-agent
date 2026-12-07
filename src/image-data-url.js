@@ -1,12 +1,28 @@
 const DEFAULT_MAX_BYTES = 3.5 * 1024 * 1024;
 
-function blobToDataUrl(blob) {
-  return new Promise((resolve, reject) => {
-    const reader = new FileReader();
-    reader.onerror = () => reject(new Error('读取图片失败'));
-    reader.onload = () => typeof reader.result === 'string' ? resolve(reader.result) : reject(new Error('图片数据格式无效'));
-    reader.readAsDataURL(blob);
-  });
+async function blobToDataUrl(blob) {
+  if (typeof FileReader === 'function') {
+    return new Promise((resolve, reject) => {
+      const reader = new FileReader();
+      reader.onerror = () => reject(new Error('读取图片失败'));
+      reader.onload = () => typeof reader.result === 'string' ? resolve(reader.result) : reject(new Error('图片数据格式无效'));
+      reader.readAsDataURL(blob);
+    });
+  }
+  const bytes = new Uint8Array(await blob.arrayBuffer());
+  let base64 = '';
+  if (typeof Buffer !== 'undefined') {
+    base64 = Buffer.from(bytes).toString('base64');
+  } else if (typeof btoa === 'function') {
+    let binary = '';
+    for (let offset = 0; offset < bytes.length; offset += 0x8000) {
+      binary += String.fromCharCode(...bytes.subarray(offset, offset + 0x8000));
+    }
+    base64 = btoa(binary);
+  } else {
+    throw new Error('当前设备不支持图片 Base64 编码');
+  }
+  return 'data:' + (blob.type || 'image/jpeg') + ';base64,' + base64;
 }
 
 async function decodeImage(file) {

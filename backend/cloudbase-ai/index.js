@@ -203,8 +203,8 @@ async function authenticatedIdentity(event) {
 function providerConfiguration() {
   const tokenHubKey = process.env.SN_DIRECTOR_API_KEY || process.env.SN_AI_API_KEY || process.env.TOKENHUB_API_KEY;
   const tencentImageReady = Boolean(
-    (process.env.TENCENTCLOUD_SECRET_ID || process.env.TCB_SECRET_ID) &&
-    (process.env.TENCENTCLOUD_SECRET_KEY || process.env.TCB_SECRET_KEY)
+    (process.env.SN_TENCENT_SECRET_ID || process.env.TCB_SECRET_ID) &&
+    (process.env.SN_TENCENT_SECRET_KEY || process.env.TCB_SECRET_KEY)
   );
   return {
     director: Boolean(tokenHubKey),

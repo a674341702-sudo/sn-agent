@@ -117,6 +117,35 @@ const fallbackStatus = await describeHunyuanImageToVideo({
 });
 assert.equal(fallbackStatus.status, 'running');
 
+// TokenHub-only installations must expose and use Hunyuan video without
+// requiring a separate Tencent VCLM SecretId/SecretKey pair.
+const tokenHubOnly = await submitHunyuanImageToVideo({
+  dataUrl: image,
+  prompt: '缓慢推进，突出门店真实环境',
+  env: { SN_AI_API_KEY: 'tokenhub-only-key' },
+  fetchImpl: async (url, options) => {
+    assert.ok(url.endsWith('/wand/hunyuan-video/generation'));
+    assert.equal(options.headers.Authorization, 'Bearer tokenhub-only-key');
+    const request = JSON.parse(options.body);
+    assert.equal(request.model, 'hy-video-v1.5');
+    assert.ok(request.image.startsWith('data:image/jpeg;base64,'));
+    return new Response(JSON.stringify({ task_id: 'tokenhub-only-task-123' }), { status: 200 });
+  }
+});
+assert.equal(tokenHubOnly.task_id, 'th_tokenhub-only-task-123');
+assert.match(tokenHubOnly.fallback_reason, /未配置独立 VCLM 凭证/);
+
+// A TokenHub model entitlement failure must be reported as an actionable
+// console permission issue rather than a generic upstream failure.
+await assert.rejects(() => submitHunyuanImageToVideo({
+  dataUrl: image,
+  prompt: '缓慢推进，突出门店真实环境',
+  env: { SN_AI_API_KEY: 'tokenhub-only-key' },
+  fetchImpl: async () => new Response(JSON.stringify({
+    error: { message: 'model not in allowed list' }
+  }), { status: 403 })
+}), /未向当前 API Key 开通 hy-video-v1.5 视觉模型权限/);
+
 const downloaded = await downloadHunyuanVideo({
   url: 'https://bucket.cos.ap-shanghai.myqcloud.com/result.mp4',
   fetchImpl: async () => { throw new Error('CloudBase must return the signed COS URL without buffering MP4'); }

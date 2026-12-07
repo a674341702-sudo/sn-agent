@@ -8,10 +8,10 @@ This CloudBase HTTP function is the server-side gateway for SN's merchant video 
 |---|---|---|
 | AI director and storyboard | TokenHub OpenAI-compatible vision model (Hy4-Flash) | `POST /sn-agent-ai` or `POST /v1/director/generate` |
 | Image enhancement | Tencent Cloud TIIA `EnhanceImage` | `GET /v1/providers`, `POST /v1/images/upscale` |
-| Dynamic hero shot | TokenHub Hunyuan Video `hy-video-v1.5` | `GET /v1/capabilities`, `POST /v1/video/generate`, `GET /v1/video/jobs/{job_id}`, `GET /v1/video/jobs/{job_id}/result` |
+| Dynamic hero shot | Tencent Cloud Hunyuan Video VCLM API `SubmitImageToVideoGeneralJob` | `GET /v1/capabilities`, `POST /v1/video/generate`, `GET /v1/video/jobs/{job_id}`, `GET /v1/video/jobs/{job_id}/result` |
 | Chinese narration | TokenHub Tenlai TTS `tenlai-tts-v1.0` | `GET /v1/voices`, `POST /v1/tts` |
 
-The image enhancement adapter calls Tencent Cloud TIIA `EnhanceImage` with TC3-HMAC-SHA256 signing and returns the enhanced image's Base64 data URL. The Hunyuan adapter submits an asynchronous TokenHub image-to-video task, polls until `succeeded`, downloads the MP4 from Tencent COS, and returns it to the app. The Tenlai adapter splits long Mandarin narration into safe segments, generates each segment with a verified Tencent voice ID, downloads the resulting audio, and returns audio data URLs for the app to join without losing spoken content.
+The image enhancement adapter calls Tencent Cloud TIIA `EnhanceImage` with TC3-HMAC-SHA256 signing and returns the enhanced image's Base64 data URL. The Hunyuan adapter submits an asynchronous Tencent VCLM `SubmitImageToVideoGeneralJob`, polls `DescribeImageToVideoGeneralJob` until `DONE`, downloads the MP4 result, and returns it to the app. The Tenlai adapter splits long Mandarin narration into safe segments, generates each segment with a verified Tencent voice ID, downloads the resulting audio, and returns audio data URLs for the app to join without losing spoken content.
 
 ## Environment variables
 
@@ -40,7 +40,7 @@ The deploy workflow maps `TCB_SECRET_ID` and `TCB_SECRET_KEY` into the CloudBase
 - Request rate limits are applied before media tasks are submitted.
 - Image enhancement and video generation only run when the corresponding UI feature is explicitly enabled.
 - Tencent COS result URLs are validated before the server downloads them.
-- All providers in this gateway are Tencent Cloud: TokenHub for Hy4-Flash, Hunyuan Video and Tenlai TTS, plus TIIA for image clarity enhancement. No external provider fallback is configured.
+- All providers in this gateway are Tencent Cloud: TokenHub for Hy4-Flash and Tenlai TTS, Tencent VCLM for Hunyuan Video, plus TIIA for image clarity enhancement. No external provider fallback is configured.
 
 ## Local contract tests
 

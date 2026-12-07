@@ -30,7 +30,7 @@ const enhanced = await upscaleImageWithTencentTiia({
     assert.equal(tiiaAction, 'EnhanceImage');
     assert.equal(options.headers['X-TC-Version'], '2019-05-29');
     assert.equal(options.headers['X-TC-Region'], 'ap-shanghai');
-    assert.match(options.headers.Authorization, /^TC3-HMAC-SHA256 Credential=test-tencent-secret-id\\//);
+    assert.ok(options.headers.Authorization.startsWith('TC3-HMAC-SHA256 Credential=test-tencent-secret-id/'));
     const body = JSON.parse(options.body);
     assert.equal(body.ImageBase64, Buffer.from('fake-jpeg').toString('base64'));
     return new Response(JSON.stringify({
@@ -39,7 +39,7 @@ const enhanced = await upscaleImageWithTencentTiia({
   }
 });
 assert.equal(tiiaAction, 'EnhanceImage');
-assert.match(enhanced.dataUrl, /^data:image\\/png;base64,/);
+assert.ok(enhanced.dataUrl.startsWith('data:image/png;base64,'));
 
 let videoSubmitted = false;
 const videoEnv = { SN_DIRECTOR_API_KEY: 'test-tokenhub-key' };

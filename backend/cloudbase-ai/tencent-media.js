@@ -163,9 +163,9 @@ function sha256(value) {
 }
 
 async function callTencentTiia(action, payload, env = process.env, fetchImpl = globalThis.fetch) {
-  const secretId = String(env.TENCENTCLOUD_SECRET_ID || env.TCB_SECRET_ID || '').trim();
-  const secretKey = String(env.TENCENTCLOUD_SECRET_KEY || env.TCB_SECRET_KEY || '').trim();
-  const region = String(env.TENCENTCLOUD_REGION || 'ap-shanghai').trim();
+  const secretId = String(env.SN_TENCENT_SECRET_ID || env.TCB_SECRET_ID || '').trim();
+  const secretKey = String(env.SN_TENCENT_SECRET_KEY || env.TCB_SECRET_KEY || '').trim();
+  const region = String(env.SN_TENCENT_REGION || 'ap-shanghai').trim();
   if (!secretId || !secretKey) throw new Error('腾讯云图像处理 API 凭证尚未配置');
   const host = 'tiia.tencentcloudapi.com';
   const service = 'tiia';

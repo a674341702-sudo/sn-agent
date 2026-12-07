@@ -33,11 +33,11 @@ async function decodeImage(file) {
  * CloudBase HTTP request events are limited to 6MB. Compress oversized source
  * photos before Base64 encoding so the JSON request stays safely below it.
  */
-export async function imageBlobToDataUrl(file, { maxBytes = DEFAULT_MAX_BYTES, maxDimension = 1920 } = {}) {
+export async function imageBlobToDataUrl(file, { maxBytes = DEFAULT_MAX_BYTES, maxDimension = 1920, forceJpeg = false } = {}) {
   if (!(file instanceof Blob) || !file.size || !String(file.type || '').startsWith('image/')) {
     throw new Error('请先选择有效图片');
   }
-  if (file.size <= maxBytes) return blobToDataUrl(file);
+  if (file.size <= maxBytes && forceJpeg !== true) return blobToDataUrl(file);
 
   const image = await decodeImage(file);
   try {

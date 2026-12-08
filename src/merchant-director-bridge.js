@@ -127,7 +127,7 @@ export async function requestMerchantDirectorPlan({
     creativeDirection: [
       buildCommercialDirectorBrief({ industry, duration, ratio, brief, referenceNotes }),
       buildMerchantProductionContract({ industry, duration, ratio, assetCount: selected.length, visualAnalysis, referenceNotes })
-    ].join('\\n\\n'),
+    ].join('\n\n'),
     media,
     assets: selected.map((file, assetIndex) => ({
       asset_index: assetIndex,

@@ -561,8 +561,13 @@ function bindHomeDashboard() {
         result: directorResult,
         fallbackShotPlan: shotPlan,
         assetCount: selectedFiles.length,
-        visualAnalysis
+        visualAnalysis,
+        targetSeconds: 30
       });
+      if (directorApplied.qualityReport?.warnings?.length) {
+        console.info('[SN导演质检]', directorApplied.qualityReport);
+        showToast('导演方案质检提示：' + directorApplied.qualityReport.warnings.slice(0, 2).join('；') + '。继续使用安全制作流程。', 'info', 6500);
+      }
       shotPlan = directorApplied.shotPlan;
       if (directorApplied.orderedAssignments?.length === selectedFiles.length) {
         selectedFiles = directorApplied.orderedAssignments.map(item => selectedFiles[item.fileIndex]);

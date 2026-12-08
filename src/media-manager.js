@@ -10,7 +10,7 @@ import { createImportGeneration } from './media-import-generation.js';
 import { validateImageDimensions, MAX_IMAGE_PIXELS, MAX_MOBILE_DECODE_PIXELS } from './image-dimensions.js';
 import { isMobileMediaDevice } from './utils.js';
 import { cleanupFailedMediaElement } from './media-element-cleanup.js';
-import { shouldReadMobileImageAsDataUrl } from './mobile-image-read-policy.js';
+import { prepareMobileImageForDataUrl } from './mobile-image-read-policy.js';
 
 // Mobile browsers can occasionally leave media metadata loading unresolved.
 // Bound the wait so the workflow can show a useful error instead of hanging forever.
@@ -305,9 +305,11 @@ export class MediaManager {
     // blob: URL decoder stalls. On phones, try FileReader first; on desktop keep
     // the lower-memory object URL path first. Each attempt is bounded and the
     // other representation remains available as a fallback.
-    if (mobileDevice && shouldReadMobileImageAsDataUrl(file) && this.importGeneration.isCurrent(generation)) {
+    if (mobileDevice && this.importGeneration.isCurrent(generation)) {
       try {
-        const dataUrl = await readImageFileAsDataUrl(file, 15000);
+        const fallbackImage = await prepareMobileImageForDataUrl(file);
+        if (!fallbackImage) throw new Error('大图压缩备用读取不可用，改用原始照片读取');
+        const dataUrl = await readImageFileAsDataUrl(fallbackImage, 15000);
         const dataReady = waitForMediaReady(
           img,
           () => img.complete && img.naturalWidth > 0,

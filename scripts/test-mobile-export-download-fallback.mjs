@@ -24,7 +24,7 @@ assert.doesNotMatch(main, /document\.body\.classList\.remove\('home-mode'\)/, 'a
 
 assert.match(main, /let exportDownloadFallbackTimer = null/);
 assert.match(main, /downloadFallback\.onclick = \(\) =>/);
-assert.doesNotMatch(main, /downloadFallback\.onclick = \(\) =>[\\s\\S]{0,160}preventDefault/);
+assert.doesNotMatch(main, /downloadFallback\.onclick = \(\) =>[\s\S]{0,160}preventDefault/);
 assert.match(main, /const retryUrl = downloadBlob\(blob, filename\)/);
 assert.match(main, /if \(exportDownloadFallbackTimer\) clearTimeout\(exportDownloadFallbackTimer\)/);
 
@@ -41,5 +41,5 @@ assert.match(main, /catch \(saveError\)/);
 assert.match(main, /手机相册保存未完成，已准备下载备用入口/);
 assert.match(main, /if \(!savedToGallery\)/);
 assert.match(main, /downloadFallback\.onclick = \(\) =>/);
-assert.doesNotMatch(main, /downloadFallback\.onclick = event =>[\\s\\S]{0,120}event\.preventDefault\(\)/,
+assert.doesNotMatch(main, /downloadFallback\.onclick\s*=\s*(?:event\s*=>|\(\)\s*=>)[\s\S]{0,160}(?:event\.preventDefault\(\)|preventDefault\s*\()/,
   'the first fallback tap must not cancel the browser download');

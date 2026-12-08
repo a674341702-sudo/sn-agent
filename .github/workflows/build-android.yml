@@ -136,7 +136,19 @@ jobs:
       - name: Build debug APK
         working-directory: android
         run: |
+          set -uo pipefail
           chmod +x gradlew
+          set +e
+          ./gradlew assembleDebug 2>&1 | tee /tmp/sn-gradle-build.log
+          status=${PIPESTATUS[0]}
+          set -e
+          if [ "$status" -eq 0 ]; then exit 0; fi
+          if ! grep -Eqi 'HTTP 429|status code 429|Too Many Requests' /tmp/sn-gradle-build.log; then
+            echo "Gradle failed for a reason other than Maven Central rate limiting; no blind retry."
+            exit "$status"
+          fi
+          echo "Maven Central returned HTTP 429. Waiting 20 seconds, then retrying the Gradle build once."
+          sleep 20
           ./gradlew assembleDebug
       - name: Verify APK application package ID
         run: |

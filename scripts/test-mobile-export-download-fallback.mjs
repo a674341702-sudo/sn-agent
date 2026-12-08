@@ -29,6 +29,6 @@ assert.match(main, /const retryUrl = downloadBlob\(blob, filename\)/);
 assert.match(main, /if \(exportDownloadFallbackTimer\) clearTimeout\(exportDownloadFallbackTimer\)/);
 
 const mediaSaverInstaller = await readFile(new URL('../scripts/install-android-media-saver.mjs', import.meta.url), 'utf8');
-assert.match(mediaSaverInstaller, /MediaStore\.Video\.Media\.RELATIVE_PATH, "DCIM\/SN智能体"/);
-assert.match(mediaSaverInstaller, /result\.put\("folder", "DCIM\/SN智能体"\)/);
-assert.doesNotMatch(mediaSaverInstaller, /result\.put\("folder", "Movies\/SN智能体"\)/);
+assert.match(mediaSaverInstaller, /MediaStore\.Video\.Media\.RELATIVE_PATH, \\?"DCIM\/SN智能体\\?"/);
+assert.match(mediaSaverInstaller, /result\.put\(\\?"folder\\?", \\?"DCIM\/SN智能体\\?"\)/);
+assert.doesNotMatch(mediaSaverInstaller, /result\.put\(\\?"folder\\?", \\?"Movies\/SN智能体\\?"\)/);

@@ -23,8 +23,8 @@ assert.doesNotMatch(main, /document\.body\.classList\.remove\('home-mode'\)/, 'a
 
 
 assert.match(main, /let exportDownloadFallbackTimer = null/);
-assert.match(main, /downloadFallback\.onclick = event =>/);
-assert.match(main, /event\.preventDefault\(\)/);
+assert.match(main, /downloadFallback\.onclick = \(\) =>/);
+assert.doesNotMatch(main, /downloadFallback\.onclick = \(\) =>[\\s\\S]{0,160}preventDefault/);
 assert.match(main, /const retryUrl = downloadBlob\(blob, filename\)/);
 assert.match(main, /if \(exportDownloadFallbackTimer\) clearTimeout\(exportDownloadFallbackTimer\)/);
 

@@ -1557,7 +1557,7 @@ async function handleExport() {
     const timestamp = new Date().toLocaleString('zh-CN', { hour12: false }).replace(/[/: ]/g, '-');
     const filename = isAudioDiagnostic ? `${safeProjectName}_音频诊断_${timestamp}.wav` : `${safeProjectName}_宣传视频_${timestamp}.${ext || 'mp4'}`;
     if (!isAudioDiagnostic && isAndroidMediaSaverAvailable()) {
-      showProgress('正在保存到手机', '正在把 MP4 写入手机 Movies/SN智能体 文件夹，请不要关闭 SN。', 0);
+      showProgress('正在保存到手机', '正在把 MP4 写入手机 DCIM/SN智能体 文件夹，请不要关闭 SN。', 0);
       if (progressCancelBtn) {
         progressCancelBtn.disabled = true;
         progressCancelBtn.textContent = '正在保存…';

@@ -35,3 +35,11 @@ assert.doesNotMatch(mediaSaverInstaller, /result\.put\(\\?"folder\\?", \\?"Movie
 
 assert.match(main, /正在把 MP4 写入手机 DCIM\/SN智能体 文件夹/);
 assert.doesNotMatch(main, /正在把 MP4 写入手机 Movies\/SN智能体 文件夹/);
+
+assert.match(main, /let savedToGallery = false/);
+assert.match(main, /catch \(saveError\)/);
+assert.match(main, /手机相册保存未完成，已准备下载备用入口/);
+assert.match(main, /if \(!savedToGallery\)/);
+assert.match(main, /downloadFallback\.onclick = \(\) =>/);
+assert.doesNotMatch(main, /downloadFallback\.onclick = event =>[\\s\\S]{0,120}event\.preventDefault\(\)/,
+  'the first fallback tap must not cancel the browser download');

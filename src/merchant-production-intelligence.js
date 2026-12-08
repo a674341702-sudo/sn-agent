@@ -93,12 +93,12 @@ export function auditMerchantDirectorPlan({
   }
 
   const firstBeat = String(shots[0]?.story_beat || '').toLowerCase();
-  if (shots.length >= 3 && firstBeat && firstBeat !== 'hook') {
+  if (shots.length >= 3 && firstBeat !== 'hook') {
     warnings.push('第一个镜头没有明确标记为开场钩子。');
     repairHints.push('把最有吸引力且真实的门头/产品素材放在第一个镜头。');
   }
   const lastBeat = String(shots[shots.length - 1]?.story_beat || '').toLowerCase();
-  if (shots.length >= 3 && lastBeat && lastBeat !== 'cta') {
+  if (shots.length >= 3 && lastBeat !== 'cta') {
     warnings.push('最后一个镜头没有明确标记为行动引导。');
     repairHints.push('结尾增加真实的到店、咨询、预约或了解引导。');
   }

@@ -104,7 +104,7 @@ public class MediaSaverPlugin extends Plugin {
             JSObject result = new JSObject();
             result.put("uri", uri.toString());
             result.put("bytes", savedBytes);
-            result.put("folder", "Movies/SN智能体");
+            result.put("folder", "DCIM/SN智能体");
             call.resolve(result);
         } catch (Exception error) {
             if (uri != null) getContext().getContentResolver().delete(uri, null, null);

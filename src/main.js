@@ -1556,60 +1556,72 @@ async function handleExport() {
     const safeProjectName = String(activeProjectName || '商家视频').trim().replace(/[\/:*?"<>|\\]/g, '_').replace(/[\u0000-\u001f]/g, '_').replace(/\s+/g, '_').slice(0, 48) || '商家视频';
     const timestamp = new Date().toLocaleString('zh-CN', { hour12: false }).replace(/[/: ]/g, '-');
     const filename = isAudioDiagnostic ? `${safeProjectName}_音频诊断_${timestamp}.wav` : `${safeProjectName}_宣传视频_${timestamp}.${ext || 'mp4'}`;
+    let savedToGallery = false;
     if (!isAudioDiagnostic && isAndroidMediaSaverAvailable()) {
-      showProgress('正在保存到手机', '正在把 MP4 写入手机 DCIM/SN智能体 文件夹，请不要关闭 SN。', 0);
-      if (progressCancelBtn) {
-        progressCancelBtn.disabled = true;
-        progressCancelBtn.textContent = '正在保存…';
+      try {
+        showProgress('正在保存到手机', '正在把 MP4 写入手机 DCIM/SN智能体 文件夹，请不要关闭 SN。', 0);
+        if (progressCancelBtn) {
+          progressCancelBtn.disabled = true;
+          progressCancelBtn.textContent = '正在保存…';
+        }
+        const saved = await saveBlobToAndroidMediaStore(blob, filename, percent => {
+          updateProgress(percent);
+          if (progressSubtitle) progressSubtitle.textContent = '正在保存视频文件：' + percent + '%';
+        });
+        hideProgress();
+        if (!saved?.uri || Number(saved.bytes) !== blob.size) {
+          throw new Error('手机相册未确认完整保存（文件大小或媒体地址不匹配）');
+        }
+        const downloadFallback = document.getElementById('export-download-fallback');
+        if (downloadFallback) {
+          downloadFallback.hidden = true;
+          downloadFallback.removeAttribute('href');
+          downloadFallback.removeAttribute('download');
+          downloadFallback.onclick = null;
+        }
+        savedToGallery = true;
+        showToast('视频已保存到手机相册：SN智能体相册 · ' + filename, 'success', 10000);
+        console.info('[SN导出] Android MediaStore save complete:', saved?.uri, saved?.bytes);
+      } catch (saveError) {
+        hideProgress();
+        console.warn('[SN导出] Android相册保存失败，启用下载兜底：', saveError);
+        showToast('手机相册保存未完成，已准备下载备用入口。请点页面上的“下载视频”保存。', 'warning', 9000);
       }
-      const saved = await saveBlobToAndroidMediaStore(blob, filename, percent => {
-        updateProgress(percent);
-        if (progressSubtitle) progressSubtitle.textContent = '正在保存视频文件：' + percent + '%';
-      });
-      hideProgress();
-      if (!saved?.uri || Number(saved.bytes) !== blob.size) {
-        throw new Error('手机相册未确认完整保存（文件大小或媒体地址不匹配），请重试导出。');
-      }
+    }
+
+    if (!savedToGallery) {
+      const downloadUrl = downloadBlob(blob, filename);
       const downloadFallback = document.getElementById('export-download-fallback');
       if (downloadFallback) {
-        downloadFallback.hidden = true;
-        downloadFallback.removeAttribute('href');
-        downloadFallback.removeAttribute('download');
-      }
-      showToast('视频已保存到手机相册：SN智能体相册 · ' + filename, 'success', 10000);
-      console.info('[SN导出] Android MediaStore save complete:', saved?.uri, saved?.bytes);
-    } else {
-      const downloadUrl = downloadBlob(blob, filename);
-    const downloadFallback = document.getElementById('export-download-fallback');
-    if (downloadFallback) {
-      downloadFallback.href = downloadUrl;
-      downloadFallback.download = filename;
-      downloadFallback.hidden = false;
-      downloadFallback.textContent = isAudioDiagnostic ? '如果没有自动保存，点这里下载 WAV 音频' : '如果没有自动保存，点这里下载视频';
-      downloadFallback.onclick = event => {
-        // Re-create the object URL when the user explicitly retries. This
-        // gives Android browsers a fresh five-minute window to start reading
-        // the Blob even if the original fallback link was tapped much later.
-        event.preventDefault();
-        const retryUrl = downloadBlob(blob, filename);
-        downloadFallback.href = retryUrl;
+        downloadFallback.href = downloadUrl;
         downloadFallback.download = filename;
         downloadFallback.hidden = false;
+        downloadFallback.textContent = isAudioDiagnostic ? '如果没有自动保存，点这里下载 WAV 音频' : '手机相册保存未完成？点这里下载视频';
+        downloadFallback.onclick = () => {
+          // Refresh the object URL but allow this same tap to trigger the
+          // browser's native download action; do not cancel the anchor click.
+          const retryUrl = downloadBlob(blob, filename);
+          downloadFallback.href = retryUrl;
+          downloadFallback.download = filename;
+          if (exportDownloadFallbackTimer) clearTimeout(exportDownloadFallbackTimer);
+          exportDownloadFallbackTimer = setTimeout(() => {
+            downloadFallback.hidden = true;
+            downloadFallback.removeAttribute('href');
+            downloadFallback.removeAttribute('download');
+            downloadFallback.onclick = null;
+          }, 5 * 60 * 1000);
+        };
         if (exportDownloadFallbackTimer) clearTimeout(exportDownloadFallbackTimer);
         exportDownloadFallbackTimer = setTimeout(() => {
           downloadFallback.hidden = true;
           downloadFallback.removeAttribute('href');
           downloadFallback.removeAttribute('download');
+          downloadFallback.onclick = null;
         }, 5 * 60 * 1000);
-      };
-      if (exportDownloadFallbackTimer) clearTimeout(exportDownloadFallbackTimer);
-      exportDownloadFallbackTimer = setTimeout(() => {
-        downloadFallback.hidden = true;
-        downloadFallback.removeAttribute('href');
-        downloadFallback.removeAttribute('download');
-      }, 5 * 60 * 1000);
-    }
-    showToast(`导出完成！正在下载 ${filename}`, 'success', 5000);
+      }
+      if (!( !isAudioDiagnostic && isAndroidMediaSaverAvailable())) {
+        showToast(`导出完成！正在下载 ${filename}`, 'success', 5000);
+      }
     }
   } catch (err) {
     hideProgress();

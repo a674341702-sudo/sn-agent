@@ -202,7 +202,8 @@ export function applyMerchantDirectorPlan({
   result,
   fallbackShotPlan,
   assetCount,
-  visualAnalysis = []
+  visualAnalysis = [],
+  targetSeconds = 0
 } = {}) {
   const fallbackAssignments = Array.from(
     { length: assetCount || 0 },
@@ -243,7 +244,7 @@ export function applyMerchantDirectorPlan({
     shotPlan: safeApplied.shotPlan,
     orderedAssignments: safeApplied.orderedAssignments,
     assetCount: count,
-    targetSeconds: result?.duration || result?.target_seconds || 0
+    targetSeconds
   });
   return { ...safeApplied, qualityReport };
 }

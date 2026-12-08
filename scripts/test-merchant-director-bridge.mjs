@@ -194,6 +194,7 @@ assert.equal(sentBody.assets[0].media_type, 'image');
 assert.equal(sentBody.visual_analysis[0].scene, '门头');
 assert.match(sentBody.creativeDirection, /第一帧必须直接给出视觉钩子/);
 assert.match(sentBody.creativeDirection, /照片轮播/);
+assert.ok(sentBody.creativeDirection.includes('\n\n'), 'director prompt sections must be separated by real newlines');
 assert.ok(sentBody.media.every(item => item.dataUrl.startsWith('data:image/jpeg;base64,')));
 
 const applied = applyMerchantDirectorPlan({

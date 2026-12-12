@@ -1,5 +1,6 @@
 import { buildCommercialDirectorBrief } from './commercial-director-playbook.js';
 import { applyDirectorStoryboard } from './director-storyboard.js';
+import { buildMerchantProductionContract, auditMerchantDirectorPlan } from './merchant-production-intelligence.js';
 import { getCloudBaseAccessToken } from './cloudbase-storage-client.js';
 import { getAiServiceBaseUrl } from './ai-service-client.js';
 
@@ -123,7 +124,10 @@ export async function requestMerchantDirectorPlan({
     selling: String(brief).slice(0, 500),
     requirements: String(brief).slice(0, 1500),
     duration: [30, 45, 60].includes(Number(duration)) ? Number(duration) : 30,
-    creativeDirection: buildCommercialDirectorBrief({ industry, duration, ratio, brief, referenceNotes }),
+    creativeDirection: [
+      buildCommercialDirectorBrief({ industry, duration, ratio, brief, referenceNotes }),
+      buildMerchantProductionContract({ industry, duration, ratio, assetCount: selected.length, visualAnalysis, referenceNotes })
+    ].join('\n\n'),
     media,
     assets: selected.map((file, assetIndex) => ({
       asset_index: assetIndex,
@@ -198,7 +202,8 @@ export function applyMerchantDirectorPlan({
   result,
   fallbackShotPlan,
   assetCount,
-  visualAnalysis = []
+  visualAnalysis = [],
+  targetSeconds = 0
 } = {}) {
   const fallbackAssignments = Array.from(
     { length: assetCount || 0 },
@@ -223,15 +228,23 @@ export function applyMerchantDirectorPlan({
       values.every(value => Number.isInteger(value) && value >= 0 && value < count) &&
       new Set(values).size === count;
   };
-  if (isPermutation('fileIndex') && isPermutation('shotIndex')) return applied;
-
-  // Discard the unsafe remote mapping and rebuild from the local plan plus
-  // per-asset visual analysis. The original uploaded files remain untouched.
-  return applyDirectorStoryboard({
-    storyboard: null,
-    fallbackShotPlan,
-    fallbackAssignments: Array.from({ length: count }, (_, index) => ({ fileIndex: index, shotIndex: index })),
-    visualAnalysis,
-    assetCount: count
+  let safeApplied = applied;
+  if (!isPermutation('fileIndex') || !isPermutation('shotIndex')) {
+    // Discard the unsafe remote mapping and rebuild from the local plan plus
+    // per-asset visual analysis. The original uploaded files remain untouched.
+    safeApplied = applyDirectorStoryboard({
+      storyboard: null,
+      fallbackShotPlan,
+      fallbackAssignments: Array.from({ length: count }, (_, index) => ({ fileIndex: index, shotIndex: index })),
+      visualAnalysis,
+      assetCount: count
+    });
+  }
+  const qualityReport = auditMerchantDirectorPlan({
+    shotPlan: safeApplied.shotPlan,
+    orderedAssignments: safeApplied.orderedAssignments,
+    assetCount: count,
+    targetSeconds
   });
+  return { ...safeApplied, qualityReport };
 }

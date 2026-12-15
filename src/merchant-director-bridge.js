@@ -28,7 +28,7 @@ function isDirectorImageFile(file) {
   ));
 }
 
-function imageFrame(file, maxDimension = 960) {
+function imageFrame(file, maxDimension = 768) {
   return new Promise((resolve, reject) => {
     if (!isDirectorImageFile(file)) {
       reject(new Error('云端导演目前只接收 JPG、PNG、WebP、GIF 或 AVIF 图片'));
@@ -48,7 +48,7 @@ function imageFrame(file, maxDimension = 960) {
         context.drawImage(bitmap, 0, 0, canvas.width, canvas.height);
         resolve({
           name: String(file.name || '商家素材').slice(0, 80),
-          dataUrl: canvas.toDataURL('image/jpeg', 0.72)
+          dataUrl: canvas.toDataURL('image/jpeg', 0.58)
         });
       } catch (error) {
         reject(error);
@@ -107,8 +107,8 @@ export async function requestMerchantDirectorPlan({
   }
   const accessToken = useUnifiedGateway ? '' : String(await getAccessToken()).trim();
   if (!useUnifiedGateway && !accessToken) throw new Error('CloudBase 登录态无效，无法请求云端导演服务');
-  const selected = Array.from(files || []).slice(0, 10);
-  if (selected.length < 5 || selected.length > 10) throw new Error('请提供 5–10 张照片');
+  const selected = Array.from(files || []).slice(0, 30);
+  if (selected.length < 1 || selected.length > 30) throw new Error('请提供 1–30 张照片');
   const media = [];
   for (const file of selected) media.push(await imageFrame(file));
   const briefText = String(brief).slice(0, 1500);

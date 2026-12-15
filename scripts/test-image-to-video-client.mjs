@@ -109,13 +109,16 @@ const mainSource = readFileSync(new URL('../src/main.js', import.meta.url), 'utf
 const htmlSource = readFileSync(new URL('../index.html', import.meta.url), 'utf8');
 assert.match(mainSource, /getImageToVideoCapabilities/);
 assert.match(mainSource, /generateImageToVideoClip/);
-assert.match(mainSource, /sn-image-motion-optin/);
+assert.doesNotMatch(mainSource, /sn-image-motion-optin/, 'AI motion generation must not require a merchant opt-in');
 assert.match(mainSource, /enabled:\s*true/);
-assert.match(mainSource, /selectedFiles\[hero\.fileIndex\]\s*=\s*aiHeroVideoFile/);
+assert.match(mainSource, /selectImageToVideoShots/);
+assert.match(mainSource, /maxShots:\s*Math\.min\(3, selectedFiles\.length\)/);
+assert.match(mainSource, /selectedFiles\[candidate\.fileIndex\]\s*=\s*aiVideoFile/);
+assert.match(mainSource, /for \(let index = 0; index < dynamicShots\.length; index \+= 1\)/);
 assert.match(mainSource, /16 \* 60 \* 1000/, 'outer image-to-video timeout must not cancel the 15-minute GPU job polling window');
 assert.match(mainSource, /自动保留本地运镜方案/);
-assert.match(htmlSource, /id="sn-image-motion-optin"/);
-assert.match(htmlSource, /默认关闭/);
+assert.doesNotMatch(htmlSource, /id="sn-image-motion-optin"/, 'Merchant should not need to enable AI motion manually');
+assert.match(htmlSource, /自动挑选最多3个关键镜头/);
 const heroShot = selectImageToVideoHeroShot({
   files: [source, { name: 'shop.mp4', type: 'video/mp4' }],
   orderedAssignments: [{ fileIndex: 0, shotIndex: 0 }, { fileIndex: 1, shotIndex: 1 }],

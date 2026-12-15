@@ -133,13 +133,38 @@ jobs:
           fi
           test -s "$HOME/.config/.android/debug.keystore"
           sha256sum "$HOME/.config/.android/debug.keystore"
+      - name: Configure resilient Maven Central mirror fallback
+        run: |
+          set -euo pipefail
+          MIRROR="https://maven-central.storage-download.googleapis.com/maven2"
+          curl --fail --silent --show-error --location --retry 2 --retry-delay 2 "$MIRROR/com/googlecode/juniversalchardet/juniversalchardet/1.0.3/juniversalchardet-1.0.3.pom" -o /tmp/sn-maven-mirror-check.pom
+          grep -q '<project' /tmp/sn-maven-mirror-check.pom
+          cat > /tmp/sn-maven-mirror.init.gradle <<'GRADLE'
+          allprojects {
+            buildscript {
+              repositories {
+                maven {
+                  name = 'GoogleMavenCentralMirrorFallback'
+                  url = uri('https://maven-central.storage-download.googleapis.com/maven2/')
+                }
+              }
+            }
+            repositories {
+              maven {
+                name = 'GoogleMavenCentralMirrorFallback'
+                url = uri('https://maven-central.storage-download.googleapis.com/maven2/')
+              }
+            }
+          }
+          GRADLE
+          echo "Verified Google-hosted Maven Central mirror fallback."
       - name: Build debug APK
         working-directory: android
         run: |
           set -uo pipefail
           chmod +x gradlew
           set +e
-          ./gradlew assembleDebug 2>&1 | tee /tmp/sn-gradle-build.log
+          ./gradlew --init-script /tmp/sn-maven-mirror.init.gradle assembleDebug 2>&1 | tee /tmp/sn-gradle-build.log
           status=${PIPESTATUS[0]}
           set -e
           if [ "$status" -eq 0 ]; then exit 0; fi
@@ -147,9 +172,9 @@ jobs:
             echo "Gradle failed for a reason other than Maven Central rate limiting; no blind retry."
             exit "$status"
           fi
-          echo "Maven Central returned HTTP 429. Waiting 20 seconds, then retrying the Gradle build once."
+          echo "Maven Central returned HTTP 429. Waiting 20 seconds, then retrying once with the verified mirror fallback."
           sleep 20
-          ./gradlew assembleDebug
+          ./gradlew --init-script /tmp/sn-maven-mirror.init.gradle assembleDebug
       - name: Verify APK application package ID
         run: |
           set -euo pipefail

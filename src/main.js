@@ -457,7 +457,7 @@ function bindHomeDashboard() {
     }
     const style = document.getElementById('sn-director-style')?.value || '电影质感';
     const ratio = document.getElementById('sn-director-ratio')?.value || '9:16';
-    const usableAssets = selectedAssets.slice(0, 10);
+    const usableAssets = selectedAssets.slice(0, 30);
     const shotNames = ['故事开场','主体亮相','细节与质感','空间与氛围','核心卖点','行动引导'];
     const shotDirections = [
       '用最有辨识度的画面建立第一印象；镜头缓慢推进，先抓住观众注意力。',
@@ -526,8 +526,8 @@ function bindHomeDashboard() {
       const targetSeconds = [30, 45, 60].includes(Number(document.querySelector('#sn-director-duration')?.value))
         ? Number(document.querySelector('#sn-director-duration').value) : 30;
       const industry = inferMerchantIndustry(brief);
-      let shotPlan = getMerchantShotPlan(industry, Math.min(10, selectedAssets.length));
-      let selectedFiles = selectedAssets.slice(0, 10);
+      let shotPlan = getMerchantShotPlan(industry, Math.min(30, selectedAssets.length));
+      let selectedFiles = selectedAssets.slice(0, 30);
       let directorResult = { configured: false };
       let visualAnalysis = [];
       try {
@@ -542,7 +542,7 @@ function bindHomeDashboard() {
         showToast('素材视觉识别暂不可用：' + (visionError?.message || '接口暂时不可用') + '。不会丢弃素材，将继续制作。', 'warning', 6500);
       }
       const directorImages = selectedFiles.filter(isStillImageFile);
-      if (directorImages.length >= 5 && directorImages.length === selectedFiles.length) {
+      if (directorImages.length > 0 && directorImages.length === selectedFiles.length) {
         try {
           button.textContent = '正在读取素材并请求云端 AI 导演…';
           directorResult = await requestMerchantDirectorPlan({

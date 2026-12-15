@@ -676,10 +676,10 @@ function bindHomeDashboard() {
         const file = selectedFiles[index];
         button.textContent = '正在制作镜头 ' + (index + 1) + '/' + selectedFiles.length + '…';
         const shot = shotPlan[index] || shotPlan[shotPlan.length - 1] || {};
-        const previousShot = index > 0 ? (shotPlan[index - 1] || {}) : {};
-        const previousFile = index > 0 ? selectedFiles[index - 1] : null;
+        const previousShot = lastShotIndex >= 0 ? (shotPlan[lastShotIndex] || {}) : {};
+        const previousFile = lastShotIndex >= 0 ? selectedFiles[lastShotIndex] : null;
         const mediaTypeOf = item => String(item?.type || '').startsWith('video/') ? 'video' : 'image';
-        const incomingTransition = index > 0 ? getShotTransitionDuration({
+        const incomingTransition = lastVisualClip ? getShotTransitionDuration({
           hasNextShot: true,
           currentShot: previousShot,
           nextShot: shot,
@@ -689,7 +689,7 @@ function bindHomeDashboard() {
           nextIsHotelSpatial: /酒店|客房|房间|大厅/.test(String(shot.role || ''))
         }) : 0;
         const clipStartTime = Math.max(sequenceStart, cursor - incomingTransition);
-        const visualTrackIndex = index % 2;
+        const visualTrackIndex = imported % 2;
         let clip = null;
         try {
           // Alternate between the two visual tracks. This creates a real
@@ -706,6 +706,17 @@ function bindHomeDashboard() {
         if (!clip) continue;
         clip.startTime = clipStartTime;
         imported += 1;
+        if (lastVisualClip && incomingTransition > 0) {
+          const previousEnd = lastVisualClip.startTime + lastVisualClip.duration;
+          const previousFadeStart = Math.max(lastVisualClip.startTime, previousEnd - incomingTransition);
+          const previousOpacity = [...(lastVisualClip.keyframes?.opacity || [])]
+            .filter(point => point.time < previousFadeStart);
+          previousOpacity.push(
+            { time: previousFadeStart, value: 1, easing: 'easeInOut' },
+            { time: previousEnd, value: 0, easing: 'easeInOut' }
+          );
+          lastVisualClip.keyframes = { ...(lastVisualClip.keyframes || {}), opacity: previousOpacity };
+        }
         lastVisualClip = clip;
         lastShotIndex = index;
         if (shot.narration || shot.caption) narrationLines.push(String(shot.narration || shot.caption).trim());
@@ -718,22 +729,10 @@ function bindHomeDashboard() {
             ? Math.min(12, Math.max(1.5, requestedDuration)) : 3.5);
         clip.duration = shotDuration;
         clip.trimEnd = Math.max(Number(clip.trimStart) || 0, (Number(clip.trimStart) || 0) + shotDuration);
-        const outgoingTransition = index < selectedFiles.length - 1 ? getShotTransitionDuration({
-          hasNextShot: true,
-          currentShot: shot,
-          nextShot: shotPlan[index + 1] || {},
-          currentMediaType: mediaTypeOf(file),
-          nextMediaType: mediaTypeOf(selectedFiles[index + 1]),
-          currentIsHotelSpatial: /酒店|客房|房间|大厅/.test(String(shot.role || '')),
-          nextIsHotelSpatial: /酒店|客房|房间|大厅/.test(String(shotPlan[index + 1]?.role || ''))
-        }) : 0;
         const fadeIn = Math.min(incomingTransition, shotDuration * 0.4);
-        const fadeOut = Math.min(outgoingTransition, shotDuration * 0.4);
         const opacityFrames = [
           { time: clip.startTime, value: fadeIn > 0 ? 0 : 1, easing: 'easeInOut' },
-          ...(fadeIn > 0 ? [{ time: clip.startTime + fadeIn, value: 1, easing: 'easeInOut' }] : []),
-          ...(fadeOut > 0 ? [{ time: clip.startTime + shotDuration - fadeOut, value: 1, easing: 'easeInOut' }] : []),
-          ...(fadeOut > 0 ? [{ time: clip.startTime + shotDuration, value: 0, easing: 'easeInOut' }] : [])
+          ...(fadeIn > 0 ? [{ time: clip.startTime + fadeIn, value: 1, easing: 'easeInOut' }] : [])
         ];
         clip.keyframes = { ...(clip.keyframes || {}), opacity: opacityFrames };
         if (clip.type === 'image') {

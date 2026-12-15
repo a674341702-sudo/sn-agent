@@ -18,9 +18,14 @@ assert.equal(duration('阳台景观', '周边道路'), 0.12,
   'a view should bridge into the wider surroundings');
 assert.equal(duration('床品细节', '卫浴设施细节'), 0,
   'product and facility detail shots should retain crisp cuts');
-assert.equal(duration('房间全景', '客房窗景', {
-  currentMediaType: 'video'
-}), 0, 'mixed video transitions should not be changed by still-image rules');
+assert.equal(getShotTransitionDuration({
+  hasNextShot: true, currentShot: { role: '房间全景' }, nextShot: { role: '客房窗景' },
+  currentMediaType: 'video', nextMediaType: 'image'
+}), 0.12, 'mixed video/image transitions use a short source-bounded dissolve');
+assert.equal(getShotTransitionDuration({
+  hasNextShot: true, currentShot: { role: '招牌菜品' }, nextShot: { role: '店内环境' },
+  currentMediaType: 'video', nextMediaType: 'video'
+}), 0, 'unrelated video scenes retain a crisp cut');
 assert.equal(duration('房间全景', '客房窗景', {
   currentShot: { role: '房间全景', transition_out: 'crossfade' }
 }), 0.28, 'an explicit director dissolve must retain priority');

@@ -77,10 +77,45 @@ try {
 assert.equal(await analyzeMerchantMedia(files, { config: {} }), null);
 await assert.rejects(() => analyzeMerchantMedia([], {
   config: { mediaAnalysisEndpoint: 'https://vision.example.com' }
-}), /最多处理12个文件/);
+}), /最多分析30个素材/);
 await assert.rejects(() => analyzeMerchantMedia(files, {
   config: { mediaAnalysisEndpoint: 'https://vision.example.com' },
   fetchImpl: async () => ({ ok: true, json: async () => ({ success: true, assets: [{ asset_index: 0 }] }) })
 }), /不完整/);
+
+
+const thirtyFiles = Array.from({ length: 30 }, (_, index) =>
+  new File([new Uint8Array(1024)], 'merchant-' + index + '.jpg', { type: 'image/jpeg' })
+);
+const batchSizes = [];
+const thirtyAnalysis = await analyzeMerchantMedia(thirtyFiles, {
+  config: { mediaAnalysisEndpoint: 'https://vision.example.com' },
+  fetchImpl: async (url, options) => {
+    const batch = options.body.getAll('files');
+    batchSizes.push(batch.length);
+    return {
+      ok: true,
+      status: 200,
+      json: async () => ({
+        success: true,
+        assets: batch.map((file, index) => ({
+          asset_index: index,
+          media_type: 'image',
+          scene: '门店素材',
+          confidence: 0.9
+        }))
+      })
+    };
+  }
+});
+assert.deepEqual(batchSizes, [12, 12, 6], '30 photos must be analyzed in endpoint-safe batches');
+assert.equal(thirtyAnalysis.length, 30);
+assert.deepEqual(thirtyAnalysis.map(item => item.asset_index), Array.from({ length: 30 }, (_, index) => index));
+await assert.rejects(() => analyzeMerchantMedia(Array.from({ length: 31 }, (_, index) =>
+  new File([new Uint8Array(1024)], 'merchant-' + index + '.jpg', { type: 'image/jpeg' })
+), {
+  config: { mediaAnalysisEndpoint: 'https://vision.example.com' },
+  fetchImpl: async () => { throw new Error('31 files must be rejected before network access'); }
+}), /最多分析30个素材/);
 
 console.log('Merchant media analysis tests passed');

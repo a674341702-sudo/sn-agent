@@ -1,5 +1,5 @@
 import assert from 'node:assert/strict';
-import { selectImageToVideoHeroShot, buildImageToVideoPrompt, resolveAssignedMerchantFile, isStillImageFile } from '../src/image-to-video-director.js';
+import { selectImageToVideoHeroShot, selectImageToVideoShots, buildImageToVideoPrompt, resolveAssignedMerchantFile, isStillImageFile } from '../src/image-to-video-director.js';
 
 const files = [
   new File(['a'], 'storefront.jpg', { type: 'image/jpeg' }),
@@ -38,3 +38,29 @@ assert.equal(resolveAssignedMerchantFile({ files, assignment: { fileIndex: -1 } 
 assert.equal(isStillImageFile(new File(['x'], 'photo.jpg', { type: '' })), true);
 assert.equal(isStillImageFile(generated), false);
 console.log('Generated-media timeline assignment tests passed.');
+
+const multiFiles = [
+  new File(['1'], 'hook.jpg', { type: 'image/jpeg' }),
+  new File(['2'], 'reveal.jpg', { type: 'image/jpeg' }),
+  new File(['3'], 'detail.jpg', { type: 'image/jpeg' }),
+  new File(['4'], 'proof.jpg', { type: 'image/jpeg' }),
+  new File(['5'], 'setup.jpg', { type: 'image/jpeg' })
+];
+const multiShots = [
+  { role: '门店门头开场', story_beat: 'hook' },
+  { role: '店内环境展示', story_beat: 'reveal' },
+  { role: '招牌菜品特写', story_beat: 'detail' },
+  { role: '食材品质展示', story_beat: 'proof' },
+  { role: '顾客体验氛围', story_beat: 'setup' }
+];
+const selectedShots = selectImageToVideoShots({
+  files: multiFiles,
+  orderedAssignments: multiFiles.map((file, index) => ({ fileIndex: index, shotIndex: index })),
+  shotPlan: multiShots,
+  maxShots: 3
+});
+assert.equal(selectedShots.length, 3, 'Director should select multiple real-motion shots');
+assert.deepEqual(selectedShots.map(item => item.fileIndex), [0, 1, 2], 'Prefer hook, reveal and detail story beats');
+assert.equal(new Set(selectedShots.map(item => item.fileIndex)).size, 3, 'Never generate the same source twice');
+assert.equal(selectImageToVideoShots({ files: multiFiles, orderedAssignments: multiFiles.map((file, index) => ({ fileIndex: index, shotIndex: index })), shotPlan: multiShots, maxShots: 30 }).length, 5, 'Never select more stills than available');
+console.log('Multi-shot image-to-video director tests passed.');

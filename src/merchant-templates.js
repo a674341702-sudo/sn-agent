@@ -140,7 +140,7 @@ function varyRepeatedFallbackMotion(motion, role, shotSize, beatIndex, previousM
 export function getMerchantShotPlan(industry, count = 6) {
   const base = MERCHANT_SHOT_TEMPLATES[industry] || MERCHANT_SHOT_TEMPLATES['其他门店'];
   const source = [...base, ...(MERCHANT_SHOT_EXTENSIONS[industry] || MERCHANT_SHOT_EXTENSIONS['其他门店'])];
-  const requestedCount = Math.max(1, Math.min(10, Math.floor(Number(count) || 1)));
+  const requestedCount = Math.max(1, Math.min(30, Math.floor(Number(count) || 1)));
   // Preserve the proven six-photo story. Only use the extended beats when
   // the merchant has supplied seven to ten photos.
   const storyBeats = requestedCount > 6 ? FALLBACK_STORY_BEATS : ['hook', 'reveal', 'setup', 'detail', 'proof', 'cta'];

@@ -23,7 +23,7 @@ assert.equal(getShotTransitionDuration({
   currentMediaType: 'video', nextMediaType: 'image'
 }), 0.12, 'mixed video/image transitions use a short source-bounded dissolve');
 assert.equal(getShotTransitionDuration({
-  hasNextShot: true, currentShot: { role: '招牌菜品' }, nextShot: { role: '店内环境' },
+  hasNextShot: true, currentShot: { role: '菜品特写' }, nextShot: { role: '商品微距' },
   currentMediaType: 'video', nextMediaType: 'video'
 }), 0, 'unrelated video scenes retain a crisp cut');
 assert.equal(duration('房间全景', '客房窗景', {

@@ -666,6 +666,9 @@ function bindHomeDashboard() {
       let cursor = composition.clips.reduce((end, clip) =>
         Math.max(end, Number(clip.startTime || 0) + Number(clip.duration || 0)), 0);
       const sequenceStart = cursor;
+      // Never overlap a new ad with clips already present in an existing edit.
+      // Source-bounded dissolves are enabled only for a fresh director timeline.
+      const allowDirectorDissolves = composition.clips.length === 0;
       let imported = 0;
       let lastVisualClip = null;
       let lastCaptionClip = null;
@@ -679,7 +682,7 @@ function bindHomeDashboard() {
         const previousShot = lastShotIndex >= 0 ? (shotPlan[lastShotIndex] || {}) : {};
         const previousFile = lastShotIndex >= 0 ? selectedFiles[lastShotIndex] : null;
         const mediaTypeOf = item => String(item?.type || '').startsWith('video/') ? 'video' : 'image';
-        const incomingTransition = lastVisualClip ? getShotTransitionDuration({
+        const incomingTransition = allowDirectorDissolves && lastVisualClip ? getShotTransitionDuration({
           hasNextShot: true,
           currentShot: previousShot,
           nextShot: shot,

@@ -133,7 +133,7 @@ assert.equal(getShotTransitionDuration({
   nextShot: { role: '店内环境' },
   currentMediaType: 'video',
   nextMediaType: 'image'
-}), 0, 'video-to-image cuts should not add a dissolve by default');
+}), 0.12, 'video-to-image establishing transitions use a source-bounded dissolve');
 console.log('Merchant spatial shot continuity tests passed.');
 
 const directedWide = getPhotoMotionKeyframes(0, 1000, 1600, 0, 4, '空间展示', 'cinematic_push_in', null, 'wide');

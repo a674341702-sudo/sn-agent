@@ -523,6 +523,8 @@ function bindHomeDashboard() {
       if (exportQualityEl) exportQualityEl.value = 'medium';
 
       const brief = promptInput?.value || '';
+      const targetSeconds = [30, 45, 60].includes(Number(document.querySelector('#sn-director-duration')?.value))
+        ? Number(document.querySelector('#sn-director-duration').value) : 30;
       const industry = inferMerchantIndustry(brief);
       let shotPlan = getMerchantShotPlan(industry, Math.min(10, selectedAssets.length));
       let selectedFiles = selectedAssets.slice(0, 10);
@@ -547,7 +549,7 @@ function bindHomeDashboard() {
             files: directorImages,
             brief,
             industry,
-            duration: 30,
+            duration: targetSeconds,
             ratio,
             referenceNotes: document.querySelector('#xzw-reference-notes')?.value || '',
             visualAnalysis
@@ -562,7 +564,7 @@ function bindHomeDashboard() {
         fallbackShotPlan: shotPlan,
         assetCount: selectedFiles.length,
         visualAnalysis,
-        targetSeconds: 30
+        targetSeconds
       });
       if (directorApplied.qualityReport?.warnings?.length) {
         console.info('[SN导演质检]', directorApplied.qualityReport);

@@ -30,6 +30,7 @@ import { assertProjectMediaComplete } from './project-media-integrity.js';
 import { buildProjectMediaRestorePlan } from './project-media-restore-plan.js';
 import { HOME_ACTION_TARGETS } from './home-action-targets.js';
 import { getPhotoMotionKeyframes } from './photo-motion.js';
+import { getShotTransitionDuration } from './shot-continuity.js';
 import { getMerchantShotPlan, inferMerchantIndustry } from './merchant-templates.js';
 import { requestMerchantDirectorPlan, applyMerchantDirectorPlan } from './merchant-director-bridge.js';
 import { createDefaultMusicFile } from './default-music.js';
@@ -674,22 +675,37 @@ function bindHomeDashboard() {
       for (let index = 0; index < selectedFiles.length; index += 1) {
         const file = selectedFiles[index];
         button.textContent = '正在制作镜头 ' + (index + 1) + '/' + selectedFiles.length + '…';
+        const shot = shotPlan[index] || shotPlan[shotPlan.length - 1] || {};
+        const previousShot = index > 0 ? (shotPlan[index - 1] || {}) : {};
+        const previousFile = index > 0 ? selectedFiles[index - 1] : null;
+        const mediaTypeOf = item => String(item?.type || '').startsWith('video/') ? 'video' : 'image';
+        const incomingTransition = index > 0 ? getShotTransitionDuration({
+          hasNextShot: true,
+          currentShot: previousShot,
+          nextShot: shot,
+          currentMediaType: mediaTypeOf(previousFile),
+          nextMediaType: mediaTypeOf(file),
+          currentIsHotelSpatial: /酒店|客房|房间|大厅/.test(String(previousShot.role || '')),
+          nextIsHotelSpatial: /酒店|客房|房间|大厅/.test(String(shot.role || ''))
+        }) : 0;
+        const clipStartTime = Math.max(sequenceStart, cursor - incomingTransition);
+        const visualTrackIndex = index % 2;
         let clip = null;
         try {
-          clip = await mediaManager.importFile(file, { startTime: cursor });
+          // Alternate between the two visual tracks. This creates a real
+          // overlap window for opacity dissolves without extending video
+          // source duration or creating black/frozen tails.
+          clip = await mediaManager.importFile(file, {
+            startTime: clipStartTime,
+            trackIndex: visualTrackIndex
+          });
         } catch (importError) {
           console.warn('[SN导演] 单个素材导入失败，继续处理其他素材：', file?.name, importError);
           continue;
         }
         if (!clip) continue;
-        // MediaManager/Composition may nudge a requested start time to avoid
-        // overlaps on a track. The director has already chosen a safe append
-        // point and owns the story order, so pin every imported visual exactly
-        // to the running cursor. This prevents tiny or full black gaps between
-        // otherwise consecutive merchant shots.
-        clip.startTime = cursor;
+        clip.startTime = clipStartTime;
         imported += 1;
-        const shot = shotPlan[index] || shotPlan[shotPlan.length - 1] || {};
         lastVisualClip = clip;
         lastShotIndex = index;
         if (shot.narration || shot.caption) narrationLines.push(String(shot.narration || shot.caption).trim());
@@ -702,6 +718,24 @@ function bindHomeDashboard() {
             ? Math.min(12, Math.max(1.5, requestedDuration)) : 3.5);
         clip.duration = shotDuration;
         clip.trimEnd = Math.max(Number(clip.trimStart) || 0, (Number(clip.trimStart) || 0) + shotDuration);
+        const outgoingTransition = index < selectedFiles.length - 1 ? getShotTransitionDuration({
+          hasNextShot: true,
+          currentShot: shot,
+          nextShot: shotPlan[index + 1] || {},
+          currentMediaType: mediaTypeOf(file),
+          nextMediaType: mediaTypeOf(selectedFiles[index + 1]),
+          currentIsHotelSpatial: /酒店|客房|房间|大厅/.test(String(shot.role || '')),
+          nextIsHotelSpatial: /酒店|客房|房间|大厅/.test(String(shotPlan[index + 1]?.role || ''))
+        }) : 0;
+        const fadeIn = Math.min(incomingTransition, shotDuration * 0.4);
+        const fadeOut = Math.min(outgoingTransition, shotDuration * 0.4);
+        const opacityFrames = [
+          { time: clip.startTime, value: fadeIn > 0 ? 0 : 1, easing: 'easeInOut' },
+          ...(fadeIn > 0 ? [{ time: clip.startTime + fadeIn, value: 1, easing: 'easeInOut' }] : []),
+          ...(fadeOut > 0 ? [{ time: clip.startTime + shotDuration - fadeOut, value: 1, easing: 'easeInOut' }] : []),
+          ...(fadeOut > 0 ? [{ time: clip.startTime + shotDuration, value: 0, easing: 'easeInOut' }] : [])
+        ];
+        clip.keyframes = { ...(clip.keyframes || {}), opacity: opacityFrames };
         if (clip.type === 'image') {
           // Director photos are full-frame hero shots, not small overlay stickers.
           clip.x = 0;
@@ -709,16 +743,20 @@ function bindHomeDashboard() {
           clip.width = composition.width;
           clip.height = composition.height;
           clip.fit = 'cover';
-          clip.keyframes = getPhotoMotionKeyframes(
-            index, composition.width, composition.height, clip.startTime, shotDuration,
-            shot.role || '', shot.motion || '', shot.focus || null, shot.shot_size || 'medium'
-          );
+          clip.keyframes = {
+            ...getPhotoMotionKeyframes(
+              index, composition.width, composition.height, clip.startTime, shotDuration,
+              shot.role || '', shot.motion || '', shot.focus || null, shot.shot_size || 'medium'
+            ),
+            opacity: opacityFrames
+          };
         } else if (clip.type === 'video') {
           const scale = Math.min(composition.width / Math.max(1, clip.width), composition.height / Math.max(1, clip.height));
           clip.width = Math.round(clip.width * scale);
           clip.height = Math.round(clip.height * scale);
           clip.x = Math.round((composition.width - clip.width) / 2);
           clip.y = Math.round((composition.height - clip.height) / 2);
+          clip.fit = 'cover';
         }
         if (textTrack && shot.caption) {
           lastCaptionClip = composition.addClip({

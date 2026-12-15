@@ -35,7 +35,7 @@ import { requestMerchantDirectorPlan, applyMerchantDirectorPlan } from './mercha
 import { createDefaultMusicFile } from './default-music.js';
 import { getImageToVideoCapabilities, generateImageToVideoClip } from './image-to-video-client.js';
 import { uploadImageToCloudBase } from './cloudbase-storage-client.js';
-import { selectImageToVideoHeroShot, buildImageToVideoPrompt, isStillImageFile } from './image-to-video-director.js';
+import { selectImageToVideoShots, buildImageToVideoPrompt, isStillImageFile } from './image-to-video-director.js';
 import { isRemoteTtsConfigured, checkRemoteTtsHealth, getRemoteTtsVoiceCatalog, synthesizeMerchantVoice } from './tts/remote-tts-client.js';
 import { analyzeMerchantMedia } from './vision/merchant-media-client.js';
 import { generateMerchantMusic } from './music/remote-music-client.js';
@@ -597,51 +597,68 @@ function bindHomeDashboard() {
           }
         }
       }
-      const imageMotionOptIn = document.getElementById('sn-image-motion-optin')?.checked === true;
-      if (imageMotionOptIn) {
-        try {
-          button.textContent = '正在检查 AI 动态镜头服务…';
-          const capabilities = await getImageToVideoCapabilities();
-          if (!capabilities.available) {
-            const readinessReason = capabilities.reason ? '原因：' + capabilities.reason + '。' : '';
-            showToast('当前 AI 服务尚未开放 Wan 2.2 图片转视频。' + readinessReason + '本次先用本地电影运镜完成，不会产生付费调用。', 'info', 8500);
-          } else {
-            const orderedAssignments = selectedFiles.map((file, index) => ({ fileIndex: index, shotIndex: index }));
-            const hero = selectImageToVideoHeroShot({ files: selectedFiles, orderedAssignments, shotPlan });
-            if (hero) {
-              button.textContent = capabilities.vramGb
-                ? 'GPU 已就绪（' + capabilities.vramGb + 'GB），正在生成 AI 动态主镜头…'
-                : 'GPU 已就绪，正在生成 AI 动态主镜头…';
-              const controller = new AbortController();
-              // The client allows up to 15 minutes for queued GPU jobs. Keep
-              // the outer safety timer slightly longer so it does not cancel
-              // a valid generation while the client is still polling.
-              const timeout = setTimeout(() => controller.abort(), 16 * 60 * 1000);
-              let aiHeroVideoFile;
-              try {
-                aiHeroVideoFile = await generateImageToVideoClip({
-                  image: hero.file,
-                  prompt: buildImageToVideoPrompt({ shot: hero.shot, industry }),
-                  orientation: ratio === '16:9' ? 'landscape' : 'portrait',
-                  enabled: true,
-                  capabilities,
-                  signal: controller.signal
-                });
-              } finally {
-                clearTimeout(timeout);
+      // SN automatically generates up to three real AI motion clips for
+      // the director's highest-value, story-distinct still-image shots.
+      // Generation is serial to avoid exhausting Tencent video-generation capacity.
+      try {
+        button.textContent = '正在检查 AI 动态镜头服务…';
+        const capabilities = await getImageToVideoCapabilities();
+        if (!capabilities.available) {
+          const readinessReason = capabilities.reason ? '原因：' + capabilities.reason + '。' : '';
+          showToast('真实 AI 动态镜头服务暂不可用。' + readinessReason + '本次保留原照片并使用本地运镜，不会把静态运镜标记成 AI 视频。', 'warning', 9000);
+        } else {
+          const orderedAssignments = selectedFiles.map((file, index) => ({ fileIndex: index, shotIndex: index }));
+          const dynamicShots = selectImageToVideoShots({
+            files: selectedFiles,
+            orderedAssignments,
+            shotPlan,
+            maxShots: Math.min(3, selectedFiles.length)
+          });
+          let generatedCount = 0;
+          let failedCount = 0;
+          for (let index = 0; index < dynamicShots.length; index += 1) {
+            const candidate = dynamicShots[index];
+            button.textContent = '正在生成真实动态镜头 ' + (index + 1) + '/' + dynamicShots.length + '…';
+            const controller = new AbortController();
+            // Tencent jobs may queue under load. Each selected shot gets its
+            // own bounded wait; a failed shot never blocks the remaining edit.
+            const timeout = setTimeout(() => controller.abort(), 16 * 60 * 1000);
+            try {
+              const aiVideoFile = await generateImageToVideoClip({
+                image: candidate.file,
+                prompt: buildImageToVideoPrompt({ shot: candidate.shot, industry }),
+                orientation: ratio === '16:9' ? 'landscape' : 'portrait',
+                enabled: true,
+                capabilities,
+                signal: controller.signal
+              });
+              if (aiVideoFile && String(aiVideoFile.type).startsWith('video/')) {
+                // The generated MP4 replaces the exact source still before
+                // MediaManager imports the timeline, so it is rendered/exported.
+                selectedFiles[candidate.fileIndex] = aiVideoFile;
+                generatedCount += 1;
+              } else {
+                failedCount += 1;
               }
-              if (aiHeroVideoFile) {
-                selectedFiles[hero.fileIndex] = aiHeroVideoFile;
-                showToast('AI 动态主镜头已生成，将与其他素材一起编排。', 'success', 6000);
-              }
-            } else {
-              showToast('这批素材没有可用于 AI 动态生成的静态照片，继续使用本地运镜。', 'info', 6000);
+            } catch (shotError) {
+              failedCount += 1;
+              console.warn('[SN导演] 第 ' + (candidate.shotIndex + 1) + ' 个 AI 动态镜头失败，保留原照片：', shotError);
+            } finally {
+              clearTimeout(timeout);
             }
           }
-        } catch (imageMotionError) {
-          console.warn('[SN导演] AI动态主镜头暂不可用，继续本地运镜：', imageMotionError);
-          showToast('AI 动态主镜头暂不可用：' + (imageMotionError?.message || '服务暂时不可用') + '。已自动保留本地运镜方案。', 'warning', 8000);
+          if (generatedCount > 0) {
+            showToast('已生成 ' + generatedCount + ' 个真实 AI 动态镜头，并已替换对应照片进入时间线。' +
+              (failedCount ? '另有 ' + failedCount + ' 个镜头未生成，已保留原照片。' : ''), 'success', 8500);
+          } else if (dynamicShots.length) {
+            showToast('本次真实 AI 动态镜头未生成成功，已保留全部原照片；不会把本地运镜冒充成 AI 视频。', 'warning', 8500);
+          } else {
+            showToast('没有找到适合生成动态视频的静态照片，继续使用原始素材。', 'info', 6500);
+          }
         }
+      } catch (imageMotionError) {
+        console.warn('[SN导演] AI动态镜头服务检查失败，保留原照片：', imageMotionError);
+        showToast('AI 动态镜头服务暂不可用：' + (imageMotionError?.message || '服务暂时不可用') + '。已保留原照片继续制作。', 'warning', 8500);
       }
       // An empty composition reports a nominal five-second duration. Use the
       // actual last clip end instead, so the first shot starts at zero.

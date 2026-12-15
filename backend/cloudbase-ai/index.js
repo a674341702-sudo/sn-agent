@@ -436,8 +436,8 @@ exports.main = async (event = {}) => {
   const requirements = String(body.requirements || "").slice(0, 1500);
   const creativeDirection = String(body.creativeDirection || "").slice(0, 6000);
   const duration = [30, 45, 60].includes(Number(body.duration)) ? Number(body.duration) : 30;
-  const media = Array.isArray(body.media) ? body.media.slice(0, 10) : [];
-  if (media.length < 5 || media.length > 10) return json(400, { error: "media_count_invalid", message: "请上传 5–10 张商家照片或素材" }, origin);
+  const media = Array.isArray(body.media) ? body.media.slice(0, 30) : [];
+  if (media.length < 1 || media.length > 30) return json(400, { error: "media_count_invalid", message: "请上传 1–30 张商家照片或素材" }, origin);
   let totalMediaSize = 0;
   for (let i = 0; i < media.length; i++) {
     const dataUrl = String((media[i] || {}).dataUrl || "");
@@ -483,7 +483,7 @@ exports.main = async (event = {}) => {
         model,
         messages: [{ role: "user", content }],
         temperature: 0.6,
-        max_tokens: 2600,
+        max_tokens: 7000,
         enable_thinking: false
       }),
       signal: controller.signal

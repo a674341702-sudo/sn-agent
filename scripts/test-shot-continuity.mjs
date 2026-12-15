@@ -44,9 +44,9 @@ const stillHotel = {
   nextIsHotelSpatial: true
 };
 assert.equal(getShotTransitionDuration(stillHotel), 0.22, '相邻客房照片保留空间柔和转场');
-assert.equal(getShotTransitionDuration({ ...stillHotel, currentMediaType: 'video' }), 0, '视频源不能因转场被延长');
-assert.equal(getShotTransitionDuration({ ...stillHotel, nextMediaType: 'video' }), 0, '照片切入视频不延长素材源');
-assert.equal(getShotTransitionDuration({ ...stillHotel, currentShot: { ...hotelShot, transition_out: 'crossfade' }, currentMediaType: 'video' }), 0, '显式交叉淡化也不能越过视频源边界');
+assert.equal(getShotTransitionDuration({ ...stillHotel, currentMediaType: 'video' }), 0.12, '视频源叠化必须限制在素材时长内');
+assert.equal(getShotTransitionDuration({ ...stillHotel, nextMediaType: 'video' }), 0.12, '照片切入视频使用受限叠化');
+assert.equal(getShotTransitionDuration({ ...stillHotel, currentShot: { ...hotelShot, transition_out: 'crossfade' }, currentMediaType: 'video' }), 0.12, '视频显式交叉淡化受源时长约束');
 assert.equal(getShotTransitionDuration({ ...stillHotel, currentShot: { ...hotelShot, transition_out: 'crossfade' } }), 0.28, '照片显式交叉淡化保留');
 
 console.log('Spatial shot transition continuity and source-boundary tests passed.');

@@ -19,7 +19,8 @@ export function isStillImageFile(file) {
  * Pick exactly one high-value still image for a first Wan hero shot.
  * Prefer the director's hook/reveal/detail beats; never replace an uploaded video.
  */
-export function selectImageToVideoHeroShot({ files = [], orderedAssignments = [], shotPlan = [] } = {}) {
+export function selectImageToVideoShots({ files = [], orderedAssignments = [], shotPlan = [], maxShots = 3 } = {}) {
+  const limit = Math.max(1, Math.min(5, Math.floor(Number(maxShots) || 3)));
   const candidates = orderedAssignments.map(assignment => {
     const fileIndex = Number(assignment?.fileIndex);
     const shotIndex = Number(assignment?.shotIndex);
@@ -30,9 +31,33 @@ export function selectImageToVideoHeroShot({ files = [], orderedAssignments = []
     const role = String(shot.role || '');
     const score = (BEAT_PRIORITY[beat] || 0) +
       (/门头|招牌|外观|客房|菜品|产品|主打/.test(role) ? 10 : 0);
-    return { file, fileIndex, shotIndex, shot, score };
+    return { file, fileIndex, shotIndex, shot, score, beat };
   }).filter(Boolean).sort((a, b) => b.score - a.score || a.shotIndex - b.shotIndex);
-  return candidates[0] || null;
+
+  // Prefer different story beats so the generated clips cover different parts
+  // of the ad instead of spending every generation on nearly identical shots.
+  const selected = [];
+  const usedFiles = new Set();
+  const usedBeats = new Set();
+  for (const candidate of candidates) {
+    if (selected.length >= limit) break;
+    if (usedBeats.has(candidate.beat)) continue;
+    selected.push(candidate);
+    usedFiles.add(candidate.fileIndex);
+    usedBeats.add(candidate.beat);
+  }
+  for (const candidate of candidates) {
+    if (selected.length >= limit) break;
+    if (usedFiles.has(candidate.fileIndex)) continue;
+    selected.push(candidate);
+    usedFiles.add(candidate.fileIndex);
+  }
+  return selected.sort((a, b) => a.shotIndex - b.shotIndex);
+}
+
+/** Backwards-compatible single hero selector. */
+export function selectImageToVideoHeroShot(options = {}) {
+  return selectImageToVideoShots({ ...options, maxShots: 1 })[0] || null;
 }
 
 export function resolveAssignedMerchantFile({ files = [], generatedFiles = new Map(), assignment = {} } = {}) {

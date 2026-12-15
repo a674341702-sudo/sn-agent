@@ -1,7 +1,7 @@
 /**
- * Choose a restrained dissolve only when adjacent images describe the same
- * spatial context. Detail/product shots keep crisp cuts; explicit director
- * crossfades and the existing hotel-space dissolve retain priority.
+ * Choose source-bounded dissolves for adjacent director shots.
+ * Clips overlap on alternating visual tracks, so fades never extend beyond
+ * the decoded source duration of a generated video.
  */
 function getSpatialContext(role) {
   const text = String(role || '');
@@ -24,13 +24,10 @@ export function getShotTransitionDuration({
   nextIsHotelSpatial = false
 } = {}) {
   if (!hasNextShot) return 0;
-  // Transitions extend the outgoing clip under the incoming clip. That is safe
-  // for still images, but can overrun a video's real source duration and expose
-  // an empty/frozen tail. Keep mixed/video cuts hard until a source-bounded
-  // video transition is implemented by the renderer.
-  if (currentMediaType !== 'image' || nextMediaType !== 'image') return 0;
-  if (currentShot?.transition_out === 'crossfade') return 0.28;
-  if (currentIsHotelSpatial && nextIsHotelSpatial) return 0.22;
+  const hasVideoSource = currentMediaType === 'video' || nextMediaType === 'video';
+  const maxTransition = hasVideoSource ? 0.12 : 0.28;
+  if (currentShot?.transition_out === 'crossfade') return maxTransition;
+  if (currentIsHotelSpatial && nextIsHotelSpatial) return Math.min(0.22, maxTransition);
   const currentContext = getSpatialContext(currentShot?.role);
   const nextContext = getSpatialContext(nextShot?.role);
   const sameSpace = currentContext && currentContext === nextContext;
@@ -47,8 +44,9 @@ export function getShotTransitionDuration({
   const viewToSurroundings = connectedEstablishingSpaces.size === 2
     && connectedEstablishingSpaces.has('view')
     && connectedEstablishingSpaces.has('surroundings');
-  return sameSpace ? 0.18 :
+  const duration = sameSpace ? 0.18 :
     (venueToInterior ? 0.18 :
       (venueToSurroundings ? 0.14 :
         (interiorToView ? 0.14 : (viewToSurroundings ? 0.12 : 0))));
+  return hasVideoSource ? Math.min(duration, maxTransition) : duration;
 }

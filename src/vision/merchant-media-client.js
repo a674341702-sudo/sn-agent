@@ -1,6 +1,7 @@
 import { getDedicatedAiServiceUrl } from '../ai-service-client.js';
 
 const MAX_FILES = 12;
+const MAX_TOTAL_FILES = 30;
 const MAX_FILE_BYTES = 40 * 1024 * 1024;
 const MAX_TOTAL_BYTES = 120 * 1024 * 1024;
 
@@ -41,8 +42,19 @@ export async function analyzeMerchantMedia(files, {
   const endpoint = getDedicatedAiServiceUrl('mediaVision', config);
   if (!endpoint) return null;
   const media = Array.from(files || []);
-  if (!media.length || media.length > MAX_FILES) {
-    throw new Error('素材理解一次最多处理12个文件');
+  if (!media.length || media.length > MAX_TOTAL_FILES) {
+    throw new Error('SN 一次最多分析30个素材');
+  }
+  if (media.length > MAX_FILES) {
+    const combined = [];
+    for (let offset = 0; offset < media.length; offset += MAX_FILES) {
+      const batch = await analyzeMerchantMedia(media.slice(offset, offset + MAX_FILES), {
+        signal, fetchImpl, config, industry
+      });
+      if (!Array.isArray(batch)) return null;
+      combined.push(...batch.map(item => ({ ...item, asset_index: item.asset_index + offset })));
+    }
+    return combined;
   }
   let totalBytes = 0;
   for (const file of media) {

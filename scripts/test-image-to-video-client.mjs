@@ -116,7 +116,7 @@ assert.match(mainSource, /maxShots:\s*Math\.min\(3, selectedFiles\.length\)/);
 assert.match(mainSource, /selectedFiles\[candidate\.fileIndex\]\s*=\s*aiVideoFile/);
 assert.match(mainSource, /for \(let index = 0; index < dynamicShots\.length; index \+= 1\)/);
 assert.match(mainSource, /16 \* 60 \* 1000/, 'outer image-to-video timeout must not cancel the 15-minute GPU job polling window');
-assert.match(mainSource, /自动保留本地运镜方案/);
+assert.match(mainSource, /不会把本地运镜冒充成 AI 视频/);
 assert.doesNotMatch(htmlSource, /id="sn-image-motion-optin"/, 'Merchant should not need to enable AI motion manually');
 assert.match(htmlSource, /自动挑选最多3个关键镜头/);
 const heroShot = selectImageToVideoHeroShot({

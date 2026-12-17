@@ -12,6 +12,9 @@ assert.match(source, /modelConfigured: Boolean\(process\.env\.SN_DIRECTOR_API_KE
 assert.match(source, /synthesizeTencentTts/);
 assert.match(source, /getTencentVoiceCatalog/);
 assert.match(source, /upscaleImageWithTencentTiia/);
+assert.match(source, /configured_unverified/);
+assert.match(source, /实时资源容量与任务权限须以实际任务结果为准/);
+assert.match(source, /RequestId: /);
 assert.match(source, /path\.endsWith\('\/v1\/tts'\)/);
 console.log('CloudBase director shared provider configuration tests passed.');
 

@@ -192,7 +192,10 @@ async function callTencentCloudApi({ service, host, version, action, payload, re
   const data = await response.json().catch(() => ({}));
   if (!response.ok || data?.Response?.Error) {
     const error = data?.Response?.Error || {};
-    throw new Error('腾讯云 ' + service + ' API ' + action + ' 失败：' + String(error.Message || error.Code || response.status).slice(0, 200));
+    const requestId = String(data?.Response?.RequestId || '').trim();
+    const detail = String(error.Message || error.Code || response.status).slice(0, 180);
+    throw new Error('腾讯云 ' + service + ' API ' + action + ' 失败：' + detail +
+      (requestId ? '（RequestId: ' + requestId + '）' : ''));
   }
   return data.Response || {};
 }

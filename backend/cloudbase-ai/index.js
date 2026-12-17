@@ -327,14 +327,19 @@ exports.main = async (event = {}) => {
       success: true,
       image_to_video: ready.imageToVideo,
       image_to_video_engine: ready.imageToVideo ? '腾讯云混元生视频 API' : null,
-      image_to_video_reason: ready.imageToVideo ? '' : '腾讯云混元生视频 API 凭证尚未注入云函数',
+      image_to_video_reason: ready.imageToVideo
+        ? 'API 凭证已配置，但不代表腾讯云实时资源可用；以实际任务提交与查询结果为准'
+        : '腾讯云混元生视频 API 凭证尚未注入云函数',
       provider_slots: {
         image_to_video: {
           configured: ready.imageToVideo,
           enabled: ready.imageToVideo,
-          status: ready.imageToVideo ? 'ready' : 'not_configured',
+          status: ready.imageToVideo ? 'configured_unverified' : 'not_configured',
           provider: '腾讯云混元生视频',
-          model: 'SubmitImageToVideoGeneralJob'
+          model: 'SubmitImageToVideoGeneralJob',
+          reason: ready.imageToVideo
+            ? 'API 凭证已配置；腾讯云实时资源容量与任务权限须以实际任务结果为准'
+            : '腾讯云混元生视频 API 凭证尚未注入云函数'
         }
       }
     }, origin);

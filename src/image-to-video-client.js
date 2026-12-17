@@ -125,7 +125,10 @@ export async function generateImageToVideoClip({
     });
     const status = await statusResponse.json().catch(() => null);
     if (!statusResponse.ok) throw new Error(status?.message || ('查询腾讯混元视频任务失败（HTTP ' + statusResponse.status + '）'));
-    if (status?.status === 'failed') throw new Error(status.error || '腾讯混元视频生成失败');
+    if (status?.status === 'failed') {
+      const detail = typeof status.error === 'string' ? status.error : status.error?.message || status.message;
+      throw new Error(detail || '腾讯混元视频生成失败');
+    }
     if (status?.status === 'completed' || status?.status === 'succeeded' || status?.status === 'DONE') {
       completed = true;
       break;

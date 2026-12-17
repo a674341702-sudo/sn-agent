@@ -93,6 +93,15 @@ assert.equal(asyncCalls[2].url, 'https://sn.example.com/v1/video/jobs/job-456/re
 assert.equal(asyncVideo.type, 'video/mp4');
 
 await assert.rejects(() => generateImageToVideoClip({
+  image: source, prompt: '镜头缓慢推进，保持门店主体稳定', config,
+  capabilities: capability, enabled: true, getAccessToken, pollIntervalMs: 1000, maxWaitMs: 5000,
+  fetchImpl: async (url, options) => {
+    if (options.method === 'POST') return { ok: true, status: 202, json: async () => ({ task_id: 'job-err-1' }) };
+    return { ok: true, status: 200, json: async () => ({ status: 'failed', error: { message: '资源不足，请稍后重试' } }) };
+  }
+}), /资源不足，请稍后重试/);
+
+await assert.rejects(() => generateImageToVideoClip({
   image: source, prompt: '太短', config, capabilities: capability, enabled: true,
   fetchImpl: async () => { throw new Error('must not call'); }
 }), /至少需要8个字符/);

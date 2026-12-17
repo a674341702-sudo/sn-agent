@@ -273,13 +273,20 @@ async function describeHunyuanImageToVideo({ jobId, env = process.env, fetchImpl
     fetchImpl,
     payload: { JobId: id }
   });
+  const requestId = String(result.RequestId || '');
   if (result.Status === 'FAIL') {
-    return { status: 'failed', error: { message: String(result.ErrorMessage || result.ErrorCode || '腾讯混元生视频任务失败') } };
+    return { status: 'failed', error: {
+      code: String(result.ErrorCode || ''),
+      message: String(result.ErrorMessage || result.ErrorCode || '腾讯混元生视频任务失败')
+    }, request_id: requestId };
   }
   if (result.Status === 'DONE') {
-    return { status: 'succeeded', videos: result.ResultVideoUrl ? [{ url: result.ResultVideoUrl }] : [] };
+    return { status: 'succeeded', videos: result.ResultVideoUrl ? [{ url: result.ResultVideoUrl }] : [], request_id: requestId };
   }
-  return { status: result.Status === 'WAIT' ? 'queued' : 'running' };
+  if (result.Status === 'WAIT') return { status: 'queued', request_id: requestId };
+  if (result.Status === 'RUN') return { status: 'running', request_id: requestId };
+  throw new Error('腾讯混元返回未知任务状态：' + String(result.Status || 'empty') +
+    (requestId ? '（RequestId: ' + requestId + '）' : ''));
 }
 
 async function downloadHunyuanVideo({ url } = {}) {

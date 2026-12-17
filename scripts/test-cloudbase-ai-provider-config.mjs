@@ -2,6 +2,7 @@ import assert from 'node:assert/strict';
 import { readFileSync } from 'node:fs';
 
 const source = readFileSync(new URL('../backend/cloudbase-ai/index.js', import.meta.url), 'utf8');
+const mediaSource = readFileSync(new URL('../backend/cloudbase-ai/tencent-media.js', import.meta.url), 'utf8');
 const workflow = readFileSync(new URL('../.github/workflows/deploy-ai-cloudbase.yml', import.meta.url), 'utf8');
 assert.match(source, /SN_DIRECTOR_API_KEY \|\| process\.env\.SN_AI_API_KEY \|\| process\.env\.TOKENHUB_API_KEY/);
 assert.match(source, /SN_DIRECTOR_BASE_URL \|\| process\.env\.SN_AI_BASE_URL \|\| process\.env\.TOKENHUB_BASE_URL/);
@@ -14,7 +15,7 @@ assert.match(source, /getTencentVoiceCatalog/);
 assert.match(source, /upscaleImageWithTencentTiia/);
 assert.match(source, /configured_unverified/);
 assert.match(source, /实时资源容量与任务权限须以实际任务结果为准/);
-assert.match(source, /RequestId: /);
+assert.match(mediaSource, /RequestId: /);
 assert.match(source, /path\.endsWith\('\/v1\/tts'\)/);
 console.log('CloudBase director shared provider configuration tests passed.');
 

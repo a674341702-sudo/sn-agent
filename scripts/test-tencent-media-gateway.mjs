@@ -173,7 +173,7 @@ const previousGlobalFetch = global.fetch;
 let vclmDescribeCalls = 0;
 global.fetch = async (url, options = {}) => {
   if (String(url).includes('/auth/v1/user/me')) {
-    const bearer = String(options.headers?.Authorization || '').replace(/^Bearer\\s+/i, '');
+    const bearer = String(options.headers?.Authorization || '').split(' ').slice(1).join(' ');
     return new Response(JSON.stringify({ sub: bearer === 'user-a-session' ? 'user-a' : 'user-b' }), { status: 200 });
   }
   if (url === 'https://vclm.tencentcloudapi.com/') {

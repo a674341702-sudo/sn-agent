@@ -1,3 +1,4 @@
+const crypto = require('node:crypto');
 const { upscaleImageWithTencentTiia, submitHunyuanImageToVideo, describeHunyuanImageToVideo, downloadHunyuanVideo, getTencentVoiceCatalog, synthesizeTencentTts } = require('./tencent-media');
 
 const allowedOrigins = new Set(
@@ -248,6 +249,41 @@ function requestPath(event) {
   return raw || '/';
 }
 
+function videoJobTokenSecret(env = process.env) {
+  return String(env.SN_VIDEO_JOB_TOKEN_SECRET || env.SN_TENCENT_SECRET_KEY || '').trim();
+}
+function signVideoJobToken(jobId, uid, env = process.env) {
+  const secret = videoJobTokenSecret(env);
+  if (!secret) throw new Error('视频任务安全密钥尚未配置');
+  const payload = Buffer.from(JSON.stringify({
+    job_id: String(jobId),
+    uid: String(uid),
+    expires_at: Date.now() + 24 * 60 * 60 * 1000
+  })).toString('base64url');
+  const signature = crypto.createHmac('sha256', secret).update(payload).digest('base64url');
+  return payload + '.' + signature;
+}
+function verifyVideoJobToken(token, uid, env = process.env) {
+  const parts = String(token || '').split('.');
+  if (parts.length !== 2 || !parts[0] || !parts[1]) return null;
+  const secret = videoJobTokenSecret(env);
+  if (!secret) return null;
+  const expected = crypto.createHmac('sha256', secret).update(parts[0]).digest();
+  let actual;
+  try { actual = Buffer.from(parts[1], 'base64url'); } catch { return null; }
+  if (actual.length !== expected.length || !crypto.timingSafeEqual(actual, expected)) return null;
+  try {
+    const payload = JSON.parse(Buffer.from(parts[0], 'base64url').toString('utf8'));
+    const jobId = String(payload.job_id || '');
+    if (String(payload.uid || '') !== String(uid || '') ||
+        !Number.isFinite(payload.expires_at) || payload.expires_at <= Date.now() ||
+        !/^[A-Za-z0-9_.-]{6,128}$/.test(jobId)) return null;
+    return jobId;
+  } catch {
+    return null;
+  }
+}
+
 function headerValue(headers, name) {
   const target = name.toLowerCase();
   const key = Object.keys(headers || {}).find(item => item.toLowerCase() === target);
@@ -388,10 +424,16 @@ exports.main = async (event = {}) => {
       const result = await submitHunyuanImageToVideo({
         dataUrl: body.image_data_url || body.data_url,
         prompt: body.prompt,
-        env: process.env,
-        apiKey: process.env.SN_DIRECTOR_API_KEY || process.env.SN_AI_API_KEY || process.env.TOKENHUB_API_KEY
+        env: process.env
       });
-      return json(202, result, origin);
+      const jobToken = signVideoJobToken(result.task_id, identity.uid);
+      return json(202, {
+        success: true,
+        job_id: jobToken,
+        status: 'queued',
+        provider: result.provider,
+        request_id: result.request_id
+      }, origin);
     } catch (error) {
       return json(502, { error: 'image_to_video_submit_failed', message: String(error.message || error).slice(0, 220) }, origin);
     }
@@ -406,9 +448,11 @@ exports.main = async (event = {}) => {
   if (method === 'GET' && jobPosition >= 0 && validJobPath) {
     const identity = await authenticatedIdentity(event);
     if (!identity) return json(401, { error: 'unauthorized', message: 'CloudBase 登录态无效或已过期' }, origin);
+    const providerJobId = verifyVideoJobToken(jobId, identity.uid);
+    if (!providerJobId) return json(404, { error: 'video_job_not_found', message: '视频任务不存在、已过期或无权访问' }, origin);
     try {
       if (resultRequested) {
-        const status = await describeHunyuanImageToVideo({ jobId, env: process.env, apiKey: process.env.SN_DIRECTOR_API_KEY || process.env.SN_AI_API_KEY || process.env.TOKENHUB_API_KEY });
+        const status = await describeHunyuanImageToVideo({ jobId: providerJobId, env: process.env });
         if (status.status !== 'succeeded') {
           return json(status.status === 'failed' ? 502 : 409, {
             error: status.status === 'failed' ? 'video_generation_failed' : 'video_not_ready',
@@ -421,7 +465,7 @@ exports.main = async (event = {}) => {
         const result = await downloadHunyuanVideo({ url: videoUrl });
         return json(200, { success: true, video_url: result.video_url }, origin);
       }
-      const result = await describeHunyuanImageToVideo({ jobId, env: process.env });
+      const result = await describeHunyuanImageToVideo({ jobId: providerJobId, env: process.env });
       return json(200, result, origin);
     } catch (error) {
       return json(502, { error: 'image_to_video_query_failed', message: String(error.message || error).slice(0, 220) }, origin);

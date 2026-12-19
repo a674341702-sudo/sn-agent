@@ -166,4 +166,74 @@ const capabilities = await main({
 assert.equal(capabilities.statusCode, 200);
 assert.equal(JSON.parse(capabilities.body).success, true);
 
+
+process.env.CLOUDBASE_ENV_ID = 'sn-test-env';
+process.env.SN_VIDEO_JOB_TOKEN_SECRET = 'test-video-job-signing-secret';
+const previousGlobalFetch = global.fetch;
+let vclmDescribeCalls = 0;
+global.fetch = async (url, options = {}) => {
+  if (String(url).includes('/auth/v1/user/me')) {
+    const bearer = String(options.headers?.Authorization || '').replace(/^Bearer\\s+/i, '');
+    return new Response(JSON.stringify({ sub: bearer === 'user-a-session' ? 'user-a' : 'user-b' }), { status: 200 });
+  }
+  if (url === 'https://vclm.tencentcloudapi.com/') {
+    const action = options.headers?.['X-TC-Action'];
+    if (action === 'SubmitImageToVideoGeneralJob') {
+      return new Response(JSON.stringify({ Response: { JobId: videoTaskId, RequestId: 'route-submit-request' } }), { status: 200 });
+    }
+    if (action === 'DescribeImageToVideoGeneralJob') {
+      vclmDescribeCalls++;
+      return new Response(JSON.stringify({ Response: { Status: 'RUN', RequestId: 'route-status-request' } }), { status: 200 });
+    }
+  }
+  throw new Error('Unexpected fetch in video job ownership test: ' + url);
+};
+const routeEvent = (method, path, bearer, body, ip) => ({
+  httpMethod: method,
+  path,
+  headers: { authorization: 'Bearer ' + bearer, 'x-forwarded-for': ip, origin },
+  ...(body === undefined ? {} : { body: JSON.stringify(body) })
+});
+const submitResponse = await main(routeEvent(
+  'POST',
+  '/sn-agent-ai/v1/video/generate',
+  'user-a-session',
+  { image_data_url: image, prompt: '镜头缓慢推进，保持门头文字清晰' },
+  '198.51.100.181'
+));
+assert.equal(submitResponse.statusCode, 202, 'authenticated users should be able to submit a Hunyuan video job');
+const issuedJobToken = JSON.parse(submitResponse.body).job_id;
+assert.ok(issuedJobToken && issuedJobToken !== videoTaskId, 'the provider JobId must be wrapped in a signed user-bound token');
+assert.ok(!issuedJobToken.includes(videoTaskId), 'the raw Tencent JobId must not be exposed to clients');
+const crossUserResponse = await main(routeEvent(
+  'GET',
+  '/sn-agent-ai/v1/video/jobs/' + issuedJobToken,
+  'user-b-session',
+  undefined,
+  '198.51.100.182'
+));
+assert.equal(crossUserResponse.statusCode, 404, 'a different CloudBase user must not access another user video job');
+assert.equal(vclmDescribeCalls, 0, 'cross-user job access must be rejected before calling Tencent');
+const tamperedToken = issuedJobToken.slice(0, -1) + (issuedJobToken.endsWith('a') ? 'b' : 'a');
+const tamperedResponse = await main(routeEvent(
+  'GET',
+  '/sn-agent-ai/v1/video/jobs/' + tamperedToken,
+  'user-a-session',
+  undefined,
+  '198.51.100.183'
+));
+assert.equal(tamperedResponse.statusCode, 404, 'tampered job tokens must be rejected');
+assert.equal(vclmDescribeCalls, 0, 'tampered tokens must not trigger Tencent task queries');
+const ownerResponse = await main(routeEvent(
+  'GET',
+  '/sn-agent-ai/v1/video/jobs/' + issuedJobToken,
+  'user-a-session',
+  undefined,
+  '198.51.100.184'
+));
+assert.equal(ownerResponse.statusCode, 200, 'the job owner should be able to query their own task');
+assert.equal(JSON.parse(ownerResponse.body).status, 'running');
+assert.equal(vclmDescribeCalls, 1, 'only the authenticated owner may query Tencent');
+global.fetch = previousGlobalFetch;
+
 console.log('Tencent Cloud media gateway tests passed.');

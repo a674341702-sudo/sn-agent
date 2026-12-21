@@ -1,6 +1,7 @@
 const crypto = require('node:crypto');
 const { upscaleImageWithTencentTiia, submitHunyuanImageToVideo, describeHunyuanImageToVideo, downloadHunyuanVideo, getTencentVoiceCatalog, synthesizeTencentTts } = require('./tencent-media');
 const { submitAtlasImageToVideo, describeAtlasImageToVideo, getAtlasVideoResult } = require('./atlas-video');
+const { getVisionConfig, analyzeGeneratedClipQuality, analyzeReferenceVideoKeyframes } = require('./vision-analysis');
 
 const allowedOrigins = new Set(
   String(process.env.CORS_ORIGINS || process.env.CORS_ORIGIN || "https://a674341702-sudo.github.io")
@@ -329,6 +330,7 @@ function providerConfiguration() {
     atlasVideoEnabled,
     videoProvider,
     imageToVideo: atlasVideoEnabled || tencentVideoEnabled,
+    vision: Boolean(getVisionConfig(process.env)),
     tts: tencentImageConfigured
   };
 }
@@ -370,6 +372,7 @@ exports.main = async (event = {}) => {
       providers: {
         director_llm: { configured: ready.director, enabled: ready.director, provider: '腾讯云 TokenHub', model: process.env.SN_DIRECTOR_MODEL || process.env.SN_AI_MODEL || 'hy4-flash' },
         upscale: { configured: ready.upscaleConfigured, enabled: ready.upscale, provider: '腾讯云图像处理', model: 'EnhanceImage', reason: ready.upscale ? '' : '腾讯云 TIIA EnhanceImage 尚未在控制台启用' },
+        vision_analysis: { configured: ready.vision, enabled: ready.vision, provider: process.env.SN_VISION_PROVIDER || 'Tencent TokenHub Vision', model: process.env.SN_VISION_MODEL || null, reason: ready.vision ? '' : '尚未配置视觉模型 SN_VISION_MODEL' },
         image_to_video: {
           configured: ready.imageToVideo, enabled: ready.imageToVideo,
           provider: ready.videoProvider === 'atlas_cloud' ? 'Atlas Cloud' : '腾讯云混元生视频',
@@ -394,12 +397,21 @@ exports.main = async (event = {}) => {
       video_model_catalog: ready.videoProvider === 'atlas_cloud'
         ? String(process.env.SN_ATLAS_VIDEO_MODELS || process.env.SN_ATLAS_VIDEO_MODEL || '').split(',').map(value => value.trim()).filter(Boolean).slice(0, 20)
         : [],
+      video_vision: ready.vision,
+      video_vision_reason: ready.vision ? '视觉模型已配置，仍需真实素材验收' : '尚未配置 SN_VISION_MODEL 或视觉模型密钥',
       image_to_video_reason: ready.imageToVideo
         ? (ready.videoProvider === 'atlas_cloud'
           ? 'Atlas Cloud 模型已配置；生成能力仍需真实任务验证'
           : '腾讯云凭证已配置，但不代表混元实时资源可用；以实际任务提交与查询结果为准')
         : '尚未配置已启用的视频生成引擎',
       provider_slots: {
+        vision_analysis: {
+          configured: ready.vision, enabled: ready.vision,
+          status: ready.vision ? 'configured_unverified' : 'not_configured',
+          provider: process.env.SN_VISION_PROVIDER || 'Tencent TokenHub Vision',
+          model: process.env.SN_VISION_MODEL || null,
+          reason: ready.vision ? '视觉模型已配置；请通过真实素材验证结果' : '尚未配置视觉模型'
+        },
         image_to_video: {
           configured: ready.imageToVideo,
           enabled: ready.imageToVideo,
@@ -442,6 +454,46 @@ exports.main = async (event = {}) => {
       return json(200, { success: true, data_url: result.dataUrl, task_id: result.task_id }, origin);
     } catch (error) {
       return json(502, { error: 'image_upscale_failed', message: String(error.message || error).slice(0, 220) }, origin);
+    }
+  }
+
+  if (method === 'POST' && path.endsWith('/v1/video/vision')) {
+    const body = readBody(event);
+    if (!body) return json(400, { error: 'invalid_json' }, origin);
+    if (JSON.stringify(body).length > 12000000) return json(413, { error: 'vision_payload_too_large', message: '视觉分析素材总量超过12MB' }, origin);
+    const identity = await authenticatedIdentity(event);
+    if (!identity) return json(401, { error: 'unauthorized', message: 'CloudBase 登录态无效或已过期' }, origin);
+    const ip = headerValue(headers, 'x-forwarded-for') || headerValue(headers, 'x-real-ip') || 'unknown';
+    if (!allowRequest('ip:' + ip) || !allowRequest('user:' + identity.uid)) return json(429, { error: 'rate_limited' }, origin);
+    if (!providerConfiguration().vision) {
+      return json(503, { error: 'vision_not_configured', message: '尚未配置视觉模型；请在服务端设置 SN_VISION_MODEL 和视觉模型密钥' }, origin);
+    }
+    try {
+      const task = String(body.task || '');
+      const result = task === 'generated_clip_quality'
+        ? await analyzeGeneratedClipQuality({
+            sourceImageDataUrl: body.source_image_data_url,
+            keyframes: body.keyframes,
+            timestamps: body.timestamps_seconds,
+            durationSeconds: body.duration_seconds,
+            shotContext: body.shot_context,
+            env: process.env
+          })
+        : task === 'reference_video'
+          ? await analyzeReferenceVideoKeyframes({
+              keyframes: body.keyframes,
+              timestamps: body.timestamps_seconds,
+              durationSeconds: body.duration_seconds,
+              env: process.env
+            })
+          : null;
+      if (!result) return json(400, { error: 'unsupported_vision_task', message: '不支持的视频视觉分析任务' }, origin);
+      return json(200, result, origin);
+    } catch (error) {
+      return json(error.statusCode || 502, {
+        error: 'video_vision_failed',
+        message: String(error.message || error).slice(0, 220)
+      }, origin);
     }
   }
 

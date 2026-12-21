@@ -5,6 +5,7 @@ const frames = Array.from({ length: 2 }, () => new Blob([new Uint8Array(2048)], 
 let captured;
 const segments = await analyzeReferenceVideoKeyframes(frames, [1.2, 5.5], 12, {
   config: { videoAnalysisEndpoint: 'https://video.example.com' },
+  getAccessToken: async () => 'reference-session',
   fetchImpl: async (url, options) => {
     captured = { url, options };
     return {
@@ -24,6 +25,7 @@ assert.equal(captured.url, 'https://video.example.com/v1/video/vision');
 assert.equal(captured.options.credentials, 'omit');
 assert.equal(captured.options.cache, 'no-store');
 assert.equal(captured.options.headers['Content-Type'], 'application/json');
+assert.equal(captured.options.headers.Authorization, 'Bearer reference-session');
 const referenceBody = JSON.parse(captured.options.body);
 assert.equal(referenceBody.task, 'reference_video');
 assert.equal(referenceBody.keyframes.length, 2);

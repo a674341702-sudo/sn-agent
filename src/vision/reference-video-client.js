@@ -3,6 +3,18 @@ import { getAiServiceUrl, getAiServiceBaseUrl } from '../ai-service-client.js';
 const MAX_KEYFRAMES = 5;
 const MAX_FRAME_BYTES = 1024 * 1024;
 
+async function referenceBlobToDataUrl(blob) {
+  const bytes = new Uint8Array(await blob.arrayBuffer());
+  let binary = '';
+  const chunkSize = 0x8000;
+  for (let offset = 0; offset < bytes.length; offset += chunkSize) {
+    binary += String.fromCharCode(...bytes.subarray(offset, offset + chunkSize));
+  }
+  const encode = globalThis.btoa || globalThis.window?.btoa;
+  if (typeof encode !== 'function') throw new Error('当前环境不支持参考图片编码');
+  return 'data:' + (blob.type || 'image/jpeg') + ';base64,' + encode.call(globalThis, binary);
+}
+
 export async function analyzeReferenceVideoKeyframes(frames, timestamps, durationSeconds, {
   signal,
   fetchImpl = globalThis.fetch,
@@ -15,21 +27,26 @@ export async function analyzeReferenceVideoKeyframes(frames, timestamps, duratio
   if (!samples.length || samples.length > MAX_KEYFRAMES || samples.length !== times.length) {
     throw new Error('参考视频关键帧数量或时间信息不正确');
   }
-  const form = new FormData();
-  samples.forEach((blob, index) => {
+  const keyframes = [];
+  for (let index = 0; index < samples.length; index += 1) {
+    const blob = samples[index];
     if (!(blob instanceof Blob) || blob.size < 1024 || blob.size > MAX_FRAME_BYTES) {
       throw new Error('参考视频关键帧文件大小异常');
     }
     const timestamp = Number(times[index]);
     if (!Number.isFinite(timestamp) || timestamp < 0) throw new Error('参考视频关键帧时间不正确');
-    form.append('keyframes', blob, 'reference-frame-' + String(index + 1).padStart(2, '0') + '.jpg');
-  });
-  form.append('timestamps_seconds', JSON.stringify(times.map(Number)));
-  form.append('duration_seconds', String(Math.min(600, Math.max(0, Number(durationSeconds) || 0))));
+    keyframes.push(await referenceBlobToDataUrl(blob));
+  }
+  const requestBody = {
+    task: 'reference_video',
+    keyframes,
+    timestamps_seconds: times.map(Number),
+    duration_seconds: Math.min(600, Math.max(0, Number(durationSeconds) || 0))
+  };
   const response = await fetchImpl(endpoint, {
     method: 'POST',
-    headers: { Accept: 'application/json' },
-    body: form,
+    headers: { Accept: 'application/json', 'Content-Type': 'application/json' },
+    body: JSON.stringify(requestBody),
     signal,
     cache: 'no-store',
     credentials: 'omit'

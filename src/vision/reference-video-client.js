@@ -1,4 +1,5 @@
 import { getAiServiceUrl, getAiServiceBaseUrl } from '../ai-service-client.js';
+import { getCloudBaseAccessToken } from '../cloudbase-storage-client.js';
 
 const MAX_KEYFRAMES = 5;
 const MAX_FRAME_BYTES = 1024 * 1024;
@@ -18,7 +19,8 @@ async function referenceBlobToDataUrl(blob) {
 export async function analyzeReferenceVideoKeyframes(frames, timestamps, durationSeconds, {
   signal,
   fetchImpl = globalThis.fetch,
-  config
+  config,
+  getAccessToken = getCloudBaseAccessToken
 } = {}) {
   const endpoint = getAiServiceUrl('videoVision', config);
   if (!endpoint) return null;
@@ -43,9 +45,14 @@ export async function analyzeReferenceVideoKeyframes(frames, timestamps, duratio
     timestamps_seconds: times.map(Number),
     duration_seconds: Math.min(600, Math.max(0, Number(durationSeconds) || 0))
   };
+  const accessToken = await getAccessToken();
   const response = await fetchImpl(endpoint, {
     method: 'POST',
-    headers: { Accept: 'application/json', 'Content-Type': 'application/json' },
+    headers: {
+      Accept: 'application/json',
+      'Content-Type': 'application/json',
+      Authorization: 'Bearer ' + accessToken
+    },
     body: JSON.stringify(requestBody),
     signal,
     cache: 'no-store',

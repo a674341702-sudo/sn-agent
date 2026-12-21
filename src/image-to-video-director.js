@@ -16,8 +16,8 @@ export function isStillImageFile(file) {
 }
 
 /**
- * Pick exactly one high-value still image for a first Wan hero shot.
- * Prefer the director's hook/reveal/detail beats; never replace an uploaded video.
+ * Select hero shots across distinct story beats. Real video uploads are never
+ * replaced; generated clips are reserved for the strongest still-image beats.
  */
 export function selectImageToVideoShots({ files = [], orderedAssignments = [], shotPlan = [], maxShots = 3 } = {}) {
   const limit = Math.max(1, Math.min(5, Math.floor(Number(maxShots) || 3)));
@@ -34,8 +34,6 @@ export function selectImageToVideoShots({ files = [], orderedAssignments = [], s
     return { file, fileIndex, shotIndex, shot, score, beat };
   }).filter(Boolean).sort((a, b) => b.score - a.score || a.shotIndex - b.shotIndex);
 
-  // Prefer different story beats so the generated clips cover different parts
-  // of the ad instead of spending every generation on nearly identical shots.
   const selected = [];
   const usedFiles = new Set();
   const usedBeats = new Set();
@@ -66,23 +64,34 @@ export function resolveAssignedMerchantFile({ files = [], generatedFiles = new M
   return generatedFiles?.get?.(fileIndex) || files[fileIndex] || null;
 }
 
+/**
+ * Tencent Hunyuan accepts a short prompt (the gateway enforces 200 chars).
+ * Put identity/motion safety first so truncation can never discard the guardrails.
+ */
 export function buildImageToVideoPrompt({ shot = {}, industry = '', shop = '' } = {}) {
+  const role = String(shot.role || '商家展示镜头').replace(/[。！？；]/g, '').trim().slice(0, 22);
   const beat = String(shot.story_beat || '').toLowerCase();
-  const role = String(shot.role || '商家展示镜头').slice(0, 80);
-  const narration = String(shot.narration || shot.caption || '').trim().slice(0, 160);
-  let movement = '镜头平稳缓慢向主体推进，带有真实摄影机的轻微视差和自然运动';
-  if (/客房|房间|大厅|空间|环境/.test(role)) movement = '摄影机在原有可见空间内缓慢横移并轻微推进，保持建筑结构和家具位置稳定';
-  else if (/门头|招牌文字|店招|外观/.test(role)) movement = '镜头从画面一侧平稳揭示门店主体，再缓慢推进，保持招牌文字形状和可读性';
-  else if (/菜品|产品|商品|细节/.test(role)) movement = '镜头进行克制的微距推进，主体保持完整稳定，突出材质、光泽和细节';
-  else if (beat === 'hook') movement = '开场镜头快速但平滑地建立主体，随后轻微推进，形成电影预告片式视觉吸引力';
-  const context = [String(industry || '').trim(), String(shop || '').trim()].filter(Boolean).join(' · ');
-  return [
-    '将输入照片转成写实、自然、商业电影质感的短视频镜头。',
-    context ? '场景背景：' + context + '。' : '',
-    '镜头用途：' + role + '。',
-    movement + '。',
-    narration ? '表达重点：' + narration + '。' : '',
-    '严格保持原照片中的人物、商品、建筑、招牌、品牌标识和空间布局；不新增人物，不改变商品外观，不生成虚构文字或标志。',
-    '避免物体融化、形变、闪烁、抖动、镜头瞬移、过度运动和不合理的空间补全。单镜头连续运动，光线自然，细节清晰。'
-  ].filter(Boolean).join('');
+  let movement = '镜头极缓慢稳定推进';
+  if (/客房|房间|大厅|空间|环境/.test(role)) movement = '镜头沿原空间缓慢横移并轻推';
+  else if (/门头|招牌文字|店招|外观/.test(role)) movement = '镜头平稳揭示门店后轻推';
+  else if (/菜品|产品|商品|细节/.test(role)) movement = '微距缓慢推进突出真实质感';
+  else if (beat === 'hook') movement = '平滑建立主体后轻推';
+  const context = [String(industry || '').trim(), String(shop || '').trim()]
+    .filter(Boolean).join('·').replace(/[。！？；]/g, '').slice(0, 24);
+  const narration = String(shot.narration || shot.caption || '').replace(/[。！？；]/g, '').trim().slice(0, 24);
+  const parts = [
+    '写实商业广告，严格保持原图主体外观、人物、商品、建筑及空间布局不变；',
+    '禁止变形、融化、闪烁、抖动、漂移、瞬移、虚构文字和新增物体；',
+    movement + '，单镜头连续运动，物理自然，主体清晰稳定。',
+    role ? '内容：' + role + '。' : '',
+    context ? '场景：' + context + '。' : '',
+    narration ? '重点：' + narration + '。' : ''
+  ];
+  let prompt = parts.join('');
+  if ([...prompt].length <= 200) return prompt;
+  // Preserve the highest-value constraints and movement before optional context.
+  prompt = parts.slice(0, 3).join('');
+  const remaining = 200 - [...prompt].length;
+  if (remaining > 8 && role) prompt += '内容：' + [...role].slice(0, Math.max(0, remaining - 4)).join('') + '。';
+  return [...prompt].slice(0, 200).join('');
 }

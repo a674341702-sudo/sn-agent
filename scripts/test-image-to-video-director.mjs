@@ -102,3 +102,14 @@ assert.equal(selectVideoModelForShot({ role: '酒店客房空间展示', story_b
 assert.equal(selectVideoModelForShot({ role: '顾客体验服务动作' }, videoModels), 'kling-v2.0');
 assert.equal(selectVideoModelForShot({ role: '普通门店介绍' }, []), '');
 console.log('Role-aware multi-model selection tests passed.');
+
+const correctedPrompt = buildImageToVideoPrompt({
+  shot: {
+    role: '酒店客房空间展示',
+    motion: 'pan_left_to_right',
+    qualityCorrection: '保持窗框和床铺边缘稳定，减少镜头运动幅度'
+  }
+});
+assert.match(correctedPrompt, /质检修正/);
+assert.ok([...correctedPrompt].length <= 200);
+console.log('Visual-QC correction prompt tests passed.');

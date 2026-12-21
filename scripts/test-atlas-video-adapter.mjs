@@ -1,5 +1,7 @@
 'use strict';
-const assert = require('node:assert/strict');
+import assert from 'node:assert/strict';
+import { createRequire } from 'node:module';
+const require = createRequire(import.meta.url);
 const {
   atlasConfig, parseImageDataUrl, submitAtlasImageToVideo,
   describeAtlasImageToVideo, getAtlasVideoResult

@@ -9,6 +9,7 @@ const result = await auditGeneratedVideoClip(source, video, {
   role: '酒店客房空间展示', story_beat: 'reveal', motion: 'pan_left_to_right'
 }, {
   config: { aiEndpoint: 'https://sn.example.com' },
+  getAccessToken: async () => 'test-cloudbase-session',
   captureFrames: async () => ({ frames, timestamps: [0.1, 0.8, 1.5, 2.2], duration: 2.5 }),
   fetchImpl: async (url, options) => {
     request = { url, options };
@@ -29,6 +30,7 @@ assert.equal(request.url, 'https://sn.example.com/v1/video/vision');
 assert.equal(request.options.method, 'POST');
 assert.equal(request.options.credentials, 'omit');
 assert.equal(request.options.headers['Content-Type'], 'application/json');
+assert.equal(request.options.headers.Authorization, 'Bearer test-cloudbase-session');
 const sentBody = JSON.parse(request.options.body);
 assert.equal(sentBody.task, 'generated_clip_quality');
 assert.equal(sentBody.keyframes.length, 4);
@@ -41,6 +43,7 @@ assert.equal(result.quality.pass, true);
 
 const failed = await auditGeneratedVideoClip(source, video, {}, {
   config: { aiEndpoint: 'https://sn.example.com' },
+  getAccessToken: async () => 'test-cloudbase-session',
   captureFrames: async () => ({ frames, timestamps: [0, 1, 2, 3], duration: 4 }),
   fetchImpl: async () => ({
     ok: true, status: 200,

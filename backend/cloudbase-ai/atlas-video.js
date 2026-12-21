@@ -94,13 +94,14 @@ async function describeAtlasImageToVideo({ jobId, env = process.env, fetchImpl =
   });
   const data = payload.data || payload;
   const rawStatus = String(data.status || 'processing').toLowerCase();
-  const status = rawStatus === 'completed' || rawStatus === 'succeeded' ? 'succeeded'
-    : rawStatus === 'failed' || rawStatus === 'timeout' || rawStatus === 'error' ? 'failed'
-    : 'running';
-  const error = data.error?.message || data.error || null;
   const outputs = Array.isArray(data.outputs) ? data.outputs : [];
   const first = outputs[0];
   const videoUrl = typeof first === 'string' ? first : String(first?.url || first?.video_url || '');
+  const completed = rawStatus === 'completed' || rawStatus === 'succeeded';
+  const status = completed && videoUrl ? 'succeeded'
+    : rawStatus === 'failed' || rawStatus === 'timeout' || rawStatus === 'error' ? 'failed'
+    : 'running';
+  const error = data.error?.message || data.error || null;
   return {
     success: true, status, provider: 'Atlas Cloud', model: String(data.model || config.defaultModel),
     error: error ? { message: String(error).slice(0, 240) } : null,

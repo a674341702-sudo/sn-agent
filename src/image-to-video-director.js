@@ -53,6 +53,29 @@ export function selectImageToVideoShots({ files = [], orderedAssignments = [], s
   return selected.sort((a, b) => a.shotIndex - b.shotIndex);
 }
 
+/** Choose an explicitly allowlisted video model by shot role. */
+export function selectVideoModelForShot(shot = {}, models = []) {
+  const catalog = Array.from(models || []).map(value => String(value || '').trim()).filter(Boolean);
+  if (!catalog.length) return '';
+  const role = String(shot.role || shot.title || '');
+  const beat = String(shot.story_beat || '').toLowerCase();
+  const wantsMotion = /人物|服务|动作|体验|舞蹈|行走/.test(role);
+  const wantsDetail = /菜品|商品|产品|材质|细节|特写/.test(role) || beat === 'detail';
+  const wantsSpace = /门店|门头|客房|酒店|大厅|空间|环境/.test(role) || beat === 'reveal';
+  const preferred = wantsMotion
+    ? ['kling', 'seedance', 'vidu', 'wan']
+    : wantsDetail
+      ? ['kling', 'wan', 'seedance', 'hailuo']
+      : wantsSpace
+        ? ['seedance', 'kling', 'vidu', 'wan']
+        : ['seedance', 'kling', 'wan', 'vidu', 'hailuo'];
+  for (const family of preferred) {
+    const match = catalog.find(model => model.toLowerCase().includes(family));
+    if (match) return match;
+  }
+  return catalog[0];
+}
+
 /** Backwards-compatible single hero selector. */
 export function selectImageToVideoHeroShot(options = {}) {
   return selectImageToVideoShots({ ...options, maxShots: 1 })[0] || null;

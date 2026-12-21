@@ -15,11 +15,15 @@ export function buildReferenceVideoRecipe({ visualSegments = [], cuts = null, du
     Number(item.end_seconds) > Number(item.start_seconds)
   ).slice(0, 120);
   const average = Number(cuts?.average_shot_seconds);
+  const visualDurations = visual.map(item => Number(item.end_seconds) - Number(item.start_seconds))
+    .filter(value => Number.isFinite(value) && value > 0);
   const averageSeconds = Number.isFinite(average) && average > 0
     ? average
     : scenes.length
       ? scenes.reduce((sum, item) => sum + (Number(item.end_seconds) - Number(item.start_seconds)), 0) / scenes.length
-      : 0;
+      : visualDurations.length
+        ? visualDurations.reduce((sum, value) => sum + value, 0) / visualDurations.length
+        : 0;
   const firstShotSeconds = scenes[0]
     ? Number(scenes[0].end_seconds) - Number(scenes[0].start_seconds)
     : visual[0] ? Number(visual[0].end_seconds) - Number(visual[0].start_seconds) : 0;

@@ -186,6 +186,24 @@ global.fetch = async (url, options = {}) => {
       return new Response(JSON.stringify({ Response: { Status: 'RUN', RequestId: 'route-status-request' } }), { status: 200 });
     }
   }
+  if (url === 'https://api.atlascloud.ai/api/v1/model/uploadMedia') {
+    assert.equal(options.headers.Authorization, 'Bearer test-atlas-key');
+    assert.ok(options.body.get('file'));
+    return new Response(JSON.stringify({ url: 'https://media.atlascloud.ai/source.jpg' }), { status: 200 });
+  }
+  if (url === 'https://api.atlascloud.ai/api/v1/model/generateVideo') {
+    const body = JSON.parse(options.body);
+    assert.equal(body.model, 'kling-v2.0');
+    assert.equal(body.image_url, 'https://media.atlascloud.ai/source.jpg');
+    return new Response(JSON.stringify({ data: { id: 'atlas-prediction-123' } }), { status: 200 });
+  }
+  if (url === 'https://api.atlascloud.ai/api/v1/model/prediction/atlas-prediction-123') {
+    const completed = String(options.headers?.['x-test-completed'] || '') === 'true';
+    return new Response(JSON.stringify({
+      data: { id: 'atlas-prediction-123', status: completed ? 'completed' : 'processing',
+        outputs: completed ? ['https://cdn.atlascloud.ai/sn-result.mp4'] : [] }
+    }), { status: 200 });
+  }
   throw new Error('Unexpected fetch in video job ownership test: ' + url);
 };
 const routeEvent = (method, path, bearer, body, ip) => ({
@@ -234,6 +252,40 @@ const ownerResponse = await main(routeEvent(
 assert.equal(ownerResponse.statusCode, 200, 'the job owner should be able to query their own task');
 assert.equal(JSON.parse(ownerResponse.body).status, 'running');
 assert.equal(vclmDescribeCalls, 1, 'only the authenticated owner may query Tencent');
+
+// Atlas Cloud is selected only after its server-side credentials/model are configured.
+process.env.SN_ATLAS_API_KEY = 'test-atlas-key';
+process.env.SN_ATLAS_VIDEO_MODEL = 'kling-v2.0';
+process.env.SN_ATLAS_VIDEO_MODELS = 'kling-v2.0,bytedance/seedance-2.0';
+process.env.SN_VIDEO_PROVIDER = 'atlas_cloud';
+const atlasSubmit = await main(routeEvent(
+  'POST', '/sn-agent-ai/v1/video/generate', 'user-a-session',
+  { image_data_url: image, prompt: '镜头缓慢推进，保持商家门头和商品外观真实', model: 'kling-v2.0' },
+  '198.51.100.185'
+));
+assert.equal(atlasSubmit.statusCode, 202);
+const atlasJobToken = JSON.parse(atlasSubmit.body).job_id;
+assert.ok(atlasJobToken && !atlasJobToken.includes('atlas-prediction-123'), 'Atlas prediction IDs must remain behind signed user-bound tokens');
+assert.equal(JSON.parse(atlasSubmit.body).provider, 'Atlas Cloud');
+const atlasStatus = await main(routeEvent(
+  'GET', '/sn-agent-ai/v1/video/jobs/' + atlasJobToken, 'user-a-session', undefined, '198.51.100.186'
+));
+assert.equal(atlasStatus.statusCode, 200);
+assert.equal(JSON.parse(atlasStatus.body).status, 'running');
+const originalFetch = global.fetch;
+global.fetch = async (url, options = {}) => {
+  if (String(url).includes('/auth/v1/user/me')) return new Response(JSON.stringify({ sub: 'user-a' }), { status: 200 });
+  if (url === 'https://api.atlascloud.ai/api/v1/model/prediction/atlas-prediction-123') {
+    return new Response(JSON.stringify({ data: { status: 'completed', outputs: ['https://cdn.atlascloud.ai/sn-result.mp4'] } }), { status: 200 });
+  }
+  throw new Error('Unexpected fetch for Atlas result: ' + url);
+};
+const atlasResult = await main(routeEvent(
+  'GET', '/sn-agent-ai/v1/video/jobs/' + atlasJobToken + '/result', 'user-a-session', undefined, '198.51.100.187'
+));
+assert.equal(atlasResult.statusCode, 200);
+assert.equal(JSON.parse(atlasResult.body).video_url, 'https://cdn.atlascloud.ai/sn-result.mp4');
+global.fetch = originalFetch;
 global.fetch = previousGlobalFetch;
 
 console.log('Tencent Cloud media gateway tests passed.');

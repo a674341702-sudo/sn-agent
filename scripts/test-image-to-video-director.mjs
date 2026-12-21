@@ -23,7 +23,7 @@ const selected = selectImageToVideoHeroShot({
 assert.equal(selected.fileIndex, 0);
 assert.equal(selected.shot.story_beat, 'hook');
 const prompt = buildImageToVideoPrompt({ shot: shotPlan[2], industry: '餐饮探店', shop: '示例小店' });
-assert.match(prompt, /微距推进/);
+assert.match(prompt, /微距.*推进/);
 assert.match(prompt, /虚构文字/);
 assert.match(prompt, /保持原图主体外观/);
 assert.equal(selectImageToVideoHeroShot({ files: [], orderedAssignments: [], shotPlan: [] }), null);

@@ -78,6 +78,6 @@ await assert.rejects(() => getAtlasVideoResult({
   fetchImpl: async () => new Response(JSON.stringify({
     data: { status: 'completed', outputs: ['http://insecure.example.com/video.mp4'] }
   }), { status: 200 })
-}), /不安全/);
+}), /不属于受信任/);
 
 console.log('Atlas Cloud video adapter tests passed.');

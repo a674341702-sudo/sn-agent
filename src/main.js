@@ -618,11 +618,13 @@ function bindHomeDashboard() {
           });
           let generatedCount = 0;
           let failedCount = 0;
+          let visualAuditUnavailable = false;
+          let qualityRejectedCount = 0;
           for (let index = 0; index < dynamicShots.length; index += 1) {
             const candidate = dynamicShots[index];
             button.textContent = '正在生成真实动态镜头 ' + (index + 1) + '/' + dynamicShots.length + '…';
             const controller = new AbortController();
-            // Tencent jobs may queue under load. Each selected shot gets its
+            // Remote video jobs may queue under load. Each selected shot gets its
             // own bounded wait; a failed shot never blocks the remaining edit.
             const timeout = setTimeout(() => controller.abort(), 16 * 60 * 1000);
             try {
@@ -642,12 +644,14 @@ function bindHomeDashboard() {
                 try {
                   button.textContent = '正在检查镜头真实度 ' + (index + 1) + '/' + dynamicShots.length + '…';
                   const firstAudit = await auditGeneratedVideoClip(candidate.file, acceptedVideoFile, candidate.shot);
+                  if (!firstAudit.configured) visualAuditUnavailable = true;
                   if (firstAudit.configured && firstAudit.quality && !firstAudit.quality.pass) {
                     const correction = [
                       firstAudit.quality.retry_prompt,
                       ...(firstAudit.quality.issues || [])
                     ].filter(Boolean).join('；').slice(0, 160);
                     if (correction) {
+                      acceptedVideoFile = null;
                       button.textContent = '质检发现问题，正在自动修正一次…';
                       const retryPrompt = buildImageToVideoPrompt({
                         shot: { ...candidate.shot, qualityCorrection: correction },
@@ -664,24 +668,29 @@ function bindHomeDashboard() {
                       });
                       if (retryVideoFile && String(retryVideoFile.type).startsWith('video/')) {
                         const retryAudit = await auditGeneratedVideoClip(candidate.file, retryVideoFile, candidate.shot);
+                        if (!retryAudit.configured) visualAuditUnavailable = true;
                         if (retryAudit.quality?.pass === true) {
                           acceptedVideoFile = retryVideoFile;
                         } else {
                           // If neither version passes, keep the merchant's original still
                           // rather than silently accepting a visibly defective generated clip.
                           acceptedVideoFile = null;
+                          qualityRejectedCount += 1;
                           console.warn('[SN质检] 镜头自动修正一次后仍未通过，保留原照片。', retryAudit.quality);
                         }
                       } else {
+                        qualityRejectedCount += 1;
                         acceptedVideoFile = null;
                       }
                     } else {
+                      qualityRejectedCount += 1;
                       acceptedVideoFile = null;
                     }
                   }
                 } catch (qualityError) {
                   // A missing/unavailable visual judge must not be misreported as a pass.
                   // Keep the generated clip, mark the audit as unavailable in diagnostics.
+                  visualAuditUnavailable = true;
                   console.warn('[SN质检] 视觉审核服务暂不可用，保留已生成镜头但标记为未验证：', qualityError);
                 }
               }
@@ -700,6 +709,8 @@ function bindHomeDashboard() {
               clearTimeout(timeout);
             }
           }
+          if (visualAuditUnavailable) showToast('视觉质检服务暂不可用：已生成镜头标记为“未验证”，不会冒充质检通过。', 'warning', 8000);
+          if (qualityRejectedCount > 0) showToast(qualityRejectedCount + ' 个动态镜头未通过视觉质检，已保留商家原始照片。', 'warning', 8000);
           if (generatedCount > 0) {
             showToast('已生成 ' + generatedCount + ' 个真实 AI 动态镜头，并已替换对应照片进入时间线。' +
               (failedCount ? '另有 ' + failedCount + ' 个镜头未生成，已保留原照片。' : ''), 'success', 8500);

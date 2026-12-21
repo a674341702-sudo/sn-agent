@@ -1,6 +1,6 @@
 const crypto = require('node:crypto');
 const { upscaleImageWithTencentTiia, submitHunyuanImageToVideo, describeHunyuanImageToVideo, downloadHunyuanVideo, getTencentVoiceCatalog, synthesizeTencentTts } = require('./tencent-media');
-const { submitAtlasImageToVideo, describeAtlasImageToVideo, getAtlasVideoResult, atlasConfig } = require('./atlas-video');
+const { submitAtlasImageToVideo, describeAtlasImageToVideo, getAtlasVideoResult } = require('./atlas-video');
 
 const allowedOrigins = new Set(
   String(process.env.CORS_ORIGINS || process.env.CORS_ORIGIN || "https://a674341702-sudo.github.io")

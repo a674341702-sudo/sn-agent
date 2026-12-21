@@ -1,7 +1,8 @@
 import { getAiServiceUrl } from '../ai-service-client.js';
 
 const MAX_FRAME_BYTES = 1024 * 1024;
-const MAX_SOURCE_BYTES = 8 * 1024 * 1024;
+const MAX_SOURCE_BYTES = 20 * 1024 * 1024;
+const MAX_UPLOAD_SOURCE_BYTES = 8 * 1024 * 1024;
 
 function waitForMedia(video, eventName, timeoutMs = 8000) {
   return new Promise((resolve, reject) => {
@@ -29,9 +30,10 @@ async function captureGeneratedFrames(videoBlob, {
   video.muted = true;
   video.playsInline = true;
   video.preload = 'metadata';
-  video.src = objectUrl;
   try {
-    await waitForMedia(video, 'loadedmetadata');
+    const metadataReady = waitForMedia(video, 'loadedmetadata');
+    video.src = objectUrl;
+    await metadataReady;
     const duration = Number(video.duration);
     if (!Number.isFinite(duration) || duration <= 0 || duration > 180) throw new Error('生成视频时长异常');
     const canvas = documentImpl.createElement('canvas');
@@ -44,8 +46,9 @@ async function captureGeneratedFrames(videoBlob, {
     const frames = [];
     for (const timestamp of timestamps) {
       if (Math.abs(video.currentTime - timestamp) > 0.04) {
+        const seekReady = waitForMedia(video, 'seeked');
         video.currentTime = timestamp;
-        await waitForMedia(video, 'seeked');
+        await seekReady;
       }
       context.drawImage(video, 0, 0, canvas.width, canvas.height);
       const blob = await new Promise(resolve => canvas.toBlob(resolve, 'image/jpeg', 0.72));
@@ -65,7 +68,10 @@ async function compactSourceImage(sourceImage) {
   if (!(sourceImage instanceof Blob) || sourceImage.size <= 0 || sourceImage.size > MAX_SOURCE_BYTES) {
     throw new Error('质检原图为空或超过8MB');
   }
-  if (!globalThis.createImageBitmap || !globalThis.document?.createElement) return sourceImage;
+  if (!globalThis.createImageBitmap || !globalThis.document?.createElement) {
+    if (sourceImage.size > MAX_UPLOAD_SOURCE_BYTES) throw new Error('原始照片超过8MB，当前环境无法安全压缩供质检');
+    return sourceImage;
+  }
   let bitmap;
   try {
     bitmap = await createImageBitmap(sourceImage);
@@ -77,7 +83,9 @@ async function compactSourceImage(sourceImage) {
     if (!context) return sourceImage;
     context.drawImage(bitmap, 0, 0, canvas.width, canvas.height);
     const result = await new Promise(resolve => canvas.toBlob(resolve, 'image/jpeg', 0.78));
-    return result && result.size > 1024 && result.size < sourceImage.size ? result : sourceImage;
+    const compacted = result && result.size > 1024 && result.size < sourceImage.size ? result : sourceImage;
+    if (compacted.size > MAX_UPLOAD_SOURCE_BYTES) throw new Error('质检原图压缩后仍超过8MB');
+    return compacted;
   } finally {
     bitmap?.close?.();
   }

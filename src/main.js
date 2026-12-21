@@ -36,7 +36,7 @@ import { requestMerchantDirectorPlan, applyMerchantDirectorPlan } from './mercha
 import { createDefaultMusicFile } from './default-music.js';
 import { getImageToVideoCapabilities, generateImageToVideoClip } from './image-to-video-client.js';
 import { uploadImageToCloudBase } from './cloudbase-storage-client.js';
-import { selectImageToVideoShots, buildImageToVideoPrompt, isStillImageFile } from './image-to-video-director.js';
+import { selectImageToVideoShots, buildImageToVideoPrompt, isStillImageFile, selectVideoModelForShot } from './image-to-video-director.js';
 import { isRemoteTtsConfigured, checkRemoteTtsHealth, getRemoteTtsVoiceCatalog, synthesizeMerchantVoice } from './tts/remote-tts-client.js';
 import { analyzeMerchantMedia } from './vision/merchant-media-client.js';
 import { generateMerchantMusic } from './music/remote-music-client.js';
@@ -629,6 +629,7 @@ function bindHomeDashboard() {
                 image: candidate.file,
                 prompt: buildImageToVideoPrompt({ shot: candidate.shot, industry }),
                 orientation: ratio === '16:9' ? 'landscape' : 'portrait',
+                model: selectVideoModelForShot(candidate.shot, capabilities.models),
                 enabled: true,
                 capabilities,
                 signal: controller.signal

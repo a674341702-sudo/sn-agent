@@ -151,6 +151,38 @@ class ProviderGatewayTests(unittest.TestCase):
         self.assertEqual(ctx.exception.status_code, 502)
         self.assertIn("重复", ctx.exception.detail)
 
+    def test_generated_video_quality_adapter_compares_source_and_sampled_frames(self):
+        from provider_gateway import proxy_vision_files
+        import io
+        source = StarletteUploadFile(filename="merchant.jpg", file=io.BytesIO(b"s" * 2048), headers=Headers({"content-type": "image/jpeg"}))
+        frame1 = StarletteUploadFile(filename="frame-1.jpg", file=io.BytesIO(b"a" * 2048), headers=Headers({"content-type": "image/jpeg"}))
+        frame2 = StarletteUploadFile(filename="frame-2.jpg", file=io.BytesIO(b"b" * 2048), headers=Headers({"content-type": "image/jpeg"}))
+        values = {
+            "SN_VISION_BASE_URL": "https://vision.example",
+            "SN_VISION_API_KEY": "secret",
+            "SN_VISION_MODEL": "vision-model",
+            "SN_VISION_PROVIDER": "openai-compatible"
+        }
+        response = {"quality": {
+            "score": 86, "pass": True, "identity_preserved": True,
+            "motion_natural": True, "background_consistent": True,
+            "issues": [], "retry_prompt": ""
+        }}
+        with patch.dict("os.environ", values, clear=True), \
+             patch("provider_gateway._chat_completion", new=AsyncMock(return_value=response)) as mocked:
+            result = asyncio.run(proxy_vision_files(
+                [frame1, frame2], task="generated_clip_quality",
+                timestamps=[0.2, 1.4], duration_seconds=2.0,
+                source_image=source, shot_context={"role": "酒店客房展示"}
+            ))
+        self.assertTrue(result["success"])
+        self.assertEqual(result["quality"]["score"], 86)
+        self.assertTrue(result["quality"]["pass"])
+        messages = mocked.await_args.args[1]
+        self.assertIn("商家原始照片", messages[0]["content"])
+        self.assertIn("generated_clip_quality", messages[1]["content"][0]["text"])
+        self.assertEqual(sum(1 for item in messages[1]["content"] if item.get("type") == "image_url"), 3)
+
     def test_remote_provider_calls_fail_closed_without_explicit_opt_in(self):
         from provider_gateway import consume_provider_call
         with patch.dict("os.environ", {}, clear=True):

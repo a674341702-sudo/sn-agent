@@ -49,6 +49,8 @@ export async function getImageToVideoCapabilities({
       ? payload.provider_slots.image_to_video.provider : null,
     model: typeof payload?.provider_slots?.image_to_video?.model === 'string'
       ? payload.provider_slots.image_to_video.model : null,
+    models: Array.isArray(payload?.video_model_catalog) ? payload.video_model_catalog.filter(value => typeof value === 'string').slice(0, 20) : [],
+    provider: typeof payload?.image_to_video_provider === 'string' ? payload.image_to_video_provider : null,
     vramGb: Number.isFinite(Number(payload?.image_to_video_vram_gb))
       ? Number(payload.image_to_video_vram_gb) : null
   };
@@ -62,6 +64,7 @@ export async function generateImageToVideoClip({
   image,
   prompt,
   orientation = 'portrait',
+  model = '',
   enabled = false,
   capabilities,
   fetchImpl = globalThis.fetch,
@@ -97,6 +100,7 @@ export async function generateImageToVideoClip({
       image_data_url: dataUrl,
       prompt: [...cleanPrompt].slice(0, 200).join(''),
       orientation,
+      ...(String(model || '').trim() ? { model: String(model).trim().slice(0, 160) } : {}),
       resolution: '480p'
     }),
     signal,

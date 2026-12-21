@@ -614,7 +614,9 @@ function bindHomeDashboard() {
             files: selectedFiles,
             orderedAssignments,
             shotPlan,
-            maxShots: Math.min(3, selectedFiles.length)
+            // Atlas supports the larger five-hero-shot merchant plan; keep the
+            // existing Tencent cap while its real-time resource capacity varies.
+            maxShots: Math.min(capabilities.provider === 'atlas_cloud' ? 5 : 3, selectedFiles.length)
           });
           let generatedCount = 0;
           let failedCount = 0;

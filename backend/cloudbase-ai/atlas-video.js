@@ -22,7 +22,7 @@ function parseImageDataUrl(value) {
 
 function atlasJobId(value) {
   const id = String(value || '').trim();
-  if (!/^[A-Za-z0-9_.:-]{1,128}$/.test(id)) throw new Error('Atlas Cloud 没有返回有效任务编号');
+  if (!/^[A-Za-z0-9_.-]{1,128}$/.test(id)) throw new Error('Atlas Cloud 没有返回有效任务编号');
   return id;
 }
 

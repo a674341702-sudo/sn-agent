@@ -53,8 +53,10 @@ let request;
 let resultRequest;
 const testVideoUrl = 'https://bucket.cos.ap-shanghai.myqcloud.com/result.mp4';
 const getAccessToken = async () => 'test-cloudbase-session-token';
+const mp4Bytes = new Uint8Array(2048);
+mp4Bytes.set([0x66, 0x74, 0x79, 0x70], 4);
 const fetchVideoResult = async (url) => {
-  if (url === testVideoUrl) return { ok: true, headers: { get: () => 'video/mp4' }, blob: async () => new Blob([new Uint8Array(2048)], { type: 'video/mp4' }) };
+  if (url === testVideoUrl) return { ok: true, headers: { get: () => 'video/mp4' }, blob: async () => new Blob([mp4Bytes], { type: 'video/mp4' }) };
   throw new Error('unexpected video URL: ' + url);
 };
 const video = await generateImageToVideoClip({
@@ -118,6 +120,17 @@ const mainSource = readFileSync(new URL('../src/main.js', import.meta.url), 'utf
 const htmlSource = readFileSync(new URL('../index.html', import.meta.url), 'utf8');
 assert.match(mainSource, /getImageToVideoCapabilities/);
 assert.match(mainSource, /generateImageToVideoClip/);
+const nativeSaverSource = readFileSync(new URL('../scripts/install-android-media-saver.mjs', import.meta.url), 'utf8');
+const androidSaverSource = readFileSync(new URL('../src/android-media-saver.js', import.meta.url), 'utf8');
+const imageToVideoSource = readFileSync(new URL('../src/image-to-video-client.js', import.meta.url), 'utf8');
+assert.match(nativeSaverSource, /downloadVideoToCache/);
+assert.match(nativeSaverSource, /isTrustedCosUrl/);
+assert.match(nativeSaverSource, /80L \* 1024L \* 1024L/);
+assert.match(nativeSaverSource, /deleteCachedVideo/);
+assert.match(androidSaverSource, /Capacitor\.convertFileSrc\(path\)/);
+assert.match(androidSaverSource, /MediaSaver\.deleteCachedVideo/);
+assert.match(imageToVideoSource, /downloadTencentVideoBlob/);
+assert.match(imageToVideoSource, /signature\[7\] !== 0x70/);
 assert.doesNotMatch(mainSource, /sn-image-motion-optin/, 'AI motion generation must not require a merchant opt-in');
 assert.match(mainSource, /enabled:\s*true/);
 assert.match(mainSource, /selectImageToVideoShots/);

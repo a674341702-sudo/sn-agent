@@ -28,12 +28,12 @@ const result = await auditGeneratedVideoClip(source, video, {
 assert.equal(request.url, 'https://sn.example.com/v1/video/vision');
 assert.equal(request.options.method, 'POST');
 assert.equal(request.options.credentials, 'omit');
-assert.equal(request.options.headers['Content-Type'], undefined);
-assert.equal(request.options.body.get('task'), 'generated_clip_quality');
-assert.equal(request.options.body.get('keyframes').length, undefined);
-assert.equal(request.options.body.getAll('keyframes').length, 4);
-assert.equal(request.options.body.get('source_image').type, 'image/jpeg');
-assert.deepEqual(JSON.parse(request.options.body.get('shot_context')), {
+assert.equal(request.options.headers['Content-Type'], 'application/json');
+const sentBody = JSON.parse(request.options.body);
+assert.equal(sentBody.task, 'generated_clip_quality');
+assert.equal(sentBody.keyframes.length, 4);
+assert.match(sentBody.source_image_data_url, /^data:image\\/jpeg;base64,/);
+assert.deepEqual(sentBody.shot_context, {
   role: '酒店客房空间展示', story_beat: 'reveal', visual: '', motion: 'pan_left_to_right'
 });
 assert.equal(result.quality.score, 82);

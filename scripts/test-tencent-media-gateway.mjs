@@ -286,6 +286,47 @@ const atlasResult = await main(routeEvent(
 assert.equal(atlasResult.statusCode, 200);
 assert.equal(JSON.parse(atlasResult.body).video_url, 'https://cdn.atlascloud.ai/sn-result.mp4');
 global.fetch = originalFetch;
+
+// The new CloudBase multimodal route uses only server-side vision credentials.
+process.env.SN_VISION_API_KEY = 'test-vision-key';
+process.env.SN_VISION_BASE_URL = 'https://vision.example/v1';
+process.env.SN_VISION_MODEL = 'test-vision-model';
+process.env.SN_VISION_PROVIDER = 'test-vision';
+global.fetch = async (url, options = {}) => {
+  if (String(url).includes('/auth/v1/user/me')) {
+    return new Response(JSON.stringify({ sub: 'user-a' }), { status: 200 });
+  }
+  if (url === 'https://vision.example/v1/chat/completions') {
+    const body = JSON.parse(options.body);
+    assert.equal(body.model, 'test-vision-model');
+    assert.equal(body.messages[1].content.filter(item => item.type === 'image_url').length, 3);
+    return new Response(JSON.stringify({
+      choices: [{ message: { content: JSON.stringify({
+        quality: {
+          score: 89, pass: true, identity_preserved: true,
+          motion_natural: true, background_consistent: true,
+          issues: [], retry_prompt: ''
+        }
+      }) } }]
+    }), { status: 200 });
+  }
+  throw new Error('Unexpected fetch in CloudBase vision route test: ' + url);
+};
+const visionResponse = await main(routeEvent(
+  'POST', '/sn-agent-ai/v1/video/vision', 'user-a-session',
+  {
+    task: 'generated_clip_quality',
+    source_image_data_url: image,
+    keyframes: [image, image],
+    timestamps_seconds: [0.2, 1.4],
+    duration_seconds: 2,
+    shot_context: { role: '酒店客房展示', motion: 'pan_left_to_right' }
+  },
+  '198.51.100.188'
+));
+assert.equal(visionResponse.statusCode, 200);
+assert.equal(JSON.parse(visionResponse.body).quality.pass, true);
+global.fetch = originalFetch;
 global.fetch = previousGlobalFetch;
 
 console.log('Tencent Cloud media gateway tests passed.');

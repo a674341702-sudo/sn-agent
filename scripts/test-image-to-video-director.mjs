@@ -1,5 +1,5 @@
 import assert from 'node:assert/strict';
-import { selectImageToVideoHeroShot, selectImageToVideoShots, buildImageToVideoPrompt, resolveAssignedMerchantFile, isStillImageFile } from '../src/image-to-video-director.js';
+import { selectImageToVideoHeroShot, selectImageToVideoShots, buildImageToVideoPrompt, resolveAssignedMerchantFile, isStillImageFile, selectVideoModelForShot } from '../src/image-to-video-director.js';
 
 const files = [
   new File(['a'], 'storefront.jpg', { type: 'image/jpeg' }),
@@ -95,3 +95,10 @@ const fallbackMotionPrompt = buildImageToVideoPrompt({
 assert.match(fallbackMotionPrompt, /微距缓慢推进/);
 assert.match(fallbackMotionPrompt, /真实菜品纹理/);
 console.log('Director motion and visual intent propagation tests passed.');
+
+const videoModels = ['kling-v2.0', 'bytedance/seedance-2.0', 'wan2.2'];
+assert.equal(selectVideoModelForShot({ role: '招牌菜品细节特写', story_beat: 'detail' }, videoModels), 'kling-v2.0');
+assert.equal(selectVideoModelForShot({ role: '酒店客房空间展示', story_beat: 'reveal' }, videoModels), 'bytedance/seedance-2.0');
+assert.equal(selectVideoModelForShot({ role: '顾客体验服务动作' }, videoModels), 'kling-v2.0');
+assert.equal(selectVideoModelForShot({ role: '普通门店介绍' }, []), '');
+console.log('Role-aware multi-model selection tests passed.');

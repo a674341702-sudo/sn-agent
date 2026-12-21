@@ -8,7 +8,7 @@ This CloudBase HTTP function is the server-side gateway for SN's merchant video 
 |---|---|---|
 | AI director and storyboard | TokenHub OpenAI-compatible vision model (Hy4-Flash) | `POST /sn-agent-ai` or `POST /v1/director/generate` |
 | Image enhancement | Tencent Cloud TIIA `EnhanceImage` | `GET /v1/providers`, `POST /v1/images/upscale` |
-| Dynamic hero shot | Tencent Cloud Hunyuan Video VCLM API `SubmitImageToVideoGeneralJob` | `GET /v1/capabilities`, `POST /v1/video/generate`, `GET /v1/video/jobs/{job_id}`, `GET /v1/video/jobs/{job_id}/result` |
+| Dynamic hero shot | Tencent Cloud Hunyuan Video VCLM or Atlas Cloud multi-model video API | `GET /v1/capabilities`, `POST /v1/video/generate`, `GET /v1/video/jobs/{job_id}`, `GET /v1/video/jobs/{job_id}/result` |
 | Chinese narration | Tencent Cloud TTS `TextToVoice` | `GET /v1/voices`, `POST /v1/tts` |
 
 The image enhancement adapter calls Tencent Cloud TIIA `EnhanceImage` with TC3-HMAC-SHA256 signing and returns the enhanced image's Base64 data URL. The Hunyuan adapter submits an asynchronous Tencent VCLM image-to-video job and returns the short-lived signed Tencent COS MP4 URL. If Tencent VCLM temporarily reports resource exhaustion, SN keeps the local-motion fallback and does not call an unapproved TokenHub video model. The Android APK downloads the MP4 directly through Capacitor's native HTTP layer, avoiding WebView CORS and keeping CloudBase's 6 MB HTTP response limit clear. Source images are compressed in the APK before Base64 encoding so CloudBase request events remain below 6 MB. Mandarin narration uses Tencent Cloud `TextToVoice`, splits long copy into safe segments, and returns audio data URLs for the app to join.
@@ -55,3 +55,25 @@ node --check backend/cloudbase-ai/tencent-media.js
 ```
 
 These tests use mocked upstream responses and do not submit live model jobs.
+
+## Optional Atlas Cloud video engine
+
+SN can keep Tencent Hunyuan as its current engine or select Atlas Cloud as an additional multi-model engine. Atlas credentials stay in CloudBase runtime secrets and are never shipped to the APK.
+
+| Environment variable | Purpose |
+|---|---|
+| `SN_ATLAS_API_KEY` | Atlas Cloud API key |
+| `SN_ATLAS_VIDEO_MODEL` | Default allowlisted Atlas video model ID |
+| `SN_ATLAS_VIDEO_MODELS` | Comma-separated allowlist of model IDs SN may select per shot |
+| `SN_VIDEO_PROVIDER` | `atlas_cloud` or `tencent_hunyuan`; deployment defaults to Atlas when its key and default model are present |
+| `SN_VIDEO_JOB_TOKEN_SECRET` | Optional dedicated signing secret for user-bound video job tokens; existing Tencent SecretKey remains the compatibility fallback |
+
+The Atlas adapter uses the documented upload → asynchronous prediction → result URL flow. The client can choose only a model included in the server-side allowlist; arbitrary model IDs are rejected. The API key is never accepted from the browser. Atlas generation is not called during build tests.
+
+For a first Atlas test, add the Atlas secrets to the GitHub repository Actions secrets, set a default model ID and a short explicit allowlist, then run the CloudBase deployment workflow. Do not enable production generation until a real merchant photo has passed upload, generation, polling, MP4 download, and visual-QC acceptance.
+
+## Visual quality gate
+
+The APK samples four frames from each generated clip and compares them with the original merchant photo using the configured server-side vision model. If a configured visual judge rejects a clip, SN allows one correction generation only; if the retry still fails, it keeps the original merchant photo rather than importing a defective AI clip. If the visual judge is unavailable, the clip is marked unverified in diagnostics and no automatic pass is claimed. The endpoint uses the existing `/v1/video/vision` route with task `generated_clip_quality`; remote vision calls remain subject to the provider gateway's explicit enablement and daily call limit.
+
+Reference-ad analysis continues to use PySceneDetect cut timing plus multimodal keyframe understanding. SN now converts those observations into an abstract director recipe (opening hook, pacing, shot sizes, camera movement, caption rhythm) and passes it to the merchant director; source frames, source audio, logos, and branding are not copied into the merchant video.

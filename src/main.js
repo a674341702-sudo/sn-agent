@@ -645,7 +645,7 @@ function bindHomeDashboard() {
                 // At most one paid correction attempt is allowed for each shot.
                 try {
                   button.textContent = '正在检查镜头真实度 ' + (index + 1) + '/' + dynamicShots.length + '…';
-                  const firstAudit = await auditGeneratedVideoClip(candidate.file, acceptedVideoFile, candidate.shot);
+                  const firstAudit = await auditGeneratedVideoClip(candidate.file, acceptedVideoFile, candidate.shot, { signal: controller.signal });
                   if (!firstAudit.configured) visualAuditUnavailable = true;
                   if (firstAudit.configured && firstAudit.quality && !firstAudit.quality.pass) {
                     const correction = [
@@ -669,7 +669,7 @@ function bindHomeDashboard() {
                         signal: controller.signal
                       });
                       if (retryVideoFile && String(retryVideoFile.type).startsWith('video/')) {
-                        const retryAudit = await auditGeneratedVideoClip(candidate.file, retryVideoFile, candidate.shot);
+                        const retryAudit = await auditGeneratedVideoClip(candidate.file, retryVideoFile, candidate.shot, { signal: controller.signal });
                         if (!retryAudit.configured) visualAuditUnavailable = true;
                         if (retryAudit.quality?.pass === true) {
                           acceptedVideoFile = retryVideoFile;

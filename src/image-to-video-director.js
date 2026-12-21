@@ -84,7 +84,7 @@ const MOTION_PROMPTS = Object.freeze({
 });
 
 function cleanPromptPart(value, limit) {
-  return [...String(value || '').replace(/[。！？；]/g, '').replace(/\\s+/g, ' ').trim()]
+  return [...String(value || '').replace(/[。！？；]/g, '').replace(/\s+/g, ' ').trim()]
     .slice(0, limit).join('');
 }
 

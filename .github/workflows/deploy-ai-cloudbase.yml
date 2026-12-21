@@ -90,6 +90,11 @@ jobs:
           SN_AI_BASE_URL: ${{ secrets.SN_AI_BASE_URL }}
           SN_AI_MODEL: ${{ secrets.SN_AI_MODEL }}
           SN_AI_PROVIDER: ${{ secrets.SN_AI_PROVIDER }}
+          SN_ATLAS_API_KEY: ${{ secrets.SN_ATLAS_API_KEY }}
+          SN_ATLAS_VIDEO_MODEL: ${{ secrets.SN_ATLAS_VIDEO_MODEL }}
+          SN_ATLAS_VIDEO_MODELS: ${{ secrets.SN_ATLAS_VIDEO_MODELS }}
+          SN_VIDEO_PROVIDER: ${{ secrets.SN_VIDEO_PROVIDER }}
+          SN_VIDEO_JOB_TOKEN_SECRET: ${{ secrets.SN_VIDEO_JOB_TOKEN_SECRET }}
         run: |
           node <<'NODE'
           const fs = require('fs');
@@ -116,6 +121,11 @@ jobs:
                 SN_AI_BASE_URL: process.env.SN_AI_BASE_URL,
                 SN_AI_MODEL: process.env.SN_AI_MODEL,
                 SN_AI_PROVIDER: process.env.SN_AI_PROVIDER,
+                SN_ATLAS_API_KEY: process.env.SN_ATLAS_API_KEY,
+                SN_ATLAS_VIDEO_MODEL: process.env.SN_ATLAS_VIDEO_MODEL,
+                SN_ATLAS_VIDEO_MODELS: process.env.SN_ATLAS_VIDEO_MODELS,
+                SN_VIDEO_PROVIDER: process.env.SN_VIDEO_PROVIDER || (process.env.SN_ATLAS_API_KEY ? 'atlas_cloud' : 'tencent_hunyuan'),
+                SN_VIDEO_JOB_TOKEN_SECRET: process.env.SN_VIDEO_JOB_TOKEN_SECRET,
                 CORS_ORIGINS: 'https://a674341702-sudo.github.io,capacitor://localhost,http://localhost,https://localhost'
               }
             }]

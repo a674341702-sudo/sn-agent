@@ -292,6 +292,10 @@ process.env.SN_VISION_API_KEY = 'test-vision-key';
 process.env.SN_VISION_BASE_URL = 'https://vision.example/v1';
 process.env.SN_VISION_MODEL = 'test-vision-model';
 process.env.SN_VISION_PROVIDER = 'test-vision';
+const visionCapabilities = await main(routeEvent('GET', '/sn-agent-ai/v1/capabilities', 'user-a-session', undefined, '198.51.100.189'));
+assert.equal(visionCapabilities.statusCode, 200);
+assert.equal(JSON.parse(visionCapabilities.body).video_vision, true);
+assert.equal(JSON.parse(visionCapabilities.body).provider_slots.vision_analysis.model, 'test-vision-model');
 global.fetch = async (url, options = {}) => {
   if (String(url).includes('/auth/v1/user/me')) {
     return new Response(JSON.stringify({ sub: 'user-a' }), { status: 200 });

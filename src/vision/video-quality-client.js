@@ -1,4 +1,5 @@
 import { getAiServiceUrl } from '../ai-service-client.js';
+import { getCloudBaseAccessToken } from '../cloudbase-storage-client.js';
 
 const MAX_FRAME_BYTES = 1024 * 1024;
 const MAX_SOURCE_BYTES = 20 * 1024 * 1024;
@@ -111,6 +112,7 @@ export async function auditGeneratedVideoClip(sourceImage, videoBlob, shot = {},
   signal,
   fetchImpl = globalThis.fetch,
   config,
+  getAccessToken = getCloudBaseAccessToken,
   captureFrames = captureGeneratedFrames
 } = {}) {
   const endpoint = getAiServiceUrl('videoVision', config);
@@ -146,9 +148,14 @@ export async function auditGeneratedVideoClip(sourceImage, videoBlob, shot = {},
   };
   const serializedBody = JSON.stringify(requestBody);
   if (serializedBody.length > 12 * 1024 * 1024) throw new Error('视觉质检图片总量超过12MB');
+  const accessToken = await getAccessToken();
   const response = await fetchImpl(endpoint, {
     method: 'POST',
-    headers: { Accept: 'application/json', 'Content-Type': 'application/json' },
+    headers: {
+      Accept: 'application/json',
+      'Content-Type': 'application/json',
+      Authorization: 'Bearer ' + accessToken
+    },
     body: serializedBody,
     signal,
     cache: 'no-store',

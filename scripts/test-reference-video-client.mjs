@@ -23,8 +23,11 @@ const segments = await analyzeReferenceVideoKeyframes(frames, [1.2, 5.5], 12, {
 assert.equal(captured.url, 'https://video.example.com/v1/video/vision');
 assert.equal(captured.options.credentials, 'omit');
 assert.equal(captured.options.cache, 'no-store');
-assert.equal(captured.options.headers['Content-Type'], undefined);
-assert.equal(captured.options.body.getAll('keyframes').length, 2);
+assert.equal(captured.options.headers['Content-Type'], 'application/json');
+const referenceBody = JSON.parse(captured.options.body);
+assert.equal(referenceBody.task, 'reference_video');
+assert.equal(referenceBody.keyframes.length, 2);
+assert.deepEqual(referenceBody.timestamps_seconds, [1.2, 5.5]);
 assert.deepEqual(segments.map(s => s.scene), ['门头', '产品']);
 assert.equal(await analyzeReferenceVideoKeyframes(frames, [1, 2], 10, { config: {} }), null);
 await assert.rejects(() => analyzeReferenceVideoKeyframes(frames, [1], 10, {

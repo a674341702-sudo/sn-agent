@@ -40,6 +40,7 @@ public class MediaSaverPlugin extends Plugin {
 
     @PluginMethod
     public void downloadVideoToCache(PluginCall call) {
+        new Thread(() -> {
         String source = call.getString("url", "");
         File target = null;
         HttpURLConnection connection = null;
@@ -105,6 +106,7 @@ public class MediaSaverPlugin extends Plugin {
         } finally {
             if (connection != null) connection.disconnect();
         }
+        }, "SN-COS-video-download").start();
     }
 
     @PluginMethod

@@ -5,7 +5,10 @@ const DEFAULT_BASE = 'https://tokenhub.tencentmaas.com/v1';
 function getVisionConfig(env = process.env) {
   const apiKey = String(env.SN_VISION_API_KEY || env.SN_DIRECTOR_API_KEY || env.SN_AI_API_KEY || env.TOKENHUB_API_KEY || '').trim();
   const baseUrl = String(env.SN_VISION_BASE_URL || env.SN_DIRECTOR_BASE_URL || env.SN_AI_BASE_URL || DEFAULT_BASE).trim().replace(/\/+$/, '');
-  const model = String(env.SN_VISION_MODEL || '').trim();
+  const explicitVisionModel = String(env.SN_VISION_MODEL || '').trim();
+  const directorModel = String(env.SN_DIRECTOR_MODEL || env.SN_AI_MODEL || env.TOKENHUB_MODEL || '').trim();
+  const multimodalDefaults = new Set(['hy4', 'hy4-flash', 'glm-5.4', 'glm-5.3-flash', 'glm-5.3-flashx']);
+  const model = explicitVisionModel || (multimodalDefaults.has(directorModel.toLowerCase()) ? directorModel : '');
   const apiPath = String(env.SN_VISION_API_PATH || '/chat/completions').trim();
   if (!apiKey || !model) return null;
   let parsed;
@@ -64,8 +67,7 @@ async function callVisionModel({ system, userText, images, env = process.env, fe
       model: config.model,
       messages: [{ role: 'system', content: system }, { role: 'user', content }],
       temperature: 0.1,
-      max_tokens: 1400,
-      enable_thinking: false
+      max_tokens: 1400
     }),
     signal: AbortSignal.timeout(90000),
     redirect: 'error'

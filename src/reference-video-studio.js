@@ -204,7 +204,7 @@ export function initReferenceVideoStudio(workflowModal) {
         workflowModal.dataset.referenceAnalysis = JSON.stringify({ visual: analysis || [], cuts: cuts || null });
         const sections = [];
         if (cuts?.cuts?.length) {
-          sections.push('【PySceneDetect镜头切点】共识别 ' + cuts.shot_count + ' 个镜头段落，平均每镜头 ' + cuts.average_shot_seconds.toFixed(1) + ' 秒。');
+          sections.push('【' + String(cuts.engine || '镜头切点分析') + '】共识别 ' + cuts.shot_count + ' 个镜头段落，平均每镜头 ' + cuts.average_shot_seconds.toFixed(1) + ' 秒。');
           sections.push(cuts.cuts.slice(0, 30).map(segment =>
             segment.start_seconds.toFixed(1) + '–' + segment.end_seconds.toFixed(1) + '秒（' + segment.duration_seconds.toFixed(1) + '秒）'
           ).join('；'));
@@ -225,7 +225,7 @@ export function initReferenceVideoStudio(workflowModal) {
         $('xzw-reference-notes').value = generatedNotes;
         workflowModal.dataset.referenceNotes = generatedNotes.slice(0, 4000);
         const visualStatus = analysis?.length ? 'AI画面识别 ' + analysis.length + ' 段' : '视觉模型未配置';
-        const cutStatus = cuts?.cuts?.length ? 'PySceneDetect识别 ' + cuts.shot_count + ' 个镜头，平均 ' + cuts.average_shot_seconds.toFixed(1) + ' 秒/镜头' : '镜头切点服务不可用';
+        const cutStatus = cuts?.cuts?.length ? String(cuts.engine || '镜头分析') + '识别 ' + cuts.shot_count + ' 个镜头，平均 ' + cuts.average_shot_seconds.toFixed(1) + ' 秒/镜头' : '镜头切点分析不可用';
         plan.textContent = '参考片分析完成：' + cutStatus + '；' + visualStatus + '。分析结果已填入导演参考笔记。\n\n' + sections.join('\n\n');
       } else {
         const errors = [analysisResult, cutResult].filter(item => item.status === 'rejected').map(item => item.reason?.message).filter(Boolean);

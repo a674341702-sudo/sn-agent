@@ -17,7 +17,7 @@ assert.match(source, /configured_unverified/);
 assert.match(source, /getVisionConfig/);
 assert.match(source, /analyzeGeneratedClipQuality/);
 assert.match(source, /analyzeReferenceVideoKeyframes/);
-assert.match(source, /\\/v1\\/video\\/vision/);
+assert.ok(source.includes("/v1/video/vision"));
 assert.match(source, /实时资源容量与任务权限须以实际任务结果为准/);
 assert.match(mediaSource, /RequestId: /);
 assert.match(source, /path\.endsWith\('\/v1\/tts'\)/);

@@ -66,6 +66,12 @@ const result = await getAtlasVideoResult({
   }), { status: 200 })
 });
 assert.equal(result.video_url, 'https://cdn.atlascloud.ai/result.mp4');
+await assert.rejects(() => getAtlasVideoResult({
+  jobId: 'prediction-123', env,
+  fetchImpl: async () => new Response(JSON.stringify({
+    data: { status: 'completed', outputs: ['https://evil.example.com/video.mp4'] }
+  }), { status: 200 })
+}), /不属于受信任/);
 
 await assert.rejects(() => getAtlasVideoResult({
   jobId: 'prediction-123', env,

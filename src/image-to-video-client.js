@@ -76,7 +76,7 @@ export async function generateImageToVideoClip({
 } = {}) {
   if (enabled !== true) throw new Error('图片转视频尚未由用户明确启用');
   if (capabilities?.available !== true || capabilities?.providerConfigured !== true || capabilities?.providerEnabled !== true) {
-    throw new Error('腾讯云混元图生视频能力尚未启用');
+    throw new Error('SN 图生视频引擎尚未启用');
   }
   if (!isImageBlob(image)) throw new Error('图片转视频只支持 JPG、PNG 或 WebP 图片');
   
@@ -86,7 +86,7 @@ export async function generateImageToVideoClip({
   if (!['portrait', 'landscape'].includes(orientation)) throw new Error('视频方向只支持竖屏或横屏');
   if (typeof fetchImpl !== 'function') throw new Error('当前环境不支持网络请求');
   const endpoint = getAiServiceUrl('imageToVideo', config);
-  if (!endpoint) throw new Error('腾讯云统一 AI 服务尚未配置');
+  if (!endpoint) throw new Error('SN 统一 AI 视频服务尚未配置');
   const accessToken = await getAccessToken();
   const dataUrl = await imageBlobToDataUrl(image, { forceJpeg: String(image.type || '').toLowerCase() === 'image/webp' });
   const response = await fetchImpl(endpoint, {
@@ -112,7 +112,7 @@ export async function generateImageToVideoClip({
     throw new Error(payload?.message || payload?.error || ('腾讯混元图生视频提交失败（HTTP ' + response.status + '）'));
   }
   const jobId = String(payload.job_id || payload.task_id).trim();
-  if (!/^[a-zA-Z0-9_.-]{6,256}$/.test(jobId)) throw new Error('腾讯混元没有返回有效任务编号');
+  if (!/^[a-zA-Z0-9_.-]{6,256}$/.test(jobId)) throw new Error('视频引擎没有返回有效任务编号');
 
   const statusUrl = getAiServiceUrl('videoJob', config).replace('{job_id}', encodeURIComponent(jobId));
   const resultUrl = getAiServiceUrl('videoResult', config).replace('{job_id}', encodeURIComponent(jobId));
@@ -129,17 +129,17 @@ export async function generateImageToVideoClip({
       credentials: 'omit'
     });
     const status = await statusResponse.json().catch(() => null);
-    if (!statusResponse.ok) throw new Error(status?.message || ('查询腾讯混元视频任务失败（HTTP ' + statusResponse.status + '）'));
+    if (!statusResponse.ok) throw new Error(status?.message || ('查询视频生成任务失败（HTTP ' + statusResponse.status + '）'));
     if (status?.status === 'failed') {
       const detail = typeof status.error === 'string' ? status.error : status.error?.message || status.message;
-      throw new Error(detail || '腾讯混元视频生成失败');
+      throw new Error(detail || '视频生成失败');
     }
     if (status?.status === 'completed' || status?.status === 'succeeded' || status?.status === 'DONE') {
       completed = true;
       break;
     }
   }
-  if (!completed) throw new Error('腾讯混元图生视频任务等待超时，可稍后重新生成');
+  if (!completed) throw new Error('图生视频任务等待超时，可稍后重新生成');
 
   const resultResponse = await fetchImpl(resultUrl, {
     method: 'GET',
@@ -151,23 +151,23 @@ export async function generateImageToVideoClip({
   const result = await resultResponse.json().catch(() => null);
   if (!resultResponse.ok || typeof result?.video_url !== 'string' ||
       !result.video_url.startsWith('https://')) {
-    throw new Error(result?.message || result?.error || ('下载腾讯混元视频结果失败（HTTP ' + resultResponse.status + '）'));
+    throw new Error(result?.message || result?.error || ('获取视频结果失败（HTTP ' + resultResponse.status + '）'));
   }
   // Android uses a native streaming downloader to avoid COS CORS restrictions
   // in WebView. Other platforms keep the normal fetch path.
   const downloaded = await downloadTencentVideoBlob(result.video_url, { fetchImpl, signal });
   const contentType = String(downloaded?.contentType || '').toLowerCase();
   if (contentType && !contentType.includes('video/mp4') && !contentType.includes('application/octet-stream')) {
-    throw new Error('腾讯混元返回的文件不是 MP4 视频');
+    throw new Error('视频引擎返回的文件不是 MP4 视频');
   }
   const blob = downloaded?.blob;
   if (!blob || blob.size < 1024 || blob.size > 80 * 1024 * 1024) {
-    throw new Error('腾讯混元视频文件大小异常，已停止导入');
+    throw new Error('视频文件大小异常，已停止导入');
   }
   const signature = new Uint8Array(await blob.slice(0, 8).arrayBuffer());
   if (signature.length < 8 || signature[4] !== 0x66 || signature[5] !== 0x74 ||
       signature[6] !== 0x79 || signature[7] !== 0x70) {
-    throw new Error('腾讯混元返回的文件不是有效 MP4，已停止导入');
+    throw new Error('视频引擎返回的文件不是有效 MP4，已停止导入');
   }
   return new File([blob], 'sn-ai-hero-shot.mp4', { type: 'video/mp4', lastModified: Date.now() });
 }

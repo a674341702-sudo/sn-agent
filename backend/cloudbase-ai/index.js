@@ -271,10 +271,19 @@ function verifyVideoJobToken(token, uid, env = process.env) {
   if (!secret) return null;
   const expected = crypto.createHmac('sha256', secret).update(parts[0]).digest();
   let actual;
-  try { actual = Buffer.from(parts[1], 'base64url'); } catch { return null; }
-  if (actual.length !== expected.length || !crypto.timingSafeEqual(actual, expected)) return null;
+  let payloadBuffer;
   try {
-    const payload = JSON.parse(Buffer.from(parts[0], 'base64url').toString('utf8'));
+    actual = Buffer.from(parts[1], 'base64url');
+    payloadBuffer = Buffer.from(parts[0], 'base64url');
+  } catch { return null; }
+  // Reject non-canonical base64url spellings. Different trailing pad bits can
+  // decode to the same bytes and otherwise make a tampered token look valid.
+  if (actual.toString('base64url') !== parts[1] ||
+      payloadBuffer.toString('base64url') !== parts[0] ||
+      actual.length !== expected.length ||
+      !crypto.timingSafeEqual(actual, expected)) return null;
+  try {
+    const payload = JSON.parse(payloadBuffer.toString('utf8'));
     const jobId = String(payload.job_id || '');
     if (String(payload.uid || '') !== String(uid || '') ||
         !Number.isFinite(payload.expires_at) || payload.expires_at <= Date.now() ||

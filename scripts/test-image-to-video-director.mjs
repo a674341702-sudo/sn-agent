@@ -64,3 +64,16 @@ assert.deepEqual(selectedShots.map(item => item.fileIndex), [0, 1, 2], 'Prefer h
 assert.equal(new Set(selectedShots.map(item => item.fileIndex)).size, 3, 'Never generate the same source twice');
 assert.equal(selectImageToVideoShots({ files: multiFiles, orderedAssignments: multiFiles.map((file, index) => ({ fileIndex: index, shotIndex: index })), shotPlan: multiShots, maxShots: 30 }).length, 5, 'Never select more stills than available');
 console.log('Multi-shot image-to-video director tests passed.');
+
+assert.ok([...prompt].length <= 200, 'Hunyuan prompt must fit the provider 200-character limit');
+assert.match(prompt, /保持原图主体外观/);
+assert.match(prompt, /禁止变形/);
+const roomPrompt = buildImageToVideoPrompt({ shot: { role: '酒店客房空间展示', story_beat: 'reveal' }, industry: '酒店', shop: '示例酒店' });
+assert.ok([...roomPrompt].length <= 200);
+assert.match(roomPrompt, /沿原空间缓慢横移并轻推/);
+assert.match(roomPrompt, /禁止变形/);
+const dishPrompt = buildImageToVideoPrompt({ shot: { role: '招牌菜品细节特写', story_beat: 'detail' } });
+assert.ok([...dishPrompt].length <= 200);
+assert.match(dishPrompt, /微距缓慢推进/);
+assert.match(dishPrompt, /主体清晰稳定/);
+console.log('Hunyuan prompt length and motion-fidelity guardrail tests passed.');

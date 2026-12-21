@@ -135,7 +135,11 @@ assert.doesNotMatch(mainSource, /sn-image-motion-optin/, 'AI motion generation m
 assert.match(mainSource, /enabled:\s*true/);
 assert.match(mainSource, /selectImageToVideoShots/);
 assert.match(mainSource, /maxShots:\s*Math\.min\(3, selectedFiles\.length\)/);
-assert.match(mainSource, /selectedFiles\[candidate\.fileIndex\]\s*=\s*aiVideoFile/);
+assert.match(mainSource, /selectedFiles\[candidate\.fileIndex\]\s*=\s*acceptedVideoFile/);
+assert.match(mainSource, /auditGeneratedVideoClip\(candidate\.file, acceptedVideoFile, candidate\.shot\)/);
+assert.match(mainSource, /自动修正一次/);
+assert.match(mainSource, /retryAudit\.quality\?\.pass === true/);
+assert.match(mainSource, /保留商家原始照片/);
 assert.match(mainSource, /for \(let index = 0; index < dynamicShots\.length; index \+= 1\)/);
 assert.match(mainSource, /16 \* 60 \* 1000/, 'outer image-to-video timeout must not cancel the 15-minute GPU job polling window');
 assert.match(mainSource, /不会把本地运镜冒充成 AI 视频/);

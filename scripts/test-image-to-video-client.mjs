@@ -137,7 +137,7 @@ assert.match(mainSource, /enabled:\s*true/);
 assert.match(mainSource, /selectImageToVideoShots/);
 assert.match(mainSource, /maxShots:\s*Math\.min\(capabilities\.provider === 'atlas_cloud' \? 5 : 3, selectedFiles\.length\)/);
 assert.match(mainSource, /selectedFiles\[candidate\.fileIndex\]\s*=\s*acceptedVideoFile/);
-assert.match(mainSource, /auditGeneratedVideoClip\(candidate\.file, acceptedVideoFile, candidate\.shot\)/);
+assert.match(mainSource, /auditGeneratedVideoClip\(candidate\.file, acceptedVideoFile, candidate\.shot, \{ signal: controller\.signal \}\)/);
 assert.match(mainSource, /自动修正一次/);
 assert.match(mainSource, /retryAudit\.quality\?\.pass === true/);
 assert.match(mainSource, /保留商家原始照片/);

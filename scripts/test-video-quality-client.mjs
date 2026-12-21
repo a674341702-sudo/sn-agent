@@ -32,7 +32,7 @@ assert.equal(request.options.headers['Content-Type'], 'application/json');
 const sentBody = JSON.parse(request.options.body);
 assert.equal(sentBody.task, 'generated_clip_quality');
 assert.equal(sentBody.keyframes.length, 4);
-assert.match(sentBody.source_image_data_url, /^data:image\\/jpeg;base64,/);
+assert.ok(sentBody.source_image_data_url.startsWith('data:image/jpeg;base64,'));
 assert.deepEqual(sentBody.shot_context, {
   role: '酒店客房空间展示', story_beat: 'reveal', visual: '', motion: 'pan_left_to_right'
 });

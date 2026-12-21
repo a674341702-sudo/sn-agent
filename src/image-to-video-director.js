@@ -74,7 +74,7 @@ export function buildImageToVideoPrompt({ shot = {}, industry = '', shop = '' } 
   let movement = '镜头极缓慢稳定推进';
   if (/客房|房间|大厅|空间|环境/.test(role)) movement = '镜头沿原空间缓慢横移并轻推';
   else if (/门头|招牌文字|店招|外观/.test(role)) movement = '镜头平稳揭示门店后轻推';
-  else if (/菜品|产品|商品|细节/.test(role)) movement = '微距推进，缓慢突出真实质感';
+  else if (/菜品|产品|商品|细节/.test(role)) movement = '微距缓慢推进突出真实质感';
   else if (beat === 'hook') movement = '平滑建立主体后轻推';
   const context = [String(industry || '').trim(), String(shop || '').trim()]
     .filter(Boolean).join('·').replace(/[。！？；]/g, '').slice(0, 24);

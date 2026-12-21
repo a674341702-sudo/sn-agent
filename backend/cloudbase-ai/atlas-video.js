@@ -115,8 +115,9 @@ async function getAtlasVideoResult({ jobId, env = process.env, fetchImpl = globa
   const videoUrl = String(result.videos?.[0]?.url || '').trim();
   let parsed;
   try { parsed = new URL(videoUrl); } catch { throw new Error('Atlas Cloud 已完成任务但没有返回有效视频地址'); }
-  if (parsed.protocol !== 'https:' || parsed.username || parsed.password) {
-    throw new Error('Atlas Cloud 视频结果地址不安全');
+  if (parsed.protocol !== 'https:' || parsed.username || parsed.password ||
+      !(parsed.hostname === 'atlascloud.ai' || parsed.hostname.endsWith('.atlascloud.ai'))) {
+    throw new Error('Atlas Cloud 视频结果地址不属于受信任的 Atlas Cloud CDN');
   }
   return { success: true, video_url: parsed.toString(), provider: 'Atlas Cloud' };
 }

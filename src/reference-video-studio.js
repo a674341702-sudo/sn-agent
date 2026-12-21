@@ -1,4 +1,5 @@
 import { analyzeReferenceVideoKeyframes, analyzeReferenceVideoCuts } from './vision/reference-video-client.js';
+import { buildReferenceVideoRecipe, formatReferenceVideoRecipe } from './vision/reference-video-recipe.js';
 
 /**
  * Reference-video study mode.
@@ -218,7 +219,9 @@ export function initReferenceVideoStudio(workflowModal) {
         } else {
           sections.push('说明：当前只完成镜头切点/节奏统计，尚未识别景别、运镜和画面主体；这些视觉判断需要配置视觉模型。');
         }
-        const generatedNotes = '参考视频分析（仅学习抽象拍摄方法，不复用原视频素材）：\n' + sections.join('\n');
+        const recipe = buildReferenceVideoRecipe({ visualSegments: analysis || [], cuts, duration });
+        const recipeText = formatReferenceVideoRecipe(recipe);
+        const generatedNotes = '参考视频分析（仅学习抽象拍摄方法，不复用原视频素材）：\n' + sections.join('\n') + (recipeText ? '\n\n' + recipeText : '');
         $('xzw-reference-notes').value = generatedNotes;
         workflowModal.dataset.referenceNotes = generatedNotes.slice(0, 4000);
         const visualStatus = analysis?.length ? 'AI画面识别 ' + analysis.length + ' 段' : '视觉模型未配置';

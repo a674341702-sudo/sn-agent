@@ -16,7 +16,7 @@ const capability = await getImageToVideoCapabilities({
     }) };
   }
 });
-assert.deepEqual(capability, { configured: true, available: true, engine: 'wan2.2-ti2v-5b', reason: null, providerConfigured: true, providerEnabled: true, providerStatus: 'configured_adapter_ready_unverified', provider: 'Atlas Cloud', model: 'kling-v2.0', models: ['kling-v2.0', 'bytedance/seedance-2.0'], vramGb: null });
+assert.deepEqual(capability, { configured: true, available: true, engine: 'wan2.2-ti2v-5b', reason: null, providerConfigured: true, providerEnabled: true, providerStatus: 'configured_adapter_ready_unverified', provider: 'atlas_cloud', model: 'kling-v2.0', models: ['kling-v2.0', 'bytedance/seedance-2.0'], vramGb: null });
 
 const unavailable = await getImageToVideoCapabilities({
   config: { aiEndpoint: 'https://sn.example.com' },

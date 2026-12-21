@@ -1,5 +1,6 @@
 const crypto = require('node:crypto');
 const { upscaleImageWithTencentTiia, submitHunyuanImageToVideo, describeHunyuanImageToVideo, downloadHunyuanVideo, getTencentVoiceCatalog, synthesizeTencentTts } = require('./tencent-media');
+const { submitAtlasImageToVideo, describeAtlasImageToVideo, getAtlasVideoResult, atlasConfig } = require('./atlas-video');
 
 const allowedOrigins = new Set(
   String(process.env.CORS_ORIGINS || process.env.CORS_ORIGIN || "https://a674341702-sudo.github.io")
@@ -305,11 +306,20 @@ function providerConfiguration() {
   );
   const tencentImageEnabled = tencentImageConfigured &&
     String(process.env.SN_TENCENT_TIIA_ENABLED || '').toLowerCase() === 'true';
+  const atlasVideoConfigured = Boolean(process.env.SN_ATLAS_API_KEY && process.env.SN_ATLAS_VIDEO_MODEL &&
+    (process.env.SN_VIDEO_JOB_TOKEN_SECRET || process.env.SN_TENCENT_SECRET_KEY || process.env.TCB_SECRET_KEY));
+  const requestedVideoProvider = String(process.env.SN_VIDEO_PROVIDER || '').trim().toLowerCase();
+  const videoProvider = requestedVideoProvider || (atlasVideoConfigured ? 'atlas_cloud' : 'tencent_hunyuan');
+  const atlasVideoEnabled = videoProvider === 'atlas_cloud' && atlasVideoConfigured;
+  const tencentVideoEnabled = videoProvider === 'tencent_hunyuan' && tencentImageConfigured;
   return {
     director: Boolean(tokenHubKey),
     upscale: tencentImageEnabled,
     upscaleConfigured: tencentImageConfigured,
-    imageToVideo: Boolean((process.env.SN_TENCENT_SECRET_ID || process.env.TCB_SECRET_ID) && (process.env.SN_TENCENT_SECRET_KEY || process.env.TCB_SECRET_KEY)),
+    atlasVideoConfigured,
+    atlasVideoEnabled,
+    videoProvider,
+    imageToVideo: atlasVideoEnabled || tencentVideoEnabled,
     tts: tencentImageConfigured
   };
 }
@@ -351,7 +361,14 @@ exports.main = async (event = {}) => {
       providers: {
         director_llm: { configured: ready.director, enabled: ready.director, provider: '腾讯云 TokenHub', model: process.env.SN_DIRECTOR_MODEL || process.env.SN_AI_MODEL || 'hy4-flash' },
         upscale: { configured: ready.upscaleConfigured, enabled: ready.upscale, provider: '腾讯云图像处理', model: 'EnhanceImage', reason: ready.upscale ? '' : '腾讯云 TIIA EnhanceImage 尚未在控制台启用' },
-        image_to_video: { configured: ready.imageToVideo, enabled: ready.imageToVideo, provider: '腾讯云混元生视频', model: 'SubmitImageToVideoGeneralJob' },
+        image_to_video: {
+          configured: ready.imageToVideo, enabled: ready.imageToVideo,
+          provider: ready.videoProvider === 'atlas_cloud' ? 'Atlas Cloud' : '腾讯云混元生视频',
+          model: ready.videoProvider === 'atlas_cloud' ? (process.env.SN_ATLAS_VIDEO_MODEL || '') : 'SubmitImageToVideoGeneralJob',
+          available_models: ready.videoProvider === 'atlas_cloud'
+            ? String(process.env.SN_ATLAS_VIDEO_MODELS || process.env.SN_ATLAS_VIDEO_MODEL || '').split(',').map(value => value.trim()).filter(Boolean).slice(0, 20)
+            : ['SubmitImageToVideoGeneralJob']
+        },
         tts: { configured: ready.tts, enabled: ready.tts, provider: '腾讯云语音合成', model: 'TextToVoice' }
       }
     }, origin);
@@ -362,20 +379,27 @@ exports.main = async (event = {}) => {
     return json(200, {
       success: true,
       image_to_video: ready.imageToVideo,
-      image_to_video_engine: ready.imageToVideo ? '腾讯云混元生视频 API' : null,
+      image_to_video_engine: ready.imageToVideo
+        ? (ready.videoProvider === 'atlas_cloud' ? 'Atlas Cloud 多模型异步视频 API' : '腾讯云混元生视频 API') : null,
+      image_to_video_provider: ready.imageToVideo ? ready.videoProvider : null,
+      video_model_catalog: ready.videoProvider === 'atlas_cloud'
+        ? String(process.env.SN_ATLAS_VIDEO_MODELS || process.env.SN_ATLAS_VIDEO_MODEL || '').split(',').map(value => value.trim()).filter(Boolean).slice(0, 20)
+        : [],
       image_to_video_reason: ready.imageToVideo
-        ? 'API 凭证已配置，但不代表腾讯云实时资源可用；以实际任务提交与查询结果为准'
-        : '腾讯云混元生视频 API 凭证尚未注入云函数',
+        ? (ready.videoProvider === 'atlas_cloud'
+          ? 'Atlas Cloud 模型已配置；生成能力仍需真实任务验证'
+          : '腾讯云凭证已配置，但不代表混元实时资源可用；以实际任务提交与查询结果为准')
+        : '尚未配置已启用的视频生成引擎',
       provider_slots: {
         image_to_video: {
           configured: ready.imageToVideo,
           enabled: ready.imageToVideo,
           status: ready.imageToVideo ? 'configured_unverified' : 'not_configured',
-          provider: '腾讯云混元生视频',
-          model: 'SubmitImageToVideoGeneralJob',
+          provider: ready.videoProvider === 'atlas_cloud' ? 'Atlas Cloud' : '腾讯云混元生视频',
+          model: ready.videoProvider === 'atlas_cloud' ? (process.env.SN_ATLAS_VIDEO_MODEL || null) : 'SubmitImageToVideoGeneralJob',
           reason: ready.imageToVideo
-            ? 'API 凭证已配置；腾讯云实时资源容量与任务权限须以实际任务结果为准'
-            : '腾讯云混元生视频 API 凭证尚未注入云函数'
+            ? (ready.videoProvider === 'atlas_cloud' ? 'Atlas Cloud 已配置；仍需真实任务验收' : '腾讯云凭证已配置；实时资源容量与任务权限须以实际任务结果为准')
+            : '尚未配置已启用的视频生成引擎'
         }
       }
     }, origin);
@@ -421,12 +445,23 @@ exports.main = async (event = {}) => {
     const ip = headerValue(headers, 'x-forwarded-for') || headerValue(headers, 'x-real-ip') || 'unknown';
     if (!allowRequest('ip:' + ip) || !allowRequest('user:' + identity.uid)) return json(429, { error: 'rate_limited' }, origin);
     try {
-      const result = await submitHunyuanImageToVideo({
-        dataUrl: body.image_data_url || body.data_url,
-        prompt: body.prompt,
-        env: process.env
-      });
-      const jobToken = signVideoJobToken(result.task_id, identity.uid);
+      const ready = providerConfiguration();
+      if (!ready.imageToVideo) return json(503, { error: 'image_to_video_not_configured', message: '尚未配置可用的视频生成引擎' }, origin);
+      const result = ready.videoProvider === 'atlas_cloud'
+        ? await submitAtlasImageToVideo({
+            dataUrl: body.image_data_url || body.data_url,
+            prompt: body.prompt,
+            model: body.model,
+            orientation: body.orientation || 'portrait',
+            env: process.env
+          })
+        : await submitHunyuanImageToVideo({
+            dataUrl: body.image_data_url || body.data_url,
+            prompt: body.prompt,
+            env: process.env
+          });
+      const tokenTaskId = ready.videoProvider === 'atlas_cloud' ? 'atlas__' + result.task_id : result.task_id;
+      const jobToken = signVideoJobToken(tokenTaskId, identity.uid);
       return json(202, {
         success: true,
         job_id: jobToken,
@@ -451,8 +486,14 @@ exports.main = async (event = {}) => {
     const providerJobId = verifyVideoJobToken(jobId, identity.uid);
     if (!providerJobId) return json(404, { error: 'video_job_not_found', message: '视频任务不存在、已过期或无权访问' }, origin);
     try {
+      const isAtlasJob = providerJobId.startsWith('atlas__');
+      const rawProviderJobId = isAtlasJob ? providerJobId.slice('atlas__'.length) : providerJobId;
       if (resultRequested) {
-        const status = await describeHunyuanImageToVideo({ jobId: providerJobId, env: process.env });
+        if (isAtlasJob) {
+          const result = await getAtlasVideoResult({ jobId: rawProviderJobId, env: process.env });
+          return json(200, result, origin);
+        }
+        const status = await describeHunyuanImageToVideo({ jobId: rawProviderJobId, env: process.env });
         if (status.status !== 'succeeded') {
           return json(status.status === 'failed' ? 502 : 409, {
             error: status.status === 'failed' ? 'video_generation_failed' : 'video_not_ready',
@@ -465,7 +506,9 @@ exports.main = async (event = {}) => {
         const result = await downloadHunyuanVideo({ url: videoUrl });
         return json(200, { success: true, video_url: result.video_url }, origin);
       }
-      const result = await describeHunyuanImageToVideo({ jobId: providerJobId, env: process.env });
+      const result = isAtlasJob
+        ? await describeAtlasImageToVideo({ jobId: rawProviderJobId, env: process.env })
+        : await describeHunyuanImageToVideo({ jobId: rawProviderJobId, env: process.env });
       return json(200, result, origin);
     } catch (error) {
       return json(502, { error: 'image_to_video_query_failed', message: String(error.message || error).slice(0, 220) }, origin);

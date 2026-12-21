@@ -34,7 +34,7 @@ public class MediaSaverPlugin extends Plugin {
     private boolean isTrustedCosUrl(URL url) {
         String host = url.getHost() == null ? "" : url.getHost().toLowerCase();
         return "https".equalsIgnoreCase(url.getProtocol()) &&
-            (host.endsWith(".myqcloud.com") || host.endsWith(".tencentcos.cn")) &&
+            (host.endsWith(".myqcloud.com") || host.endsWith(".tencentcos.cn") || host.equals("atlascloud.ai") || host.endsWith(".atlascloud.ai")) &&
             url.getUserInfo() == null;
     }
 
@@ -48,7 +48,7 @@ public class MediaSaverPlugin extends Plugin {
             URL current = new URL(source);
             InputStream input = null;
             for (int redirect = 0; redirect <= 3; redirect++) {
-                if (!isTrustedCosUrl(current)) throw new Exception("视频地址不是受信任的腾讯云 COS 地址");
+                if (!isTrustedCosUrl(current)) throw new Exception("视频地址不是受信任的云视频存储地址");
                 connection = (HttpURLConnection) current.openConnection();
                 connection.setInstanceFollowRedirects(false);
                 connection.setConnectTimeout(30000);

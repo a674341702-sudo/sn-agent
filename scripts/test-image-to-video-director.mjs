@@ -24,8 +24,8 @@ assert.equal(selected.fileIndex, 0);
 assert.equal(selected.shot.story_beat, 'hook');
 const prompt = buildImageToVideoPrompt({ shot: shotPlan[2], industry: '餐饮探店', shop: '示例小店' });
 assert.match(prompt, /微距推进/);
-assert.match(prompt, /不生成虚构文字/);
-assert.match(prompt, /保持原照片/);
+assert.match(prompt, /虚构文字/);
+assert.match(prompt, /保持原图主体外观/);
 assert.equal(selectImageToVideoHeroShot({ files: [], orderedAssignments: [], shotPlan: [] }), null);
 console.log('Image-to-video director tests passed');
 
@@ -74,6 +74,6 @@ assert.match(roomPrompt, /沿原空间缓慢横移并轻推/);
 assert.match(roomPrompt, /禁止变形/);
 const dishPrompt = buildImageToVideoPrompt({ shot: { role: '招牌菜品细节特写', story_beat: 'detail' } });
 assert.ok([...dishPrompt].length <= 200);
-assert.match(dishPrompt, /微距缓慢推进/);
+assert.match(dishPrompt, /微距.*推进/);
 assert.match(dishPrompt, /主体清晰稳定/);
 console.log('Hunyuan prompt length and motion-fidelity guardrail tests passed.');

@@ -125,6 +125,7 @@ const androidSaverSource = readFileSync(new URL('../src/android-media-saver.js',
 const imageToVideoSource = readFileSync(new URL('../src/image-to-video-client.js', import.meta.url), 'utf8');
 assert.match(nativeSaverSource, /downloadVideoToCache/);
 assert.match(nativeSaverSource, /isTrustedCosUrl/);
+assert.match(androidSaverSource, /host\.endsWith\(\"\.atlascloud\.ai\"\)/);
 assert.match(nativeSaverSource, /80L \* 1024L \* 1024L/);
 assert.match(nativeSaverSource, /deleteCachedVideo/);
 assert.match(androidSaverSource, /Capacitor\.convertFileSrc\(path\)/);

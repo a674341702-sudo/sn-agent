@@ -22,12 +22,107 @@ import java.io.File;
 import java.io.FileOutputStream;
 import java.io.InputStream;
 import java.io.OutputStream;
+import java.net.HttpURLConnection;
+import java.net.URL;
 import java.util.UUID;
 import java.util.concurrent.ConcurrentHashMap;
 
 @CapacitorPlugin(name = "MediaSaver")
 public class MediaSaverPlugin extends Plugin {
     private final ConcurrentHashMap<String, File> sessions = new ConcurrentHashMap<>();
+
+    private boolean isTrustedCosUrl(URL url) {
+        String host = url.getHost() == null ? "" : url.getHost().toLowerCase();
+        return "https".equalsIgnoreCase(url.getProtocol()) &&
+            (host.endsWith(".myqcloud.com") || host.endsWith(".tencentcos.cn")) &&
+            url.getUserInfo() == null;
+    }
+
+    @PluginMethod
+    public void downloadVideoToCache(PluginCall call) {
+        String source = call.getString("url", "");
+        File target = null;
+        HttpURLConnection connection = null;
+        try {
+            URL current = new URL(source);
+            InputStream input = null;
+            for (int redirect = 0; redirect <= 3; redirect++) {
+                if (!isTrustedCosUrl(current)) throw new Exception("视频地址不是受信任的腾讯云 COS 地址");
+                connection = (HttpURLConnection) current.openConnection();
+                connection.setInstanceFollowRedirects(false);
+                connection.setConnectTimeout(30000);
+                connection.setReadTimeout(60000);
+                connection.setRequestMethod("GET");
+                connection.setRequestProperty("Accept", "video/mp4,application/octet-stream");
+                int status = connection.getResponseCode();
+                if (status >= 300 && status < 400) {
+                    String location = connection.getHeaderField("Location");
+                    connection.disconnect();
+                    connection = null;
+                    if (location == null || redirect == 3) throw new Exception("腾讯云视频下载重定向异常");
+                    current = new URL(current, location);
+                    continue;
+                }
+                if (status != HttpURLConnection.HTTP_OK) throw new Exception("腾讯云视频下载失败（HTTP " + status + "）");
+                long declared = connection.getContentLengthLong();
+                if (declared > 80L * 1024L * 1024L) throw new Exception("腾讯云视频超过80MB限制");
+                input = connection.getInputStream();
+                target = new File(getContext().getCacheDir(), "sn-hunyuan-" + UUID.randomUUID().toString() + ".mp4");
+                byte[] buffer = new byte[256 * 1024];
+                long total = 0;
+                try (FileOutputStream output = new FileOutputStream(target)) {
+                    int count;
+                    while ((count = input.read(buffer)) != -1) {
+                        total += count;
+                        if (total > 80L * 1024L * 1024L) throw new Exception("腾讯云视频超过80MB限制");
+                        output.write(buffer, 0, count);
+                    }
+                    output.flush();
+                } finally {
+                    try { input.close(); } catch (Exception ignored) {}
+                    connection.disconnect();
+                    connection = null;
+                }
+                if (total < 1024) throw new Exception("腾讯云返回的视频文件过小");
+                try (java.io.RandomAccessFile video = new java.io.RandomAccessFile(target, "r")) {
+                    byte[] signature = new byte[8];
+                    video.readFully(signature);
+                    if (signature[4] != 'f' || signature[5] != 't' || signature[6] != 'y' || signature[7] != 'p') {
+                        throw new Exception("腾讯云返回的文件不是有效 MP4");
+                    }
+                }
+                JSObject result = new JSObject();
+                result.put("path", target.getAbsolutePath());
+                result.put("bytes", total);
+                result.put("contentType", "video/mp4");
+                call.resolve(result);
+                return;
+            }
+            throw new Exception("腾讯云视频下载重定向次数过多");
+        } catch (Exception error) {
+            if (target != null) target.delete();
+            call.reject("下载腾讯云动态镜头失败：" + error.getMessage());
+        } finally {
+            if (connection != null) connection.disconnect();
+        }
+    }
+
+    @PluginMethod
+    public void deleteCachedVideo(PluginCall call) {
+        String path = call.getString("path", "");
+        try {
+            File cache = getContext().getCacheDir().getCanonicalFile();
+            File target = new File(path).getCanonicalFile();
+            if (!target.getParentFile().equals(cache) || !target.getName().startsWith("sn-hunyuan-")) {
+                call.reject("临时视频文件路径无效");
+                return;
+            }
+            if (target.exists() && !target.delete()) throw new Exception("临时视频文件清理失败");
+            call.resolve();
+        } catch (Exception error) {
+            call.reject("清理临时视频失败：" + error.getMessage());
+        }
+    }
 
     @PluginMethod
     public void startVideoSave(PluginCall call) {

@@ -45,6 +45,7 @@ import { synthesizeMerchantNarration } from './tts/merchant-narration.js';
 import { transcribeMerchantAudio, generateAiImage } from './provider-adapter-client.js';
 import { isAndroidSystemTtsAvailable, getAndroidSystemTtsStatus, synthesizeWithAndroidSystemTts } from './tts/android-system-tts.js';
 import { normalizePickedMediaFile } from './media-file-selection.js';
+import { auditGeneratedVideoClip } from './vision/video-quality-client.js';
 
 // --- Global State ---
 let composition = null;
@@ -625,19 +626,69 @@ function bindHomeDashboard() {
             // own bounded wait; a failed shot never blocks the remaining edit.
             const timeout = setTimeout(() => controller.abort(), 16 * 60 * 1000);
             try {
-              const aiVideoFile = await generateImageToVideoClip({
+              const basePrompt = buildImageToVideoPrompt({ shot: candidate.shot, industry });
+              let acceptedVideoFile = await generateImageToVideoClip({
                 image: candidate.file,
-                prompt: buildImageToVideoPrompt({ shot: candidate.shot, industry }),
+                prompt: basePrompt,
                 orientation: ratio === '16:9' ? 'landscape' : 'portrait',
                 model: selectVideoModelForShot(candidate.shot, capabilities.models),
                 enabled: true,
                 capabilities,
                 signal: controller.signal
               });
-              if (aiVideoFile && String(aiVideoFile.type).startsWith('video/')) {
+              if (acceptedVideoFile && String(acceptedVideoFile.type).startsWith('video/')) {
+                // Visual QC compares the generated clip with the exact source photo.
+                // At most one paid correction attempt is allowed for each shot.
+                try {
+                  button.textContent = '正在检查镜头真实度 ' + (index + 1) + '/' + dynamicShots.length + '…';
+                  const firstAudit = await auditGeneratedVideoClip(candidate.file, acceptedVideoFile, candidate.shot);
+                  if (firstAudit.configured && firstAudit.quality && !firstAudit.quality.pass) {
+                    const correction = [
+                      firstAudit.quality.retry_prompt,
+                      ...(firstAudit.quality.issues || [])
+                    ].filter(Boolean).join('；').slice(0, 160);
+                    if (correction) {
+                      button.textContent = '质检发现问题，正在自动修正一次…';
+                      const retryPrompt = buildImageToVideoPrompt({
+                        shot: { ...candidate.shot, qualityCorrection: correction },
+                        industry
+                      });
+                      const retryVideoFile = await generateImageToVideoClip({
+                        image: candidate.file,
+                        prompt: retryPrompt,
+                        orientation: ratio === '16:9' ? 'landscape' : 'portrait',
+                        model: selectVideoModelForShot(candidate.shot, capabilities.models),
+                        enabled: true,
+                        capabilities,
+                        signal: controller.signal
+                      });
+                      if (retryVideoFile && String(retryVideoFile.type).startsWith('video/')) {
+                        const retryAudit = await auditGeneratedVideoClip(candidate.file, retryVideoFile, candidate.shot);
+                        if (retryAudit.quality?.pass === true) {
+                          acceptedVideoFile = retryVideoFile;
+                        } else {
+                          // If neither version passes, keep the merchant's original still
+                          // rather than silently accepting a visibly defective generated clip.
+                          acceptedVideoFile = null;
+                          console.warn('[SN质检] 镜头自动修正一次后仍未通过，保留原照片。', retryAudit.quality);
+                        }
+                      } else {
+                        acceptedVideoFile = null;
+                      }
+                    } else {
+                      acceptedVideoFile = null;
+                    }
+                  }
+                } catch (qualityError) {
+                  // A missing/unavailable visual judge must not be misreported as a pass.
+                  // Keep the generated clip, mark the audit as unavailable in diagnostics.
+                  console.warn('[SN质检] 视觉审核服务暂不可用，保留已生成镜头但标记为未验证：', qualityError);
+                }
+              }
+              if (acceptedVideoFile && String(acceptedVideoFile.type).startsWith('video/')) {
                 // The generated MP4 replaces the exact source still before
                 // MediaManager imports the timeline, so it is rendered/exported.
-                selectedFiles[candidate.fileIndex] = aiVideoFile;
+                selectedFiles[candidate.fileIndex] = acceptedVideoFile;
                 generatedCount += 1;
               } else {
                 failedCount += 1;

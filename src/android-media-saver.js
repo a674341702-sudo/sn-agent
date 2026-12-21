@@ -6,6 +6,41 @@ export function isAndroidMediaSaverAvailable() {
   return Boolean(Capacitor?.isNativePlatform?.() && Capacitor?.getPlatform?.() === 'android');
 }
 
+/**
+ * Download Tencent COS video bytes without relying on Android WebView CORS.
+ * The native plugin streams to app cache; JS reads the local file URL as a Blob
+ * and always removes the temporary native file afterwards.
+ */
+export async function downloadTencentVideoBlob(url, { fetchImpl = globalThis.fetch, signal } = {}) {
+  if (typeof url !== 'string' || !url.startsWith('https://')) throw new Error('腾讯云视频地址无效');
+  if (isAndroidMediaSaverAvailable()) {
+    const downloaded = await MediaSaver.downloadVideoToCache({ url });
+    const path = downloaded?.path;
+    if (typeof path !== 'string' || !path) throw new Error('安卓没有返回视频临时文件');
+    try {
+      const localUrl = Capacitor.convertFileSrc(path);
+      const response = await fetchImpl(localUrl, {
+        method: 'GET', cache: 'no-store', credentials: 'omit', signal
+      });
+      if (!response.ok) throw new Error('读取手机临时视频失败（HTTP ' + response.status + '）');
+      const blob = await response.blob();
+      return { blob, contentType: downloaded.contentType || 'video/mp4' };
+    } finally {
+      try { await MediaSaver.deleteCachedVideo({ path }); } catch (error) {
+        console.warn('[SN视频] 临时视频缓存清理失败：', error);
+      }
+    }
+  }
+  const response = await fetchImpl(url, {
+    method: 'GET', credentials: 'omit', signal, cache: 'no-store'
+  });
+  if (!response.ok) throw new Error('下载腾讯混元视频失败（HTTP ' + response.status + '），请稍后重试');
+  return {
+    blob: await response.blob(),
+    contentType: String(response.headers?.get?.('content-type') || '')
+  };
+}
+
 function toBase64(bytes) {
   let binary = '';
   const block = 0x8000;

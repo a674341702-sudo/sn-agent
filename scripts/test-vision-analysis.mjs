@@ -12,6 +12,8 @@ const env = {
 assert.equal(getVisionConfig(env).model, 'vision-capable-model');
 assert.equal(getVisionConfig({ ...env, SN_VISION_BASE_URL: 'http://unsafe.example' }), null);
 assert.equal(getVisionConfig({ SN_DIRECTOR_API_KEY: 'key' }), null);
+assert.equal(getVisionConfig({ SN_DIRECTOR_API_KEY: 'key', SN_DIRECTOR_MODEL: 'hy4-flash' }).model, 'hy4-flash');
+assert.equal(getVisionConfig({ SN_DIRECTOR_API_KEY: 'key', SN_DIRECTOR_MODEL: 'deepseek-v4.1-flash' }), null);
 
 const image = 'data:image/jpeg;base64,' + Buffer.from('image-payload').toString('base64');
 let sent;

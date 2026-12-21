@@ -12,7 +12,7 @@ const capability = await getImageToVideoCapabilities({
     assert.equal(options.method, 'GET');
     assert.equal(options.credentials, 'omit');
     return { ok: true, status: 200, json: async () => ({
-      success: true, image_to_video: true, image_to_video_engine: 'wan2.2-ti2v-5b', image_to_video_provider: 'atlas_cloud', video_model_catalog: ['kling-v2.0', 'bytedance/seedance-2.0'], provider_slots: { image_to_video: { configured: true, enabled: true, status: 'configured_adapter_ready_unverified', provider: 'Atlas Cloud', model: 'kling-v2.0' } }
+      success: true, image_to_video: true, image_to_video_engine: 'wan2.2-ti2v-5b', image_to_video_provider: 'atlas_cloud', video_model_catalog: ['kling-v2.0', 'bytedance/seedance-2.0'], provider_slots: { image_to_video: { configured: true, enabled: true, status: 'configured_adapter_ready_unverified', provider: 'atlas_cloud', model: 'kling-v2.0' } }
     }) };
   }
 });

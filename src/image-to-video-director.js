@@ -130,6 +130,11 @@ export function buildImageToVideoPrompt({ shot = {}, industry = '', shop = '' } 
   const safety = '禁止变形、融化、闪烁、抖动、漂移、瞬移、虚构文字和新增物体。';
   const camera = movement + '；单镜头连续运动，物理自然，主体清晰稳定。';
   let prompt = identity + safety + camera;
+  const correction = cleanPromptPart(shot.qualityCorrection, 48);
+  if (correction) {
+    const correctionPart = '质检修正：' + correction + '。';
+    if ([...prompt + correctionPart].length <= 200) prompt += correctionPart;
+  }
   const optional = [
     ['内容：', role, 18],
     ['场景：', cleanPromptPart([industry, shop].filter(Boolean).join('·'), 18), 18],

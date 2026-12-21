@@ -275,17 +275,41 @@ async def analyze_merchant_media_vision(files: list[UploadFile] = File(...), ind
 
 
 @app.post("/v1/video/vision")
-async def analyze_reference_video_vision(keyframes: list[UploadFile] = File(...), timestamps_seconds: str = "", duration_seconds: str = "0"):
-    if not 1 <= len(keyframes) <= 5:
-        raise HTTPException(status_code=400, detail="参考视频视觉分析最多支持5张关键帧")
+async def analyze_reference_video_vision(
+    keyframes: list[UploadFile] = File(...),
+    timestamps_seconds: str = Form(""),
+    duration_seconds: str = Form("0"),
+    task: str = Form("reference_video"),
+    source_image: UploadFile | None = File(None),
+    shot_context: str = Form("{}"),
+):
+    if task not in {"reference_video", "generated_clip_quality"}:
+        raise HTTPException(status_code=400, detail="不支持的视频视觉分析任务")
+    max_frames = 4 if task == "generated_clip_quality" else 5
+    min_frames = 2 if task == "generated_clip_quality" else 1
+    if not min_frames <= len(keyframes) <= max_frames:
+        raise HTTPException(status_code=400, detail="视频视觉分析关键帧数量不正确")
     try:
         timestamps = json.loads(timestamps_seconds) if timestamps_seconds else []
-    except ValueError:
-        raise HTTPException(status_code=400, detail="参考视频关键帧时间格式无效")
+        duration = min(600, max(0, float(duration_seconds or 0)))
+    except (ValueError, TypeError):
+        raise HTTPException(status_code=400, detail="视频关键帧时间信息格式无效")
     if not isinstance(timestamps, list) or len(timestamps) != len(keyframes):
         raise HTTPException(status_code=400, detail="关键帧数量与时间戳不一致")
-    return await proxy_vision_files(keyframes, task="reference_video", timestamps=timestamps,
-                                    duration_seconds=min(600, max(0, float(duration_seconds or 0))))
+    if task == "generated_clip_quality":
+        if source_image is None:
+            raise HTTPException(status_code=400, detail="成片质检缺少原始商家照片")
+        try:
+            context = json.loads(shot_context or "{}")
+        except ValueError:
+            raise HTTPException(status_code=400, detail="成片质检镜头说明格式无效")
+        if not isinstance(context, dict):
+            raise HTTPException(status_code=400, detail="成片质检镜头说明必须是对象")
+        return await proxy_vision_files(
+            keyframes, task=task, timestamps=timestamps, duration_seconds=duration,
+            source_image=source_image, shot_context=context
+        )
+    return await proxy_vision_files(keyframes, task=task, timestamps=timestamps, duration_seconds=duration)
 
 
 @app.post("/v1/images/generate")

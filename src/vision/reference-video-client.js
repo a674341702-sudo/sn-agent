@@ -89,6 +89,128 @@ export async function analyzeReferenceVideoKeyframes(frames, timestamps, duratio
 
 const MAX_REFERENCE_VIDEO_BYTES = 100 * 1024 * 1024;
 
+function referenceWaitForMedia(video, eventName, timeoutMs = 8000) {
+  return new Promise((resolve, reject) => {
+    const timer = setTimeout(() => cleanup(new Error('参考视频画面读取超时')), timeoutMs);
+    const done = () => cleanup();
+    const fail = () => cleanup(new Error('参考视频解码失败'));
+    function cleanup(error) {
+      clearTimeout(timer);
+      video.removeEventListener(eventName, done);
+      video.removeEventListener('error', fail);
+      error ? reject(error) : resolve();
+    }
+    video.addEventListener(eventName, done, { once: true });
+    video.addEventListener('error', fail, { once: true });
+  });
+}
+
+function histogramFromImageData(imageData) {
+  const histogram = new Array(48).fill(0);
+  const data = imageData?.data;
+  if (!data || !data.length) throw new Error('参考视频画面像素为空');
+  let pixels = 0;
+  for (let i = 0; i < data.length; i += 4) {
+    histogram[Math.min(15, data[i] >> 4)] += 1;
+    histogram[16 + Math.min(15, data[i + 1] >> 4)] += 1;
+    histogram[32 + Math.min(15, data[i + 2] >> 4)] += 1;
+    pixels += 1;
+  }
+  for (let channel = 0; channel < 3; channel += 1) {
+    for (let bin = 0; bin < 16; bin += 1) histogram[channel * 16 + bin] /= Math.max(1, pixels);
+  }
+  return histogram;
+}
+
+export function detectSceneCutsFromHistograms(histograms, timestamps, durationSeconds, threshold = 0.36) {
+  const frames = Array.from(histograms || []);
+  const times = Array.from(timestamps || []).map(Number);
+  const duration = Math.max(0, Math.min(600, Number(durationSeconds) || 0));
+  if (frames.length < 2 || frames.length !== times.length || duration <= 0) {
+    return { engine: 'SN本地画面变化检测', duration_seconds: duration, shot_count: 0, average_shot_seconds: 0, cuts: [] };
+  }
+  const cutTimes = [];
+  let lastCut = 0;
+  for (let index = 1; index < frames.length; index += 1) {
+    const before = frames[index - 1];
+    const after = frames[index];
+    if (!Array.isArray(before) || !Array.isArray(after) || before.length !== 48 || after.length !== 48) continue;
+    let distance = 0;
+    for (let bin = 0; bin < 48; bin += 1) distance += Math.abs(Number(before[bin]) - Number(after[bin]));
+    distance /= 6;
+    const time = Math.max(0, Math.min(duration, times[index]));
+    if (distance >= threshold && time - lastCut >= 0.8 && duration - time >= 0.35) {
+      cutTimes.push(time);
+      lastCut = time;
+    }
+  }
+  const boundaries = [0, ...cutTimes, duration];
+  const cuts = [];
+  for (let index = 0; index < boundaries.length - 1; index += 1) {
+    const start = boundaries[index];
+    const end = boundaries[index + 1];
+    if (end - start < 0.35) continue;
+    cuts.push({
+      index: cuts.length + 1,
+      start_seconds: Math.round(start * 10) / 10,
+      end_seconds: Math.round(end * 10) / 10,
+      duration_seconds: Math.round((end - start) * 10) / 10
+    });
+  }
+  return {
+    engine: 'SN本地画面变化检测（近似切点）',
+    duration_seconds: duration,
+    shot_count: cuts.length,
+    average_shot_seconds: cuts.length ? duration / cuts.length : duration,
+    cuts
+  };
+}
+
+async function analyzeReferenceVideoCutsLocally(file, {
+  documentImpl = globalThis.document,
+  urlImpl = globalThis.URL
+} = {}) {
+  if (!documentImpl?.createElement || !urlImpl?.createObjectURL) return null;
+  const objectUrl = urlImpl.createObjectURL(file);
+  const video = documentImpl.createElement('video');
+  video.muted = true;
+  video.playsInline = true;
+  video.preload = 'metadata';
+  try {
+    const metadataReady = referenceWaitForMedia(video, 'loadedmetadata');
+    video.src = objectUrl;
+    await metadataReady;
+    const duration = Number(video.duration);
+    if (!Number.isFinite(duration) || duration <= 0 || duration > 600 || !video.videoWidth || !video.videoHeight) {
+      throw new Error('参考视频时长或画面尺寸无效');
+    }
+    const canvas = documentImpl.createElement('canvas');
+    canvas.width = 96;
+    canvas.height = 54;
+    const context = canvas.getContext('2d', { willReadFrequently: true });
+    if (!context) throw new Error('无法创建参考视频切点分析画布');
+    const sampleCount = Math.min(120, Math.max(8, Math.ceil(duration / 0.75) + 1));
+    const timestamps = Array.from({ length: sampleCount }, (_, index) => duration * index / (sampleCount - 1));
+    const histograms = [];
+    for (const timestamp of timestamps) {
+      const target = Math.min(Math.max(0, timestamp), Math.max(0, duration - 0.05));
+      if (Math.abs(video.currentTime - target) > 0.04) {
+        const seekReady = referenceWaitForMedia(video, 'seeked');
+        video.currentTime = target;
+        await seekReady;
+      }
+      context.drawImage(video, 0, 0, canvas.width, canvas.height);
+      histograms.push(histogramFromImageData(context.getImageData(0, 0, canvas.width, canvas.height)));
+    }
+    return detectSceneCutsFromHistograms(histograms, timestamps, duration);
+  } finally {
+    video.pause?.();
+    video.removeAttribute('src');
+    video.load?.();
+    urlImpl.revokeObjectURL(objectUrl);
+  }
+}
+
 /** Analyze shot boundaries through the existing domestic TTS service host. */
 export async function analyzeReferenceVideoCuts(file, {
   signal,
@@ -100,24 +222,25 @@ export async function analyzeReferenceVideoCuts(file, {
   }
   const endpoint = getAiServiceUrl("videoAnalysis", config) ||
     (getAiServiceBaseUrl(config) ? getAiServiceBaseUrl(config) + "/v1/video/analyze" : "");
-  if (!endpoint) return null;
+  if (!endpoint) return analyzeReferenceVideoCutsLocally(file);
   const form = new FormData();
   form.append("video", file, String(file.name || "reference.mp4").slice(0, 100));
-  const response = await fetchImpl(endpoint, {
-    method: "POST",
-    headers: { Accept: "application/json" },
-    body: form,
-    signal,
-    cache: "no-store",
-    credentials: "omit"
-  });
   let payload = null;
-  try { payload = await response.json(); } catch {}
-  if (!response.ok) {
-    throw new Error(payload?.detail || payload?.message || "参考视频切点分析失败（HTTP " + response.status + "）");
-  }
-  if (payload?.success !== true || !Array.isArray(payload.cuts)) {
-    throw new Error("PySceneDetect没有返回有效镜头切点");
+  try {
+    const response = await fetchImpl(endpoint, {
+      method: "POST",
+      headers: { Accept: "application/json" },
+      body: form,
+      signal,
+      cache: "no-store",
+      credentials: "omit"
+    });
+    try { payload = await response.json(); } catch {}
+    if (!response.ok || payload?.success !== true || !Array.isArray(payload.cuts)) {
+      return await analyzeReferenceVideoCutsLocally(file);
+    }
+  } catch {
+    return await analyzeReferenceVideoCutsLocally(file);
   }
   const cuts = payload.cuts.slice(0, 120).map((cut, index) => {
     const start = Number(cut.start_seconds);

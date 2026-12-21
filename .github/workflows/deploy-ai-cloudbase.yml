@@ -209,7 +209,7 @@ jobs:
         run: |
           set -euo pipefail
           BASE_URL="https://soft-octopus-d2gtilapfb63a731c-1544214278.ap-shanghai.app.tcloudbase.com/sn-agent-ai"
-          for route in images/upscale video/generate tts; do
+          for route in images/upscale video/generate video/vision tts; do
             safe_route="$(echo "$route" | tr '/' '-')"
             route_status="$(curl --silent --show-error -X POST \
               -H "Origin: https://a674341702-sudo.github.io" \
@@ -238,7 +238,9 @@ jobs:
             echo "CloudBase director route did not reach the user-session guard."
             exit 1
           fi
-          echo "CloudBase image, video, TTS and director POST routes exist and reject unauthenticated requests before provider execution."
+          echo "CloudBase image, video, vision-QC, TTS and director POST routes exist and reject unauthenticated requests before provider execution."
+          curl --silent --show-error --fail "$BASE_URL/v1/capabilities" -o /tmp/sn-ai-capabilities.json
+          node -e 'const fs=require("fs"); const c=JSON.parse(fs.readFileSync("/tmp/sn-ai-capabilities.json","utf8")); if(typeof c.video_vision!=="boolean" || !Array.isArray(c.video_model_catalog)) process.exit(1); console.log("Deployed video vision configured:", c.video_vision, "| active video engine:", c.image_to_video_engine || "not configured");'
 
       # A commit containing [live-smoke] runs the enabled Tencent live model checks once.
       # Re-run after smoke-test contract updates to verify the currently deployed Tencent models.

@@ -37,6 +37,7 @@ await assert.rejects(() => analyzeReferenceVideoKeyframes(frames, [1], 10, {
 }), /数量或时间/);
 await assert.rejects(() => analyzeReferenceVideoKeyframes(frames, [1.2, 5.5], 12, {
   config: { videoAnalysisEndpoint: 'https://video.example.com' },
+  getAccessToken: async () => 'reference-session',
   fetchImpl: async () => ({ ok: true, json: async () => ({ success: true, segments: [{ start_seconds: 5, end_seconds: 2 }] }) })
 }), /无效时间段/);
 console.log('Reference video keyframe analysis tests passed');

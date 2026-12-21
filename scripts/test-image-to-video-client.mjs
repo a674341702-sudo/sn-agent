@@ -12,11 +12,11 @@ const capability = await getImageToVideoCapabilities({
     assert.equal(options.method, 'GET');
     assert.equal(options.credentials, 'omit');
     return { ok: true, status: 200, json: async () => ({
-      success: true, image_to_video: true, image_to_video_engine: 'wan2.2-ti2v-5b', provider_slots: { image_to_video: { configured: true, enabled: true, status: 'configured_adapter_ready_unverified', provider: 'example', model: 'video-model' } }
+      success: true, image_to_video: true, image_to_video_engine: 'wan2.2-ti2v-5b', image_to_video_provider: 'atlas_cloud', video_model_catalog: ['kling-v2.0', 'bytedance/seedance-2.0'], provider_slots: { image_to_video: { configured: true, enabled: true, status: 'configured_adapter_ready_unverified', provider: 'Atlas Cloud', model: 'kling-v2.0' } }
     }) };
   }
 });
-assert.deepEqual(capability, { configured: true, available: true, engine: 'wan2.2-ti2v-5b', reason: null, providerConfigured: true, providerEnabled: true, providerStatus: 'configured_adapter_ready_unverified', provider: 'example', model: 'video-model', vramGb: null });
+assert.deepEqual(capability, { configured: true, available: true, engine: 'wan2.2-ti2v-5b', reason: null, providerConfigured: true, providerEnabled: true, providerStatus: 'configured_adapter_ready_unverified', provider: 'Atlas Cloud', model: 'kling-v2.0', models: ['kling-v2.0', 'bytedance/seedance-2.0'], vramGb: null });
 
 const unavailable = await getImageToVideoCapabilities({
   config: { aiEndpoint: 'https://sn.example.com' },
@@ -60,11 +60,11 @@ const fetchVideoResult = async (url) => {
   throw new Error('unexpected video URL: ' + url);
 };
 const video = await generateImageToVideoClip({
-  image: source, prompt: '镜头缓慢推进，保持门店主体稳定', config,
+  image: source, prompt: '镜头缓慢推进，保持门店主体稳定', model: 'kling-v2.0', config,
   capabilities: capability, enabled: true, getAccessToken,
   fetchImpl: async (url, options) => {
     request = { url, options };
-    if (options.method === 'POST') return { ok: true, status: 202, json: async () => ({ success: true, task_id: 'job-123', status: 'pending' }) };
+    if (options.method === 'POST') { assert.equal(JSON.parse(options.body).model, 'kling-v2.0'); return { ok: true, status: 202, json: async () => ({ success: true, task_id: 'job-123', status: 'pending' }) }; }
     if (url.endsWith('/v1/video/jobs/job-123')) return { ok: true, status: 200, json: async () => ({ success: true, status: 'succeeded' }) };
     if (url.endsWith('/v1/video/jobs/job-123/result')) { resultRequest = { url, options }; return { ok: true, status: 200, json: async () => ({ success: true, video_url: testVideoUrl }) }; }
     return fetchVideoResult(url);

@@ -77,3 +77,21 @@ assert.ok([...dishPrompt].length <= 200);
 assert.match(dishPrompt, /微距.*推进/);
 assert.match(dishPrompt, /主体清晰稳定/);
 console.log('Hunyuan prompt length and motion-fidelity guardrail tests passed.');
+
+const directedMotionPrompt = buildImageToVideoPrompt({
+  shot: {
+    role: '酒店客房展示',
+    motion: 'reveal_left_to_right',
+    tip: '窗边落地窗与整洁床铺'
+  },
+  industry: '酒店民宿'
+});
+assert.match(directedMotionPrompt, /从左向右平滑揭示主体/);
+assert.match(directedMotionPrompt, /窗边落地窗与整洁床铺/);
+assert.ok([...directedMotionPrompt].length <= 200);
+const fallbackMotionPrompt = buildImageToVideoPrompt({
+  shot: { role: '菜品特写', motion: 'unsupported_motion', visual_description: '真实菜品纹理' }
+});
+assert.match(fallbackMotionPrompt, /微距缓慢推进/);
+assert.match(fallbackMotionPrompt, /真实菜品纹理/);
+console.log('Director motion and visual intent propagation tests passed.');

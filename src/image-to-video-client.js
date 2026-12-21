@@ -1,6 +1,7 @@
 import { getAiServiceUrl } from './ai-service-client.js';
 import { getCloudBaseAccessToken } from './cloudbase-storage-client.js';
 import { imageBlobToDataUrl } from './image-data-url.js';
+import { downloadTencentVideoBlob } from './android-media-saver.js';
 
 const MAX_IMAGE_BYTES = 20 * 1024 * 1024;
 const MAX_PROMPT_LENGTH = 200;
@@ -148,15 +149,21 @@ export async function generateImageToVideoClip({
       !result.video_url.startsWith('https://')) {
     throw new Error(result?.message || result?.error || ('下载腾讯混元视频结果失败（HTTP ' + resultResponse.status + '）'));
   }
-  const decoded = await fetchImpl(result.video_url, { method: 'GET', credentials: 'omit', signal, cache: 'no-store' });
-  if (!decoded.ok) throw new Error('下载腾讯混元视频失败（HTTP ' + decoded.status + '），请稍后重试');
-  const contentType = String(decoded.headers?.get?.('content-type') || '').toLowerCase();
+  // Android uses a native streaming downloader to avoid COS CORS restrictions
+  // in WebView. Other platforms keep the normal fetch path.
+  const downloaded = await downloadTencentVideoBlob(result.video_url, { fetchImpl, signal });
+  const contentType = String(downloaded?.contentType || '').toLowerCase();
   if (contentType && !contentType.includes('video/mp4') && !contentType.includes('application/octet-stream')) {
     throw new Error('腾讯混元返回的文件不是 MP4 视频');
   }
-  const blob = await decoded.blob();
+  const blob = downloaded?.blob;
   if (!blob || blob.size < 1024 || blob.size > 80 * 1024 * 1024) {
     throw new Error('腾讯混元视频文件大小异常，已停止导入');
+  }
+  const signature = new Uint8Array(await blob.slice(0, 8).arrayBuffer());
+  if (signature.length < 8 || signature[4] !== 0x66 || signature[5] !== 0x74 ||
+      signature[6] !== 0x79 || signature[7] !== 0x70) {
+    throw new Error('腾讯混元返回的文件不是有效 MP4，已停止导入');
   }
   return new File([blob], 'sn-ai-hero-shot.mp4', { type: 'video/mp4', lastModified: Date.now() });
 }
